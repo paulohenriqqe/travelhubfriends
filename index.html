@@ -1,41 +1,112 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Bora</title>
-  <meta name="description" content="Viagens e eventos organizados em grupo.">
-
-  <!-- Só estes endereços podem ser usados pela página. Ajuda a proteger o login dos seus amigos. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://tile.openstreetmap.org https://cdn.jsdelivr.net; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://cdn.jsdelivr.net; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
-
-  <!-- Instalação na tela inicial (Android usa o manifest; iPhone usa as linhas "apple") -->
-  <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#0a2f4c">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Bora">
-  <link rel="apple-touch-icon" href="icons/icon-180.png">
-  <link rel="icon" type="image/png" href="icons/icon-192.png">
-
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700&family=DM+Serif+Display&display=swap">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha512-Zcn6bjR/8RZbLEpLIeOwNtzREBAJnUKESxces60Mpoj+2okopSAcSUIUOseddDm0cxnGQzxIR7vJgsLZbdLE3w==" crossorigin="anonymous">
-  <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>TravelHub Friends</title>
+<meta name="description" content="Viagens e momentos em grupo.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com; object-src 'none'; base-uri 'none'; form-action 'self'">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha512-Zcn6bjR/8RZbLEpLIeOwNtzREBAJnUKESxces60Mpoj+2okopSAcSUIUOseddDm0cxnGQzxIR7vJgsLZbdLE3w==" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha512-BwHfrr4c9kmRkLw6iXFdzcdWV/PGkVgiIyIWLLlTSXzWQzxuSg4DiQUCpauz/EWjgk5TYQqX/kvn9pG1NpYfqg==" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
+<meta name="theme-color" content="#ffffff">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
 </head>
-<body>
-  <!-- Cada tela é desenhada aqui dentro pelo app.js -->
-  <div id="app"><p class="loading" role="status">Abrindo…</p></div>
+<body data-page="dashboard" class="signed-out">
+<main id="login" class="login"></main>
+<div class="app-shell">
+  <nav class="nav" aria-label="Principal">
+    <button type="button" class="brand" onclick="switchView('dashboard')" title="Ir para o início"><img src="icons/icon-192.png" alt="">TravelHub Friends</button>
+    <button type="button" class="nav-item active" data-view="dashboard"><i data-lucide="house"></i><span>Início</span></button>
+    <button type="button" class="nav-item" data-view="journeys"><i data-lucide="camera"></i><span>Momentos</span></button>
+    <button type="button" class="nav-item" data-view="map"><i data-lucide="map"></i><span>Mapa</span></button>
+    <button type="button" class="nav-item" data-view="calendar"><i data-lucide="calendar-days"></i><span>Calendário</span></button>
+    <button type="button" class="nav-item nav-new" data-view="editor"><i data-lucide="plus"></i><span>Novo</span></button>
+  </nav>
 
-  <!-- Uma janela só, usada por todos os formulários -->
-  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <main class="main">
+    <header class="topbar">
+      <h1><button type="button" onclick="switchView('dashboard')" title="Ir para o início"><span class="page-icon" id="page-icon" aria-hidden="true"><img src="icons/icon-192.png" alt=""></span><span id="page-title"><span class="on-computer">Início</span><span class="on-phone">TravelHub Friends</span></span></button></h1>
+      <button type="button" class="sync" id="sync-pill" data-journey-action="refresh"><span id="sync-text" role="status">Carregando</span><i data-lucide="refresh-cw" aria-hidden="true"></i></button>
+      <button type="button" class="button topbar-new" onclick="Journeys.open()"><i data-lucide="plus"></i>Novo momento</button>
+      <button type="button" class="account" id="account-button" data-social="people" aria-label="Pessoas e conta" title="Pessoas e conta"></button>
+    </header>
 
-  <!-- Avisos curtos ("Item salvo.") -->
-  <div id="toast" role="status" aria-live="polite"></div>
-  <noscript>O Bora precisa de JavaScript para funcionar.</noscript>
+    <section class="content">
+      <section class="view active" id="view-dashboard">
+        <div id="home-import"></div>
+        <div class="home">
+          <div id="home-sign"></div>
+          <div class="home-box">
+            <div id="home-totals" class="totals"></div>
+            <section id="home-years"></section>
+            <section id="home-map"></section>
+          </div>
+        </div>
+      </section>
 
-  <!-- Bibliotecas gratuitas: mapa e Supabase -->
-  <script defer src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha512-BwHfrr4c9kmRkLw6iXFdzcdWV/PGkVgiIyIWLLlTSXzWQzxuSg4DiQUCpauz/EWjgk5TYQqX/kvn9pG1NpYfqg==" crossorigin="anonymous"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
-  <script type="module" src="app.js"></script>
+      <section class="view" id="view-trip"></section>
+
+      <section class="view" id="view-calendar"></section>
+
+      <section class="view" id="view-map">
+        <div class="map-page">
+          <div class="map-stage">
+            <div id="map"></div>
+            <div class="segmented" role="group" aria-label="Nível do mapa">
+              <button type="button" data-mode="states" class="active" aria-pressed="true"><i data-lucide="map"></i>UFs</button>
+              <button type="button" data-mode="cities" aria-pressed="false"><i data-lucide="map-pin"></i>Cidades</button>
+              <button type="button" data-mode="countries" aria-pressed="false"><i data-lucide="globe"></i>Países</button>
+            </div>
+            <div class="legend" id="map-legend"></div>
+          </div>
+          <aside class="map-side">
+            <button type="button" id="map-grip" aria-label="Abrir ou fechar a lista"></button>
+            <p class="empty" id="map-side-copy" hidden></p>
+            <div id="map-rank"></div>
+          </aside>
+          <button type="button" id="map-back" hidden><i data-lucide="map"></i>Mapa</button>
+        </div>
+      </section>
+    </section>
+  </main>
+</div>
+
+<div id="trip-modal" class="modal-overlay">
+  <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="modal-header">
+    <button class="modal-close icon-button" onclick="closeModal()" aria-label="Fechar"><i data-lucide="x"></i></button>
+    <div class="modal-header" id="modal-header"></div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<div class="app-toast" id="app-toast" aria-live="polite"></div>
+
+<script defer src="config.js"></script>
+<script defer src="assets/app.js"></script>
+<script defer src="assets/journey-model.js"></script>
+<script defer src="assets/cities-pt.js"></script>
+<script defer src="assets/city-search.js"></script>
+<script defer src="assets/journey-route.js"></script>
+<script defer src="assets/icons.js"></script>
+<script defer src="assets/cover.js"></script>
+<script defer src="assets/home.js"></script>
+<script defer src="assets/holidays.js"></script>
+<script defer src="assets/calendar.js"></script>
+<script defer src="assets/pages.js"></script>
+<script defer src="assets/map-look.js"></script>
+<script defer src="assets/pickers.js"></script>
+<script defer src="assets/route-editor.js"></script>
+<script defer src="assets/journey-source.js"></script>
+<script defer src="assets/journey-period.js"></script>
+<script defer src="assets/social.js"></script>
+<script defer src="assets/account.js"></script>
+<script defer src="assets/journeys.js"></script>
 </body>
 </html>

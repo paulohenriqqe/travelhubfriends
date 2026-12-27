@@ -1,12 +1,18 @@
 /* Service Worker: deixa o app abrir sem internet.
    - Arquivos do app: busca na rede e, sem rede, usa a cópia guardada. Assim ninguém fica preso numa versão velha.
    - Bibliotecas e fontes: usa a cópia guardada e atualiza por trás.
-   - Supabase e mapas: nunca passam por aqui. O último roteiro visto é guardado pelo próprio app (js/cache.js). */
-const CACHE = 'bora-v1'; // mude o número se um dia quiser limpar tudo
+   - Supabase e mapas: nunca passam por aqui. A última cópia dos momentos é guardada pelo próprio app (assets/journey-source.js). */
+const CACHE = 'thf-v1'; // mude o número se um dia quiser limpar tudo
 
-const APP = ['./', 'index.html', 'style.css', 'app.js', 'config.js', 'manifest.json',
-  'js/api.js', 'js/cache.js', 'js/costs.js', 'js/dialogs.js', 'js/icons.js', 'js/map.js', 'js/util.js', 'js/views.js',
+const APP = [
+  './', 'index.html', 'config.js', 'manifest.json', 'assets/app.css',
+  'assets/account.js', 'assets/app.js', 'assets/calendar.js', 'assets/cities-pt.js',
+  'assets/city-search.js', 'assets/cover.js', 'assets/holidays.js', 'assets/home.js', 'assets/icons.js',
+  'assets/journey-model.js', 'assets/journey-period.js', 'assets/journey-route.js', 'assets/journey-source.js', 'assets/journeys.js',
+  'assets/map-look.js', 'assets/pages.js', 'assets/pickers.js', 'assets/route-editor.js', 'assets/social.js',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+// Mapas do TravelHub, no mesmo endereço: guardados para o Mapa abrir sem internet.
+const SHARED = ['cover.json', 'world-countries.geojson', 'brazil-states.geojson'].map(name => `../app_travelhub/assets/geo/${name}`);
 const LIBRARIES = [
   'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css',
   'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js',
@@ -18,14 +24,14 @@ self.addEventListener('install', event => {
     const cache = await caches.open(CACHE);
     await cache.addAll(APP.map(url => new Request(url, { cache: 'reload' })));
     // Se uma biblioteca falhar agora, ela é guardada no próximo uso.
-    await Promise.allSettled(LIBRARIES.map(url => cache.add(new Request(url, { mode: 'cors' }))));
+    await Promise.allSettled([...LIBRARIES, ...SHARED].map(url => cache.add(new Request(url, { mode: 'cors' }))));
     await self.skipWaiting();
   })());
 });
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
-    const old = (await caches.keys()).filter(name => name.startsWith('bora-') && name !== CACHE);
+    const old = (await caches.keys()).filter(name => (name.startsWith('thf-') || name.startsWith('bora-')) && name !== CACHE);
     await Promise.all(old.map(name => caches.delete(name)));
     await self.clients.claim();
   })());
@@ -43,7 +49,7 @@ async function networkFirst(request) {
   try {
     const response = await fetch(request);
     // Endereços com "?code=" (volta do login) não são guardados.
-    if (response.ok && !new URL(request.url).search) cache.put(request, response.clone());
+    if (response.ok && !(page && new URL(request.url).search)) cache.put(request, response.clone());
     return response;
   } catch (error) {
     const saved = await cache.match(page ? 'index.html' : request, { ignoreSearch: true });

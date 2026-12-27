@@ -1,45 +1,54 @@
-# Bora
+# TravelHub Friends
 
-App de viagens e eventos em grupo. Abre no navegador e instala na tela inicial do celular. Custo: R$ 0.
+O TravelHub para usar em grupo: os mesmos momentos, mapa e calendário, com login, convites, roteiro e contas divididas. Abre no navegador e instala na tela inicial do celular. Custo: R$ 0.
 
-## 1. Criar o banco no Supabase
+**Abrir o app:** https://paulohenriqqe.github.io/travelhubfriends/
 
-> Os nomes dos botões podem mudar um pouco: o Supabase atualiza o painel com frequência.
+## Como funciona
 
-1. Entre em https://supabase.com/dashboard, crie a conta (dá para usar o GitHub) e escolha o plano **Free**.
-2. **New project**: nome `bora`, uma senha forte para o banco (guarde; o app não usa) e região **South America (São Paulo)**. Deixe a **Data API ligada**. Espere uns dois minutos.
-3. **SQL Editor > New query**: cole o conteúdo inteiro de `supabase/schema.sql` e toque em **Run**. Deve aparecer *Success*.
-4. **Authentication > Sign In / Providers > Email**: deixe o Email ligado e **desligue "Confirm email"**. Em "Minimum password length", ponha 8.
-   Sem isso seus amigos não conseguem se cadastrar: o e-mail grátis do Supabase só entrega para membros do seu projeto e manda 2 por hora.
-5. **Project Settings > API Keys**: copie a **Publishable key** (`sb_publishable_...`). Ela substitui a antiga *anon key*, que está sendo aposentada. A **Project URL** está no botão **Connect**.
+- O site é publicado pelo GitHub Pages: o que está na `main` é o que está no ar, sem etapa de montagem.
+- Os momentos ficam no Supabase. Cada pessoa só vê os momentos de que participa.
+- **Nome fixo e conta:** os acompanhantes de um momento são nomes fixos. Ao convidar um deles, quem abre o link passa a ser aquela pessoa, e aparecem o nome fixo e a conta.
+- Entrar por um convite abre **só aquele momento**. Os outros em que o nome aparece só são liberados quando você toca em *Mostrar*.
+- **Trazer do TravelHub:** no navegador em que você usa o TravelHub, o app acha a cópia que ele guarda e oferece trazer. O TravelHub não é alterado, e os dois não ficam sincronizados.
 
-## 2. Ligar o app
+## Quem pode o quê
 
-Abra `config.js` e cole:
+| | Vê o momento | Roteiro e custos | Edita o momento, convida e tira pessoas |
+| --- | --- | --- | --- |
+| Quem criou | sim | sim | sim |
+| Participante com conta | sim | adiciona, edita e apaga | não |
+| Quem está de fora | não | não | não |
 
-```js
-export const SUPABASE_URL = 'https://SEU-PROJETO.supabase.co';
-export const SUPABASE_ANON_KEY = 'sb_publishable_...';
+As regras estão no banco (`supabase/schema.sql`), não só na tela.
+
+## Atualizar o banco
+
+Quando o `supabase/schema.sql` mudar, abra o **SQL Editor** do Supabase, cole o arquivo inteiro e toque em **Run**. Pode rodar de novo sem perder dados.
+
+## O que tem aqui
+
+| Arquivo | Para que serve |
+| --- | --- |
+| `config.js` | As duas chaves do Supabase, os endereços dos mapas e a versão |
+| `index.html`, `assets/app.css` | A página e o visual |
+| `assets/account.js` | Login, convites abertos por link e início do app |
+| `assets/journey-source.js` | Ler e gravar os momentos no Supabase |
+| `assets/social.js` | Pessoas, convites, roteiro, custos e cópias |
+| `assets/` (o resto) | As telas do TravelHub |
+| `sw.js`, `manifest.json`, `icons/` | Instalar e abrir sem internet |
+| `supabase/schema.sql` | Tabelas, permissões e segurança (RLS) |
+| `tests/`, `tools/`, `AGENTS.md` | Testes, gerador dos ícones e regras para quem for mexer |
+
+As cidades e os contornos dos mapas são lidos do repositório `app_travelhub`, no mesmo endereço (veja `SHARED` no `config.js`). Não apague aquele repositório sem copiar as pastas `assets/data` e `assets/geo` para cá.
+
+```sh
+node --test tests/*.cjs    # testes (com app_travelhub na pasta ao lado)
 ```
 
-Essa chave pode ficar pública: quem protege os dados são as regras do `schema.sql`. **Nunca** coloque aqui a *Secret key* nem a *service_role*.
+**Instalar no celular:** no iPhone, abra no Safari e use Compartilhar > Adicionar à Tela de Início. No Android, abra no Chrome e use o menu > Instalar app.
 
-Para testar no computador: `python3 -m http.server 8000` dentro da pasta e abra http://localhost:8000. Abrir o arquivo direto, com dois cliques, não funciona.
-
-## 3. Publicar no GitHub Pages
-
-1. Crie um repositório **público** chamado `bora` e envie todos os arquivos desta pasta.
-2. **Settings > Pages > Deploy from a branch**, branch `main`, pasta `/ (root)`.
-3. Em um ou dois minutos o app abre em `https://SEU-USUARIO.github.io/bora/`.
-4. No Supabase, em **Authentication > URL Configuration**, ponha esse endereço em **Site URL** e em **Redirect URLs**, com a barra no final.
-
-**Instalar:** no iPhone, abra no Safari e use Compartilhar > Adicionar à Tela de Início. No Android, abra no Chrome e use o menu > Instalar app.
-
-## 4. Conferir a segurança
-
-Crie duas contas. Com a primeira, crie uma viagem e copie o endereço dela. Com a segunda, abra esse endereço: o app deve dizer que você não participa. Depois entre com o código e confira que ela aparece.
-
-## 5. Entrar com o Google (opcional)
+## Entrar com o Google (opcional)
 
 1. Em https://console.cloud.google.com crie um projeto e configure a tela de consentimento como **External**.
 2. Crie um **OAuth client ID** do tipo **Web application**. Em *Authorized redirect URIs*, cole a *Callback URL* que aparece no Supabase em **Authentication > Sign In / Providers > Google**.
@@ -47,28 +56,6 @@ Crie duas contas. Com a primeira, crie uma viagem e copie o endereço dela. Com 
 4. No `config.js`, mude `GOOGLE_LOGIN` para `true`.
 
 Usar o login do Google não pede faturamento. Se o Google pedir cartão em alguma tela, é de outro serviço: pode sair.
-
-## O que tem em cada arquivo
-
-| Arquivo | Para que serve |
-| --- | --- |
-| `config.js` | As duas chaves e os endereços do mapa |
-| `index.html`, `style.css` | A página e o visual |
-| `app.js` | Decide a tela e liga os botões |
-| `js/api.js` | Tudo que fala com o Supabase |
-| `js/views.js`, `js/dialogs.js` | As telas e os formulários |
-| `js/map.js` | Mapa, busca de endereço e link do Google Maps |
-| `js/costs.js` | Conta por pessoa |
-| `js/cache.js`, `sw.js` | Abrir sem internet |
-| `js/util.js`, `js/icons.js` | Datas, dinheiro, avisos e desenhos |
-| `manifest.json`, `icons/` | Instalação no celular |
-| `supabase/schema.sql` | Tabelas, permissões e segurança (RLS) |
-
-## Quem pode o quê
-
-- **Participante:** vê, adiciona, edita e apaga qualquer item do roteiro, convida e pode sair.
-- **Quem criou:** também edita e apaga a viagem, tira pessoas e troca o código do convite.
-- **Quem está de fora:** não vê nada, nem o nome da viagem.
 
 ## Limites do plano grátis
 
@@ -79,7 +66,8 @@ Usar o login do Google não pede faturamento. Se o Google pedir cartão em algum
   update auth.users set encrypted_password = extensions.crypt('nova-senha', extensions.gen_salt('bf'))
   where email = 'pessoa@exemplo.com';
   ```
-- Qualquer pessoa com o endereço pode criar conta (sem ver viagem nenhuma). Quando a turma toda estiver dentro, desligue "Allow new users to sign up" em Authentication.
+- **Sem cópia automática dos dados.** De vez em quando, use *Pessoas e conta > Baixar uma cópia dos momentos*.
+- Qualquer pessoa com o endereço pode criar conta (sem ver momento nenhum). Quando a turma toda estiver dentro, desligue "Allow new users to sign up" em Authentication.
 
 ## Regras do mapa (leia antes de divulgar o app)
 
@@ -92,4 +80,4 @@ Para um grupo de amigos está dentro das regras. Se o app crescer muito, troque 
 
 ## Créditos
 
-Mapa: [Leaflet](https://leafletjs.com) e © colaboradores do [OpenStreetMap](https://www.openstreetmap.org/copyright). Ícones: [Lucide](https://lucide.dev) (ISC).
+Cidades: [Countries States Cities Database](https://github.com/dr5hn/countries-states-cities-database) (ODbL v1.0), municípios do IBGE e coordenadas de [kelvins/Municipios-Brasileiros](https://github.com/kelvins/Municipios-Brasileiros) (MIT). Mapa: [Leaflet](https://leafletjs.com) e © colaboradores do [OpenStreetMap](https://www.openstreetmap.org/copyright). Ícones: [Lucide](https://lucide.dev) (ISC).
