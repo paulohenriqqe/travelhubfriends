@@ -1,7 +1,7 @@
 -- =====================================================================
--- Bora: banco de dados completo (tabelas, permissões e segurança)
+-- TravelHub Friends: banco de dados completo (tabelas, permissões e segurança)
 -- Onde colar: painel do Supabase > SQL Editor > New query > Run
--- Pode rodar de novo sem perder dados.
+-- Pode rodar de novo sem perder dados: serve para criar e para atualizar.
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -15,11 +15,11 @@ create table if not exists public.profiles (
   created_at   timestamptz not null default now()
 );
 
+-- Um momento. O cadastro completo (cidades, conexões, tags, artistas...) fica em "journey",
+-- no mesmo formato do TravelHub. As outras colunas são as que o banco precisa entender.
 create table if not exists public.trips (
   id          uuid primary key default gen_random_uuid(),
-  name        text not null check (char_length(btrim(name)) between 1 and 80),
-  kind        text not null default 'viagem' check (kind in ('viagem', 'evento')),
-  destination text not null default '' check (char_length(destination) <= 120),
+  name        text not null,
   start_date  date,
   end_date    date,
   invite_code text not null unique,
@@ -27,8 +27,13 @@ create table if not exists public.trips (
   created_at  timestamptz not null default now(),
   constraint trips_dates check (end_date is null or (start_date is not null and end_date >= start_date))
 );
+alter table public.trips add column if not exists journey jsonb not null default '{}';
+alter table public.trips add column if not exists version integer not null default 1;
+alter table public.trips add column if not exists last_request text not null default '';
+alter table public.trips drop constraint if exists trips_name_check;
+alter table public.trips add constraint trips_name_check check (char_length(btrim(name)) between 1 and 160);
 
--- Quem participa de cada viagem. É esta tabela que decide quem vê o quê.
+-- Quem tem conta e participa de cada momento. É esta tabela que decide quem vê o quê.
 create table if not exists public.trip_members (
   trip_id   uuid not null references public.trips (id) on delete cascade,
   user_id   uuid not null references public.profiles (id) on delete cascade,
@@ -62,6 +67,37 @@ create table if not exists public.itinerary_items (
   constraint items_time  check (item_time is null or item_date is not null)
 );
 
+-- Os nomes fixos de cada pessoa que cadastra momentos ("Bia", "Léo").
+-- Quando a Bia aceita um convite, user_id aponta para a conta dela e o nome fixo continua.
+create table if not exists public.people (
+  id         uuid primary key default gen_random_uuid(),
+  owner_id   uuid not null references public.profiles (id) on delete cascade,
+  name       text not null check (char_length(btrim(name)) between 1 and 80),
+  user_id    uuid references public.profiles (id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create unique index if not exists people_name on public.people (owner_id, lower(name));
+create unique index if not exists people_user on public.people (owner_id, user_id) where user_id is not null;
+create index if not exists people_user_id on public.people (user_id);
+
+-- Em quais momentos cada nome fixo está. O banco preenche sozinho ao salvar o momento.
+create table if not exists public.trip_people (
+  trip_id   uuid not null references public.trips (id) on delete cascade,
+  person_id uuid not null references public.people (id) on delete cascade,
+  primary key (trip_id, person_id)
+);
+create index if not exists trip_people_person on public.trip_people (person_id);
+
+-- Convite feito para um nome fixo, num momento.
+create table if not exists public.invites (
+  code       text primary key,
+  trip_id    uuid not null,
+  person_id  uuid not null,
+  created_at timestamptz not null default now(),
+  unique (trip_id, person_id),
+  foreign key (trip_id, person_id) references public.trip_people (trip_id, person_id) on delete cascade
+);
+
 create index if not exists trip_members_user on public.trip_members (user_id);
 create index if not exists items_trip_date   on public.itinerary_items (trip_id, item_date, item_time);
 create index if not exists items_created_by  on public.itinerary_items (created_by);
@@ -91,6 +127,15 @@ returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.trip_members me
                  join public.trip_members other on other.trip_id = me.trip_id
                  where me.user_id = (select auth.uid()) and other.user_id = p_user);
+$$;
+
+-- Vejo um nome fixo se fui eu que cadastrei ou se participo de um momento em que ele está.
+create or replace function private.sees_person(p_person uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.people p where p.id = p_person and p.owner_id = (select auth.uid()))
+      or exists (select 1 from public.trip_people tp
+                 join public.trip_members m on m.trip_id = tp.trip_id
+                 where tp.person_id = p_person and m.user_id = (select auth.uid()));
 $$;
 
 -- Dez letras e números, sem 0/O e 1/I, para ninguém errar ao digitar nem conseguir adivinhar.
@@ -138,6 +183,19 @@ drop trigger if exists items_touch on public.itinerary_items;
 create trigger items_touch before update on public.itinerary_items
   for each row execute function private.touch_updated_at();
 
+-- Quem é tirado de um momento não volta pelo convite antigo.
+create or replace function private.forget_invites()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.invites i using public.people p
+  where i.trip_id = old.trip_id and p.id = i.person_id and p.user_id = old.user_id;
+  return old;
+end $$;
+
+drop trigger if exists members_forget_invites on public.trip_members;
+create trigger members_forget_invites after delete on public.trip_members
+  for each row execute function private.forget_invites();
+
 -- Contas criadas antes deste script também ganham perfil.
 insert into public.profiles (id, display_name)
 select u.id, coalesce(nullif(btrim(left(btrim(coalesce(u.raw_user_meta_data ->> 'display_name', u.raw_user_meta_data ->> 'full_name', u.raw_user_meta_data ->> 'name')), 60)), ''), 'Viajante')
@@ -146,36 +204,135 @@ on conflict (id) do nothing;
 
 -- ---------------------------------------------------------------------
 -- 3. AÇÕES QUE O APP CHAMA
--- Criar e entrar passam por aqui: ninguém se coloca numa viagem sem o código.
+-- Salvar e entrar passam por aqui: ninguém se coloca num momento sem convite.
 -- ---------------------------------------------------------------------
-create or replace function public.create_trip(
-  p_name text, p_kind text default 'viagem', p_destination text default '',
-  p_start date default null, p_end date default null)
-returns uuid language plpgsql security definer set search_path = '' as $$
+drop function if exists public.create_trip(text, text, text, date, date);
+
+-- Cria ou atualiza um momento e devolve a nova versão.
+-- p_expected é a versão que a pessoa estava editando: se alguém salvou antes, não sobrescreve.
+create or replace function public.save_moment(p_id uuid, p_journey jsonb, p_expected integer, p_request text)
+returns integer language plpgsql security definer set search_path = '' as $$
 declare
   me uuid := auth.uid();
-  new_id uuid;
+  saved public.trips;
+  names text[];
 begin
   if me is null then raise exception 'login_required'; end if;
-  insert into public.trips (name, kind, destination, start_date, end_date, invite_code, created_by)
-  values (btrim(p_name), p_kind, btrim(coalesce(p_destination, '')), p_start, p_end, private.new_invite_code(), me)
-  returning id into new_id;
-  insert into public.trip_members (trip_id, user_id, role) values (new_id, me, 'dono');
-  return new_id;
+  if jsonb_typeof(p_journey) is distinct from 'object' or octet_length(p_journey::text) > 300000 then raise exception 'too_big'; end if;
+
+  select * into saved from public.trips where id = p_id for update;
+  if not found then
+    if p_expected <> 0 then raise exception 'not_allowed'; end if;
+    insert into public.trips (id, name, start_date, end_date, journey, invite_code, created_by, last_request)
+    values (p_id, btrim(p_journey ->> 'name'), nullif(p_journey ->> 'startDate', '')::date, nullif(p_journey ->> 'endDate', '')::date,
+            p_journey, private.new_invite_code(), me, p_request)
+    returning * into saved;
+    insert into public.trip_members (trip_id, user_id, role) values (p_id, me, 'dono');
+  else
+    if not private.is_owner(p_id) then raise exception 'not_allowed'; end if;
+    if saved.last_request = p_request then return saved.version; end if; -- a mesma gravação chegou duas vezes
+    if saved.version <> p_expected then raise exception 'stale_version'; end if;
+    update public.trips set name = btrim(p_journey ->> 'name'), start_date = nullif(p_journey ->> 'startDate', '')::date,
+      end_date = nullif(p_journey ->> 'endDate', '')::date, journey = p_journey, version = saved.version + 1, last_request = p_request
+    where id = p_id returning * into saved;
+  end if;
+
+  -- Os acompanhantes do momento e de cada parada viram nomes fixos.
+  select coalesce(array_agg(distinct name), '{}') into names from (
+    select btrim(t.name) as name
+    from (select p_journey as part union all
+          select stop from jsonb_array_elements(case when jsonb_typeof(p_journey -> 'locations') = 'array' then p_journey -> 'locations' else '[]' end) as stop) parts,
+         jsonb_array_elements_text(case when jsonb_typeof(parts.part -> 'travelers') = 'array' then parts.part -> 'travelers' else '[]' end) as t(name)
+  ) found where char_length(name) between 1 and 80;
+  if cardinality(names) > 200 then raise exception 'too_big'; end if;
+
+  insert into public.people (owner_id, name) select distinct on (lower(n)) me, n from unnest(names) n on conflict do nothing;
+  delete from public.trip_people tp using public.people p
+    where tp.trip_id = p_id and p.id = tp.person_id and lower(p.name) not in (select lower(n) from unnest(names) n);
+  insert into public.trip_people (trip_id, person_id)
+    select p_id, p.id from public.people p where p.owner_id = me and lower(p.name) in (select lower(n) from unnest(names) n)
+    on conflict do nothing;
+  return saved.version;
 end $$;
 
+-- Convite para um nome fixo: quem abrir passa a ser aquela pessoa.
+create or replace function public.invite_person(p_trip uuid, p_person uuid)
+returns text language plpgsql security definer set search_path = '' as $$
+declare
+  result text;
+begin
+  if not private.is_owner(p_trip) then raise exception 'not_allowed'; end if;
+  if not exists (select 1 from public.trip_people tp join public.people p on p.id = tp.person_id
+                 where tp.trip_id = p_trip and tp.person_id = p_person and p.owner_id = auth.uid() and p.user_id is null)
+  then raise exception 'not_allowed'; end if;
+  insert into public.invites (code, trip_id, person_id) values (private.new_invite_code(), p_trip, p_person)
+  on conflict (trip_id, person_id) do nothing;
+  select code into result from public.invites where trip_id = p_trip and person_id = p_person;
+  return result;
+end $$;
+
+-- Entra com qualquer código: o de um nome fixo ou o geral do momento.
 create or replace function public.join_trip(p_code text)
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare
   me uuid := auth.uid();
+  clean text := upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g'));
   found_id uuid;
+  person public.people;
 begin
   if me is null then raise exception 'login_required'; end if;
-  select id into found_id from public.trips
-  where invite_code = upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g'));
-  if found_id is null then raise exception 'invite_not_found'; end if;
+  select p.* into person from public.invites i join public.people p on p.id = i.person_id where i.code = clean for update of p;
+  if found then
+    select trip_id into found_id from public.invites where code = clean;
+    if person.owner_id = me then raise exception 'own_invite'; end if;
+    if person.user_id is not null and person.user_id <> me then raise exception 'invite_used'; end if;
+    -- Se a conta já é outro nome da mesma lista, só entra no momento.
+    if person.user_id is null and not exists (select 1 from public.people where owner_id = person.owner_id and user_id = me) then
+      update public.people set user_id = me where id = person.id;
+    end if;
+  else
+    select id into found_id from public.trips where invite_code = clean;
+    if found_id is null then raise exception 'invite_not_found'; end if;
+  end if;
   insert into public.trip_members (trip_id, user_id) values (found_id, me) on conflict do nothing;
   return found_id;
+end $$;
+
+-- O código geral de um momento, só para quem criou.
+create or replace function public.trip_code(p_trip uuid)
+returns text language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not private.is_owner(p_trip) then raise exception 'not_allowed'; end if;
+  return (select invite_code from public.trips where id = p_trip);
+end $$;
+
+-- Mostra a uma pessoa já conectada um momento (p_trip) ou todos em que o nome dela está.
+create or replace function public.share_with_person(p_person uuid, p_trip uuid default null)
+returns integer language plpgsql security definer set search_path = '' as $$
+declare
+  friend uuid;
+  total integer;
+begin
+  select user_id into friend from public.people where id = p_person and owner_id = auth.uid();
+  if friend is null then raise exception 'not_allowed'; end if;
+  insert into public.trip_members (trip_id, user_id)
+    select tp.trip_id, friend from public.trip_people tp
+    where tp.person_id = p_person and (p_trip is null or tp.trip_id = p_trip) and private.is_owner(tp.trip_id)
+  on conflict do nothing;
+  get diagnostics total = row_count;
+  return total;
+end $$;
+
+-- Desfaz a ligação: a conta sai dos meus momentos e fica só o nome fixo.
+create or replace function public.unlink_person(p_person uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  friend uuid;
+begin
+  select user_id into friend from public.people where id = p_person and owner_id = auth.uid() for update;
+  if friend is null then raise exception 'not_allowed'; end if;
+  delete from public.trip_members m where m.user_id = friend and m.role <> 'dono' and private.is_owner(m.trip_id);
+  update public.people set user_id = null where id = p_person;
 end $$;
 
 -- Troca o código, para o convite antigo parar de valer.
@@ -195,12 +352,13 @@ end $$;
 -- o app recebe erro 42501. Visitante sem login (anon) não recebe nada.
 -- As colunas listadas são as únicas que dá para gravar.
 -- ---------------------------------------------------------------------
-revoke all on public.profiles, public.trips, public.trip_members, public.itinerary_items from public, anon, authenticated;
+revoke all on public.profiles, public.trips, public.trip_members, public.itinerary_items, public.people, public.trip_people, public.invites from public, anon, authenticated;
 
 grant usage on schema public to authenticated;
-grant select on public.profiles, public.trips, public.trip_members, public.itinerary_items to authenticated;
+-- O código do convite fica de fora: participante não chama gente para o momento dos outros.
+grant select (id, name, start_date, end_date, journey, version, created_by, created_at) on public.trips to authenticated;
+grant select on public.profiles, public.trip_members, public.itinerary_items, public.people, public.trip_people to authenticated;
 grant update (display_name) on public.profiles to authenticated;
-grant update (name, kind, destination, start_date, end_date) on public.trips to authenticated;
 grant delete on public.trips, public.trip_members, public.itinerary_items to authenticated;
 grant insert (trip_id, title, category, item_date, item_time, city, address, lat, lng, estimated_cost, is_shared, url, notes)
   on public.itinerary_items to authenticated;
@@ -209,10 +367,12 @@ grant update (title, category, item_date, item_time, city, address, lat, lng, es
 
 revoke all on all functions in schema private from public, anon, authenticated;
 grant usage on schema private to authenticated;
-grant execute on function private.is_member(uuid), private.is_owner(uuid), private.shares_trip_with(uuid) to authenticated;
+grant execute on function private.is_member(uuid), private.is_owner(uuid), private.shares_trip_with(uuid), private.sees_person(uuid) to authenticated;
 
-revoke all on function public.create_trip(text, text, text, date, date), public.join_trip(text), public.renew_invite(uuid) from public, anon;
-grant execute on function public.create_trip(text, text, text, date, date), public.join_trip(text), public.renew_invite(uuid) to authenticated;
+revoke all on function public.save_moment(uuid, jsonb, integer, text), public.invite_person(uuid, uuid), public.join_trip(text),
+  public.share_with_person(uuid, uuid), public.unlink_person(uuid), public.renew_invite(uuid), public.trip_code(uuid) from public, anon;
+grant execute on function public.save_moment(uuid, jsonb, integer, text), public.invite_person(uuid, uuid), public.join_trip(text),
+  public.share_with_person(uuid, uuid), public.unlink_person(uuid), public.renew_invite(uuid), public.trip_code(uuid) to authenticated;
 
 -- ---------------------------------------------------------------------
 -- 5. ROW LEVEL SECURITY: quem enxerga e mexe em cada linha
@@ -221,6 +381,9 @@ alter table public.profiles        enable row level security;
 alter table public.trips           enable row level security;
 alter table public.trip_members    enable row level security;
 alter table public.itinerary_items enable row level security;
+alter table public.people          enable row level security;
+alter table public.trip_people     enable row level security;
+alter table public.invites         enable row level security; -- sem regra de leitura: só as funções enxergam
 
 -- Perfis: o meu e o de quem viaja comigo.
 drop policy if exists "ver perfis do grupo" on public.profiles;
@@ -230,13 +393,11 @@ drop policy if exists "mudar o meu nome" on public.profiles;
 create policy "mudar o meu nome" on public.profiles for update to authenticated
   using (id = (select auth.uid())) with check (id = (select auth.uid()));
 
--- Viagens: participantes veem; só quem criou edita e apaga.
+-- Momentos: participantes veem; só quem criou edita e apaga.
 drop policy if exists "participantes veem a viagem" on public.trips;
 create policy "participantes veem a viagem" on public.trips for select to authenticated
   using (private.is_member(id));
-drop policy if exists "dono edita a viagem" on public.trips;
-create policy "dono edita a viagem" on public.trips for update to authenticated
-  using (private.is_owner(id)) with check (private.is_owner(id));
+drop policy if exists "dono edita a viagem" on public.trips; -- agora só por save_moment
 drop policy if exists "dono apaga a viagem" on public.trips;
 create policy "dono apaga a viagem" on public.trips for delete to authenticated
   using (private.is_owner(id));
@@ -248,6 +409,14 @@ create policy "participantes se veem" on public.trip_members for select to authe
 drop policy if exists "sair ou tirar alguem" on public.trip_members;
 create policy "sair ou tirar alguem" on public.trip_members for delete to authenticated
   using (role <> 'dono' and (user_id = (select auth.uid()) or private.is_owner(trip_id)));
+
+-- Nomes fixos: quem cadastrou e quem participa do momento.
+drop policy if exists "ver nomes dos meus momentos" on public.people;
+create policy "ver nomes dos meus momentos" on public.people for select to authenticated
+  using (private.sees_person(id));
+drop policy if exists "participantes veem os nomes" on public.trip_people;
+create policy "participantes veem os nomes" on public.trip_people for select to authenticated
+  using (private.is_member(trip_id));
 
 -- Roteiro: qualquer participante vê, adiciona, edita e apaga.
 drop policy if exists "participantes veem o roteiro" on public.itinerary_items;
