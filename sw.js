@@ -47,7 +47,8 @@ self.addEventListener('fetch', event => {
 async function networkFirst(request) {
   const cache = await caches.open(CACHE), page = request.mode === 'navigate';
   try {
-    const response = await fetch(request);
+    // O GitHub deixa cada arquivo valer 10 minutos; aqui sempre se pergunta se mudou, para a página e o código serem da mesma versão.
+    const response = await fetch(request, request.url.startsWith(registration.scope) ? { cache: 'no-cache' } : {});
     // Endereços com "?code=" (volta do login) não são guardados.
     if (response.ok && !(page && new URL(request.url).search)) cache.put(request, response.clone());
     return response;
