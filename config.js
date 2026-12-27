@@ -17,4 +17,4 @@ const SHARED = '../app_travelhub/assets/';
 const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const GEOCODER_URL = 'https://nominatim.openstreetmap.org/search';
 
-const APP_VERSION = '2026-12-27-amigos-01';
+const APP_VERSION = '2026-12-27-amigos-02';

@@ -34,8 +34,9 @@
     <header class="topbar">
       <h1><button type="button" onclick="switchView('dashboard')" title="Ir para o início"><span class="page-icon" id="page-icon" aria-hidden="true"><img src="icons/icon-192.png" alt=""></span><span id="page-title"><span class="on-computer">Início</span><span class="on-phone">TravelHub Friends</span></span></button></h1>
       <button type="button" class="sync" id="sync-pill" data-journey-action="refresh"><span id="sync-text" role="status">Carregando</span><i data-lucide="refresh-cw" aria-hidden="true"></i></button>
-      <button type="button" class="button topbar-new" onclick="Journeys.open()"><i data-lucide="plus"></i>Novo momento</button>
-      <button type="button" class="account" id="account-button" data-social="people" aria-label="Pessoas e conta" title="Pessoas e conta"></button>
+      <button type="button" class="button topbar-new" onclick="Journeys.open()" aria-label="Novo momento"><i data-lucide="plus"></i>Novo momento</button>
+      <button type="button" class="icon-button bell" id="notices-button" data-social="notices" aria-label="Avisos" title="Avisos"><i data-lucide="bell"></i><b></b></button>
+      <button type="button" class="account" id="account-button" data-social="profile" data-id="" aria-label="Perfil" title="Perfil"></button>
     </header>
 
     <section class="content">
@@ -54,6 +55,10 @@
       <section class="view" id="view-trip"></section>
 
       <section class="view" id="view-calendar"></section>
+
+      <section class="view" id="view-profile"></section>
+      <section class="view" id="view-person"></section>
+      <section class="view" id="view-notices"></section>
 
       <section class="view" id="view-map">
         <div class="map-page">
