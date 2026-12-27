@@ -79,6 +79,8 @@ var TravelHubModel = (() => {
       if (l.endDate && !l.startDate) throw new Error('Informe a data inicial da parada.');
       if (l.startDate) days(l.startDate, l.endDate);
       if (j.startDate && l.startDate && l.startDate < j.startDate || j.endDate && (l.endDate || l.startDate) > j.endDate) throw new Error('As datas das paradas devem estar dentro do período do momento.');
+      // The names of a stop come joined from old records, as the ones of the moment do.
+      ['tags', 'artists', 'travelers'].forEach(field => { if (l[field] != null) l[field] = list(l[field]); });
       const marked = list(l.tags).some(isMark), connection = l.connection === undefined ? marked : l.connection === true;
       if (connection || marked) l.tags = [...list(l.tags).filter(tag => !isMark(tag)), ...(connection ? [CONNECTION] : [])];
       if (connection) Object.assign(l, {connection: true, startDate: '', endDate: '', destinationDays: null}); else delete l.connection;

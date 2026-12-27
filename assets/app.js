@@ -357,6 +357,7 @@ function initializeTravelHub() {
   Journeys.install();
   loadPlacesIndex();
   Journeys.load();
+  Social.watch();
   Pages.start();
 }
 
@@ -900,7 +901,9 @@ function switchView(view) {
   document.querySelector(".content").scrollTop = 0;
   document.body.classList.toggle("journey-editor-open", view === "journey-editor");
   document.body.classList.toggle("trip-open", view === "trip");
-  Pages.arrive(view, view === "trip" ? Journeys.current() : "");
+  Pages.arrive(view, view === "trip" ? Journeys.current() : ["profile", "person"].includes(view) ? Social.viewId(view) : "");
+  document.getElementById("account-button").classList.toggle("active", view === "profile" || view === "person");
+  document.getElementById("notices-button").classList.toggle("active", view === "notices");
   if (view === "calendar") Calendar.open();
   if (view === "map") {
     MapLook.open();

@@ -33,6 +33,15 @@ async function loadJourneyData(only) {
   ]);
   return { journeys: trips.map(row => journeyFromRow(row, members, tagged.filter(item => item.people), Account.me())) };
 }
+/* Who I share moments with (name, photo and city) and what they did since I last looked. */
+async function loadCompany() {
+  const db = Account.db();
+  const [profiles, notices] = await Promise.all([
+    allRows(() => db.from('profiles').select('id, display_name, avatar, city').order('id')),
+    allRows(() => db.from('notices').select('id, kind, trip_id, actor_id, actor_name, amount, created_at, read_at').order('created_at', { ascending: false }).order('id'))
+  ]);
+  return { profiles, notices };
+}
 /* Saves and returns the moment as it stands in the database. The same requestId never saves twice. */
 async function saveJourney(current, journey, requestId) {
   const { share, requests, ...next } = TravelHubModel.save(current, Social.speller([journey])(journey), current?.version || 0, requestId, new Date().toISOString());

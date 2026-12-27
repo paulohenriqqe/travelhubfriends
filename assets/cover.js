@@ -115,6 +115,22 @@ const Cover = (() => {
     const { svg } = ground(width, height, view({ x: 12, y: 12, w: width - 24, h: height - (width < 360 ? 58 : 24) }, { south: -33.8, north: 5.3, west: -74, east: -34.8 }, [1, 1]), place => place.startsWith('BR-') ? `class="uf" style="fill:${tints[place.slice(3)] || MAP_COLORS.land}"` : 'class="around"');
     node.innerHTML = `<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">${svg}</svg>`;
   }
+  /* The outline of one place as a rubber stamp. The frames repeat in order, so a row never looks like one shape copied. */
+  async function stamp() {
+    if (!document.querySelector('[data-stamp]')) return;
+    if (!shapes) await load();
+    document.querySelectorAll('[data-stamp]').forEach((node, index) => {
+      const rings = (shapes || []).filter(shape => shape.place === node.dataset.stamp).flatMap(shape => shape.rings);
+      // Only what is close to the biggest piece: far islands would shrink the drawing.
+      const main = rings.reduce((best, ring) => !best || ring.points.length > best.points.length ? ring : best, null), wide = main && Math.max(main.east - main.west, main.north - main.south);
+      const near = main ? rings.filter(ring => ring.east > main.west - wide / 3 && ring.west < main.east + wide / 3 && ring.north > main.south - wide / 3 && ring.south < main.north + wide / 3) : [];
+      const box = near.reduce((all, ring) => ({ west: Math.min(all.west, ring.west), east: Math.max(all.east, ring.east), south: Math.min(all.south, ring.south), north: Math.max(all.north, ring.north) }), { west: Infinity, east: -Infinity, south: Infinity, north: -Infinity });
+      const frame = [['<circle cx="60" cy="60" r="56"/><circle class="thin" cx="60" cy="60" r="50"/>', 62], ['<rect x="6" y="10" width="108" height="100" rx="10"/><rect class="thin" x="12" y="16" width="96" height="88" rx="6"/>', 70], ['<path d="M60 3 109 31.5v57L60 117 11 88.5v-57Z"/><path class="thin" d="M60 10 103 35v50L60 110 17 85V35Z"/>', 60]][index % 3];
+      let land = '';
+      if (near.length) { const { x, y } = view({ x: 60 - frame[1] / 2, y: 60 - frame[1] / 2, w: frame[1], h: frame[1] }, box, [.01, .01]); near.forEach(ring => { for (let i = 0; i < ring.points.length; i += 2) land += `${i ? 'L' : 'M'}${x(ring.points[i]).toFixed(1)} ${y(ring.points[i + 1]).toFixed(1)}`; land += 'Z'; }); }
+      node.innerHTML = `<svg viewBox="0 0 120 120" aria-hidden="true"><g>${frame[0]}</g><path class="land" d="${land}"/></svg>`;
+    });
+  }
   const fill = target => { if (!target.isConnected) return; if ('coverBrazil' in target.dataset) { drawBrazil(target); return; } const journey = Journeys.find(target.dataset.cover); if (journey) draw(target, journey); };
   // Only what is near the screen is drawn, and again when its size changes.
   const sizes = new ResizeObserver(entries => entries.forEach(({ target }) => fill(target)));
@@ -124,5 +140,5 @@ const Cover = (() => {
     if (nodes.length) load();
     sizes.disconnect(); near.disconnect(); nodes.forEach(node => near.observe(node));
   }
-  return { paint, load, placeNames, tint(colours) { Object.keys(tints).forEach(key => delete tints[key]); Object.assign(tints, colours); } };
+  return { paint, load, stamp, placeNames, tint(colours) { Object.keys(tints).forEach(key => delete tints[key]); Object.assign(tints, colours); } };
 })();

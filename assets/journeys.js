@@ -23,7 +23,7 @@ const Journeys = (() => {
     populateListsFromTrips(state.trips);
     state.loaded.trips=true;state.loaded.plans=true;state.errors.trips='';state.errors.plans='';
     renderAll(); render();if(state.activeView==='trip')renderTrip();if(state.activeView==='calendar')Calendar.render();Pages.loaded();
-    if(persist)Cache.write('moments',records);Social.renderImport();
+    if(persist)Cache.write('moments',records);Social.renderImport();Social.redraw();
   }
   const cityNames=createCityNames(CITIES_PT);
   /* A stop saved without its position takes the one of the city list, never a guess inside the state. */
@@ -55,7 +55,7 @@ const Journeys = (() => {
     if(!loaded)document.body.classList.add('journeys-loading');
     try {
       const data=await loadJourneyData();
-      if(current===revision)acceptData(data);
+      if(current===revision){acceptData(data);Social.tidy();}
     } catch(e) {
       if(current!==revision)return;
       const away=Account.offline(e);
@@ -442,7 +442,7 @@ const Journeys = (() => {
       if(action==='trip-period' && editor){showTripPeriod(target);return;}
       if(action==='set-status'){setStatus(id);return;}
       if(action==='pick-names' && editor){pickNames(id);return;}
-      if(action==='detail')detail(id);if(action==='all')show();if(action==='edit')open(id);if(action==='complete')open(id,'concluida');if(action==='cancel')change(id,'cancelada');if(action==='reopen')change(id,'planejada');if(action==='refresh')load();
+      if(action==='detail')detail(id);if(action==='all')show();if(action==='edit')open(id);if(action==='complete')open(id,'concluida');if(action==='cancel')change(id,'cancelada');if(action==='reopen')change(id,'planejada');if(action==='refresh'){load();Social.company();}
       if(action==='clear'){
         query='';year='';country='';tagFilter='';
         ['j-search','j-year','j-country','j-tag'].forEach(id=>{$(id).value='';});
