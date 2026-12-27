@@ -1,0 +1,413 @@
+/* What changes when a moment has more people: who takes part, invites, the shared plan, its costs and the moments brought from TravelHub. */
+const Panel = (() => {
+  let dialog, closed;
+  function build() {
+    dialog = document.createElement('dialog');
+    dialog.className = 'th-sheet th-panel'; dialog.setAttribute('aria-labelledby', 'th-panel-title');
+    document.body.appendChild(dialog);
+    dialog.addEventListener('click', event => { if (event.target === dialog || event.target.closest('[data-panel-close]')) dialog.close(); });
+    dialog.addEventListener('close', () => { const ended = closed; closed = null; dialog.innerHTML = ''; ended?.(); });
+  }
+  /* "submit" gets the form and answers with what is wrong, or nothing when it worked. */
+  function open({ title, body, button = '', submit, onClose }) {
+    if (!dialog) build();
+    closed?.(); closed = onClose || null;
+    dialog.innerHTML = `<form class="th-sheet-box" novalidate><header class="th-sheet-head"><h2 id="th-panel-title">${escapeHtml(title)}</h2><button type="button" class="icon-button" data-panel-close aria-label="Fechar">${icon('x')}</button></header>
+      <div class="th-panel-body">${body}</div>${button ? `<footer class="th-sheet-foot"><p class="error" role="alert"></p><button class="button">${button}</button></footer>` : ''}</form>`;
+    const form = dialog.querySelector('form');
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!submit) return;
+      const send = form.querySelector('.th-sheet-foot .button'), message = form.querySelector('.th-sheet-foot .error');
+      message.textContent = ''; send.disabled = true;
+      try { const wrong = await submit(form); if (wrong) message.textContent = wrong; else if (form.isConnected) dialog.close(); } catch (error) { message.textContent = Account.explain(error); }
+      send.disabled = false;
+    });
+    refreshIcons();
+    if (!dialog.open) dialog.showModal();
+    return form;
+  }
+  return { open, close: () => dialog?.open && dialog.close() };
+})();
+
+/* The street map of the plan, the search of an address and the Google Maps link. */
+const Streets = (() => {
+  const CREDIT = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>', found = new Map();
+  let shown = null, last = 0;
+  function base(node) {
+    const map = L.map(node, { scrollWheelZoom: false, zoomControl: false });
+    L.control.zoom({ position: 'topright', zoomInTitle: 'Aproximar', zoomOutTitle: 'Afastar' }).addTo(map);
+    map.attributionControl.setPosition('bottomleft').setPrefix('');
+    L.tileLayer(TILE_URL, { maxZoom: 19, attribution: CREDIT }).addTo(map);
+    return map;
+  }
+  const pin = (name, title = '') => L.divIcon({ className: '', iconSize: [34, 34], iconAnchor: [17, 34], popupAnchor: [0, -32], html: `<span class="street-pin" title="${escapeHtml(title)}">${icon(name)}</span>` });
+  /* Written address first, because it shows the name of the place; without it, the point of the map. */
+  function link(item) {
+    const text = [item.address, item.city].filter(Boolean).join(', ');
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.address ? text : item.lat !== null ? `${item.lat},${item.lng}` : text)}`;
+  }
+  function show(node, items) {
+    shown?.remove(); shown = null;
+    const places = items.filter(item => item.lat !== null);
+    if (!node || !places.length) return;
+    shown = base(node);
+    places.forEach(item => L.marker([item.lat, item.lng], { icon: pin(CATEGORIES[item.category][1], item.title), alt: item.title }).addTo(shown)
+      .bindPopup(`<strong>${escapeHtml(item.title)}</strong><br>${escapeHtml([item.address, item.city].filter(Boolean).join(', '))}<br><a href="${link(item)}" target="_blank" rel="noopener">Abrir no Google Maps</a>`));
+    shown.fitBounds(places.map(item => [item.lat, item.lng]), { padding: [40, 40], maxZoom: 14 });
+    refreshIcons();
+  }
+  function picker(node, point, onPick) {
+    const map = base(node).setView(point || [-15.8, -47.9], point ? 15 : 3);
+    let marker = null;
+    const tell = at => { const place = at.wrap(); onPick([place.lat, place.lng]); };
+    const put = (at, zoom) => {
+      if (marker) marker.setLatLng(at); else marker = L.marker(at, { icon: pin('map-pin', 'Lugar escolhido'), draggable: true }).addTo(map).on('dragend', () => tell(marker.getLatLng()));
+      if (zoom) map.setView(at, zoom);
+      refreshIcons();
+    };
+    if (point) put(point);
+    map.on('click', event => { put(event.latlng); tell(event.latlng); });
+    return { put, remove: () => map.remove() };
+  }
+  /* Nominatim allows one search per second for the whole app, never while typing. The place is kept in the item. */
+  async function find(text) {
+    const key = text.toLowerCase();
+    if (found.has(key)) return found.get(key);
+    const wait = last + 1100 - Date.now();
+    last = Math.max(Date.now(), last + 1100);
+    if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
+    const response = await fetch(`${GEOCODER_URL}?${new URLSearchParams({ q: text, format: 'jsonv2', limit: '5', 'accept-language': 'pt-BR' })}`);
+    if (!response.ok) throw new Error('geocoder');
+    const places = (await response.json()).map(place => ({ label: place.display_name, point: [Number(place.lat), Number(place.lon)] }));
+    found.set(key, places);
+    return places;
+  }
+  return { show, picker, find, link };
+})();
+
+const CATEGORIES = { voo: ['Voo', 'plane'], hospedagem: ['Hospedagem', 'bed-double'], passeio: ['Passeio', 'footprints'], restaurante: ['Restaurante', 'utensils'], evento: ['Evento', 'ticket'], custo: ['Custo', 'wallet'] };
+const Money = {
+  cents: value => Math.round(Number(value || 0) * 100),
+  show: cents => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100),
+  /* "1.250,50", "1250,5" and "1250.50" are 1250.5; null when it is not a value. */
+  read(text) {
+    let value = String(text || '').replace(/[R$\s]/g, '');
+    if (!value) return 0;
+    if (value.includes(',')) value = value.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(value)) value = value.replace(/\./g, '');
+    return /^\d+(\.\d{1,2})?$/.test(value) && Number(value) < 1e10 ? Number(value) : null;
+  },
+  /* Everyone in the moment shares what is shared, with or without an account. Always in cents, so nothing is lost. */
+  split(items, people) {
+    const parts = people.map(person => ({ ...person, own: 0, shared: 0, total: 0 }));
+    let shared = 0, total = 0, gone = 0;
+    for (const item of items) {
+      const cents = Money.cents(item.estimated_cost), author = parts.find(person => person.user && person.user === item.created_by);
+      total += cents;
+      if (item.is_shared) shared += cents; else if (author) author.own += cents; else gone += cents;
+    }
+    const each = parts.length ? Math.floor(shared / parts.length) : 0;
+    let left = shared - each * parts.length;
+    for (const person of parts) { person.shared = each + (left-- > 0 ? 1 : 0); person.total = person.own + person.shared; }
+    return { people: parts, shared, total, gone };
+  }
+};
+
+const Social = (() => {
+  const ITEM = 'id, trip_id, title, category, item_date, item_time, city, address, lat, lng, estimated_cost, is_shared, url, notes, created_by, created_at';
+  const items = new Map(), $ = id => document.getElementById(id), esc = value => escapeHtml(value ?? ''), db = () => Account.db();
+  const owns = journey => !journey.share || journey.share.role === 'dono';
+  const initial = name => `<span class="tile avatar">${esc(([...name.trim()][0] || '?').toUpperCase())}</span>`;
+  const act = (action, id, text, kind = 'link') => `<button type="button" class="${kind}" data-social="${action}" data-id="${esc(id)}">${text}</button>`;
+  const row = (name, detail, end = '', kind = '') => `<div class="row ${kind}">${initial(name)}<span class="row-text"><strong>${esc(name)}</strong>${detail ? `<small>${esc(detail)}</small>` : ''}</span>${end}</div>`;
+  const fail = error => showToast(Account.explain(error), 'error');
+  const showCode = code => `${code.slice(0, 5)}-${code.slice(5)}`;
+  /* Something changed only if a row comes back: without permission the database answers "nothing", not an error. */
+  const changed = async query => { if (!(await Account.run(query)).length) throw new Error('not_allowed'); };
+
+  /* The name of an account, as seen in any moment we share. */
+  function accountName(user) { for (const journey of Journeys.records()) { const member = journey.share?.members.find(item => item.id === user); if (member) return member.name; } return ''; }
+  /* The fixed names and the accounts of a moment, each person once. */
+  function participants(journey) {
+    const { members = [], people = [] } = journey.share || {};
+    return [
+      ...members.map(member => { const person = people.find(item => item.user === member.id); return { user: member.id, account: member.name, name: person?.name || member.name, person: person?.id || '', owner: member.role === 'dono', sees: true }; }),
+      ...people.filter(person => !members.some(member => member.id === person.user)).map(person => ({ user: person.user, account: person.user ? accountName(person.user) : '', name: person.name, person: person.id, owner: false, sees: false }))
+    ];
+  }
+  /* My list of names, with the moments of each one. */
+  function people() {
+    const list = new Map();
+    Journeys.records().filter(owns).forEach(journey => journey.share?.people.filter(person => person.mine).forEach(person => {
+      if (!list.has(person.id)) list.set(person.id, { ...person, account: person.user ? accountName(person.user) : '', moments: [], seen: 0 });
+      const item = list.get(person.id); item.moments.push(journey);
+      if (person.user && journey.share.members.some(member => member.id === person.user)) item.seen += 1;
+    }));
+    return [...list.values()].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  }
+
+  /* "joao" and "João" are one person: the spelling already in use wins, then the one with accents. */
+  function speller(journeys) {
+    const names = new Map(people().map(person => [TravelHubModel.key(person.name), person.name])), accents = text => text.normalize('NFD').length - text.normalize('NFC').length, found = new Map();
+    const parts = journey => [journey, ...(journey.locations || [])];
+    journeys.flatMap(parts).flatMap(part => part.travelers || []).forEach(name => { const key = TravelHubModel.key(name), now = found.get(key); if (key && (!now || accents(name) > accents(now) || accents(name) === accents(now) && now === now.toLowerCase())) found.set(key, name); });
+    const spell = list => list && [...new Set(list.map(name => names.get(TravelHubModel.key(name)) || found.get(TravelHubModel.key(name)) || name))];
+    return journey => { const next = { ...journey, travelers: spell(journey.travelers) || [] }; next.locations = (journey.locations || []).map(stop => stop.travelers ? { ...stop, travelers: spell(stop.travelers) } : stop); return next; };
+  }
+
+  /* ---- The page of a moment ---- */
+  function participantsMarkup(journey) {
+    const mine = owns(journey), me = Account.me();
+    const rows = participants(journey).map(person => {
+      const self = person.user === me, other = person.account && TravelHubModel.key(person.account) !== TravelHubModel.key(person.name) ? person.account : '';
+      const detail = person.owner ? (self ? 'Você, criou o momento' : [other, 'criou o momento'].filter(Boolean).join(', ')) : self ? 'Você' : person.sees ? [other, 'vê este momento'].filter(Boolean).join(', ') : person.user ? [other, 'ainda não vê este momento'].filter(Boolean).join(', ') : '';
+      const end = !mine || self ? '' : person.sees ? act('expel', person.user, 'Tirar', 'link quiet') : person.user ? act('show-one', person.person, 'Mostrar') : act('invite', person.person, `${icon('send')}Convidar`);
+      return row(person.name, detail, end);
+    }).join('');
+    return `<section class="part">${heading('users', journey.status === 'planejada' ? 'Quem vai' : 'Quem foi', mine ? act('invite-open', journey.id, `${icon('user-plus')}Convidar`) : '')}<div class="rows">${rows}</div></section>`;
+  }
+  const author = (journey, item) => participants(journey).find(person => person.user === item.created_by)?.name || '';
+  function planMarkup(journey) {
+    const list = items.get(journey.id), groups = new Map();
+    (list || []).slice().sort((a, b) => (a.item_date || '9').localeCompare(b.item_date || '9') || (a.item_time || '99').localeCompare(b.item_time || '99') || a.created_at.localeCompare(b.created_at))
+      .forEach(item => { const key = item.item_date || ''; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(item); });
+    const day = iso => { const text = iso ? new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${iso}T00:00Z`)) : 'Sem data'; return text[0].toUpperCase() + text.slice(1); };
+    const line = item => {
+      const place = [item.address, item.city].filter(Boolean).join(', '), cost = Money.cents(item.estimated_cost), who = author(journey, item);
+      return `<div class="plan-item"><button type="button" class="row" data-social="item" data-id="${item.id}">${tile(icon(CATEGORIES[item.category][1]))}<span class="row-text"><strong>${esc(item.title)}</strong>${item.item_time || place ? `<small>${esc([item.item_time?.slice(0, 5), place].filter(Boolean).join(', '))}</small>` : ''}${who && participants(journey).length > 1 ? `<small>Por ${esc(who)}</small>` : ''}</span>${cost ? `<span class="row-side">${Money.show(cost)}${item.is_shared ? '' : '<small>individual</small>'}</span>` : ''}</button>
+        ${item.url ? `<a class="icon-button" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir o link de ${esc(item.title)}" title="Abrir link">${icon('external-link')}</a>` : ''}${place || item.lat !== null ? `<a class="icon-button" href="${Streets.link(item)}" target="_blank" rel="noopener" aria-label="Abrir ${esc(item.title)} no Google Maps" title="Abrir no Google Maps">${icon('map-pin')}</a>` : ''}</div>`;
+    };
+    const body = !list ? '<p class="empty">Carregando…</p>' : !list.length ? '<p class="empty">Voos, hospedagem, passeios e contas, num lugar só. Todos daqui podem adicionar.</p>'
+      : [...groups].map(([date, group]) => `<h3 class="plan-day">${day(date)}</h3><div class="rows">${group.map(line).join('')}</div>`).join('') + (list.some(item => item.lat !== null) ? '<div id="plan-map" class="plan-map"></div>' : '');
+    return `${heading('calendar-range', 'Roteiro', list ? act('item-new', journey.id, `${icon('plus')}Adicionar`) : '')}${body}`;
+  }
+  function costsMarkup(journey) {
+    const sum = Money.split(items.get(journey.id) || [], participants(journey));
+    if (!sum.total) return '';
+    const several = sum.people.length > 1;
+    return `<section class="part">${heading('wallet', 'Custos', `<span class="note">${Money.show(sum.total)}</span>`)}<div class="rows">${sum.people.map(person => row(person.name, several && person.own ? `${Money.show(person.shared)} da divisão e ${Money.show(person.own)} individual` : '', `<span class="row-side">${Money.show(person.total)}</span>`)).join('')}</div>${sum.gone ? `<p class="empty">${Money.show(sum.gone)} são de quem já saiu.</p>` : ''}</section>`;
+  }
+  /* The plan is drawn apart from the rest, so new items never move the page. */
+  function drawPlan(id) {
+    const journey = Journeys.find(id);
+    if (!journey || Journeys.current() !== id || !$('trip-plan')) return;
+    $('trip-plan').innerHTML = planMarkup(journey); $('trip-costs').innerHTML = costsMarkup(journey);
+    refreshIcons();
+    if (state.activeView === 'trip') Streets.show($('plan-map'), items.get(id) || []);
+  }
+  async function loadPlan(id) {
+    if (!items.has(id)) { const kept = Cache.read(`plan:${id}`); if (kept) { items.set(id, kept); drawPlan(id); } }
+    try {
+      const fresh = await allRows(() => db().from('itinerary_items').select(ITEM).eq('trip_id', id).order('created_at').order('id'));
+      items.set(id, fresh); Cache.write(`plan:${id}`, fresh); drawPlan(id);
+    } catch (error) { if (!items.has(id) && $('trip-plan') && Journeys.current() === id) $('trip-plan').innerHTML = `${heading('calendar-range', 'Roteiro')}<p class="empty">${esc(Account.explain(error))}</p>`; refreshIcons(); }
+  }
+  function itemForm(journey, item) {
+    const field = (label, name, attributes = '', value = '') => `<label class="field"><span class="label">${label}</span><input class="form-input" name="${name}" value="${esc(value)}" ${attributes}></label>`;
+    const choices = (name, list, chosen, kind = '') => `<div class="choices ${kind}">${list.map(([value, text, picture]) => `<label><input type="radio" name="${name}" value="${value}"${value === chosen ? ' checked' : ''}><span>${picture ? icon(picture) : ''}${text}</span></label>`).join('')}</div>`;
+    const writer = item && item.created_by !== Account.me() ? author(journey, item) : '', first = TravelHubModel.stays(journey)[0];
+    let point = item?.lat != null ? [item.lat, item.lng] : null, picker = null;
+    const form = Panel.open({
+      title: item ? 'Editar item' : 'Adicionar ao roteiro', button: item ? 'Salvar' : 'Adicionar', onClose: () => picker?.remove(),
+      body: `<fieldset class="field"><legend class="label">Categoria</legend>${choices('category', Object.entries(CATEGORIES).map(([value, [text, picture]]) => [value, text, picture]), item?.category || 'passeio', 'three')}</fieldset>
+        ${field('Título', 'title', 'maxlength="120" autocomplete="off" placeholder="Ex: Jantar no Mercado"', item?.title)}
+        <div class="pair">${field('Data', 'item_date', 'type="date"', item ? item.item_date : journey.startDate)}${field('Hora', 'item_time', 'type="time"', item?.item_time?.slice(0, 5))}</div>
+        <div class="pair">${field('Cidade', 'city', 'maxlength="120" autocomplete="off"', item ? item.city : first?.city)}${field('Endereço ou lugar', 'address', 'maxlength="200" autocomplete="off"', item?.address)}</div>
+        <div class="place"><div>${act('place-find', '', `${icon('search')}Achar no mapa`)}${act('place-mark', '', `${icon('map-pin')}Marcar no mapa`)}<button type="button" class="link danger" data-social="place-clear" hidden>Tirar do mapa</button></div><p class="empty" id="place-status" role="status"></p><div id="place-results" class="rows"></div><div id="place-map" class="plan-map" hidden></div></div>
+        <div class="pair">${field('Valor (R$)', 'cost', 'inputmode="decimal" autocomplete="off" placeholder="0,00"', item && Number(item.estimated_cost) ? Number(item.estimated_cost).toFixed(2).replace('.', ',') : '')}
+          <fieldset class="field"><legend class="label">Quem paga</legend>${choices('is_shared', [['1', 'Todos'], ['', writer ? `Só ${esc(writer)}` : 'Só eu']], (item?.is_shared ?? true) ? '1' : '')}</fieldset></div>
+        ${field('Link', 'url', 'inputmode="url" maxlength="500" autocomplete="off" autocapitalize="none" placeholder="https://"', item?.url)}
+        <label class="field"><span class="label">Anotações</span><textarea class="control" name="notes" rows="2" maxlength="1000">${esc(item?.notes)}</textarea></label>
+        ${item ? `<button type="button" class="link danger" data-social="item-delete" data-id="${item.id}">${icon('trash')}Apagar item</button>` : ''}`,
+      async submit(sent) {
+        const values = Object.fromEntries(new FormData(sent)), cost = Money.read(values.cost);
+        let url = values.url.trim();
+        if (url && !/^[a-z][a-z0-9+.-]*:/i.test(url)) url = `https://${url}`;
+        if (!values.title.trim()) return 'Escreva o título.';
+        if (values.item_time && !values.item_date) return 'Escolha também a data.';
+        if (cost === null) return 'Confira o valor. Exemplo: 1.250,50';
+        if (url && !/^https?:\/\/\S+$/i.test(url)) return 'O link precisa começar com https://';
+        const next = { title: values.title.trim(), category: values.category, item_date: values.item_date || null, item_time: values.item_time || null, city: values.city.trim(), address: values.address.trim(), lat: point?.[0] ?? null, lng: point?.[1] ?? null, estimated_cost: cost, is_shared: Boolean(values.is_shared), url, notes: values.notes.trim() };
+        if (item) await changed(db().from('itinerary_items').update(next).eq('id', item.id).select('id')); else await Account.run(db().from('itinerary_items').insert({ trip_id: journey.id, ...next }));
+        await loadPlan(journey.id); showToast(item ? 'Item salvo.' : 'Item adicionado.', 'success');
+      }
+    });
+    const find = selector => form.querySelector(selector), status = find('#place-status'), results = find('#place-results'), area = find('#place-map'), clear = find('[data-social="place-clear"]');
+    const tell = text => { clear.hidden = !point; status.textContent = text ?? (point ? 'Está no mapa. Toque ou arraste o pino para ajustar.' : ''); };
+    const openMap = zoom => { area.hidden = false; picker ||= Streets.picker(area, point, value => { point = value; tell(); }); if (point) picker.put(point, zoom); };
+    if (point) { openMap(); tell(); }
+    form.addEventListener('click', async event => {
+      const action = event.target.closest('[data-social]')?.dataset.social, choice = event.target.closest('[data-point]');
+      if (choice) { point = JSON.parse(choice.dataset.point); results.innerHTML = ''; openMap(15); tell(); }
+      if (action === 'place-mark') { results.innerHTML = ''; openMap(); tell(point ? undefined : 'Aproxime e toque no lugar.'); }
+      if (action === 'place-clear') { point = null; picker?.remove(); picker = null; area.hidden = true; tell(''); }
+      if (action !== 'place-find') return;
+      const text = [form.elements.address.value, form.elements.city.value].map(value => value.trim()).filter(Boolean).join(', ');
+      results.innerHTML = '';
+      if (!text) { status.textContent = 'Escreva a cidade ou o endereço primeiro.'; return; }
+      status.textContent = 'Procurando…';
+      try {
+        const places = await Streets.find(text);
+        status.textContent = places.length ? 'Qual destes?' : 'Não achei. Tente o nome do lugar com a cidade ou marque no mapa.';
+        results.innerHTML = places.map(place => `<button type="button" class="row" data-point="${esc(JSON.stringify(place.point))}">${icon('map-pin')}<span class="row-text">${esc(place.label)}</span></button>`).join('');
+        refreshIcons();
+      } catch { status.textContent = 'A busca não respondeu. Tente de novo ou marque no mapa.'; }
+    });
+  }
+
+  /* ---- Invites ---- */
+  async function send(journey, code, name) {
+    const text = `${name ? `${name}, entre` : 'Entre'} em "${journey.name}" no TravelHub Friends: ${Account.link(code)}`;
+    const body = done => `<p>${done}</p><p class="invite-text">${esc(text)}</p><p class="empty">Quem preferir pode digitar o código <b>${showCode(code)}</b> em Pessoas.</p>`;
+    // The phone's own share sheet needs a tap of its own, after the code is ready.
+    const form = Panel.open({ title: name ? `Convite para ${name}` : 'Convite', body: `${body(name ? `Quem abrir este link passa a ser ${esc(name)} em ${esc(journey.name)}. Não mande para mais ninguém.` : `Quem abrir este link entra em ${esc(journey.name)}.`)}
+      <div class="stack"><button type="button" class="button" data-send>${icon(navigator.share ? 'send' : 'copy')}${navigator.share ? 'Mandar convite' : 'Copiar convite'}</button>${name ? '' : act('renew', journey.id, 'Trocar o código', 'link')}</div>` });
+    form.querySelector('[data-send]').addEventListener('click', async () => {
+      try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); showToast('Convite copiado.', 'success'); } } catch (error) { if (error.name !== 'AbortError') showToast('Copie o texto do convite.', 'error'); }
+    });
+  }
+  async function invite(journey, person) { await send(journey, await Account.run(db().rpc('invite_person', { p_trip: journey.id, p_person: person.id })), person.name); }
+  function inviteOpen(journey) {
+    const free = journey.share.people.filter(person => person.mine && !person.user);
+    if (!free.length) { general(journey); return; }
+    Panel.open({ title: 'Convidar', body: `<div class="rows">${free.map(person => `<button type="button" class="row" data-social="invite" data-id="${person.id}">${initial(person.name)}<span class="row-text"><strong>${esc(person.name)}</strong></span>${icon('chevron-right')}</button>`).join('')}
+      <button type="button" class="row" data-social="invite-any" data-id="${journey.id}">${tile(icon('user-plus'))}<span class="row-text"><strong>Outra pessoa</strong></span>${icon('chevron-right')}</button></div>` });
+  }
+  async function general(journey) { await send(journey, await Account.run(db().rpc('trip_code', { p_trip: journey.id })), ''); }
+
+  /* ---- People and account ---- */
+  function openPeople() {
+    const list = people(), linked = list.filter(person => person.user), free = list.filter(person => !person.user), me = Account.me(), known = new Set([me, ...linked.map(person => person.user)]), others = new Map();
+    Journeys.records().forEach(journey => journey.share?.members.forEach(member => { if (!known.has(member.id)) { const item = others.get(member.id) || { name: member.name, count: 0 }; item.count += 1; others.set(member.id, item); } }));
+    const person = item => `<button type="button" class="row" data-social="person" data-id="${item.id}">${initial(item.name)}<span class="row-text"><strong>${esc(item.name)}</strong><small>${esc(item.user ? [TravelHubModel.key(item.account) === TravelHubModel.key(item.name) ? '' : item.account, `vê ${item.seen} de ${plural(item.moments.length, 'momento', 'momentos')}`].filter(Boolean).join(', ') : plural(item.moments.length, 'momento', 'momentos'))}</small></span>${item.user ? icon('chevron-right') : '<span class="row-side invite-word">Convidar</span>'}</button>`;
+    const block = (title, rows) => rows ? `<h3 class="plan-day">${title}</h3><div class="rows">${rows}</div>` : '', waiting = importable();
+    Panel.open({ title: 'Pessoas e conta', body: `${waiting.length ? importMarkup(waiting) : ''}
+      ${block('Com conta', linked.map(person).join('') + [...others.values()].map(item => row(item.name, `${plural(item.count, 'momento', 'momentos')} em comum`)).join(''))}
+      ${block('Ainda sem conta', free.map(person).join(''))}
+      ${list.length || others.size ? '' : '<p class="empty">Quem você colocar nos momentos aparece aqui, para convidar.</p>'}
+      <h3 class="plan-day">Sua conta</h3><div class="rows">
+        <button type="button" class="row" data-social="rename">${initial(Account.name())}<span class="row-text"><strong>${esc(Account.name())}</strong></span>${icon('pencil')}</button>
+        <button type="button" class="row" data-social="code">${tile(icon('ticket'))}<span class="row-text"><strong>Tenho um código de convite</strong></span></button>
+        <button type="button" class="row" data-social="backup">${tile(icon('download'))}<span class="row-text"><strong>Baixar uma cópia dos momentos</strong></span></button>
+        <button type="button" class="row" data-social="restore">${tile(icon('upload'))}<span class="row-text"><strong>Trazer momentos de uma cópia</strong></span></button>
+        <button type="button" class="row" data-social="leave">${tile(icon('log-out'))}<span class="row-text"><strong>Sair da conta</strong></span></button></div>` });
+  }
+  function openPerson(id) {
+    const person = people().find(item => item.id === id);
+    if (!person) { openPeople(); return; }
+    const today = Journeys.today(), sorted = person.moments.slice().sort((a, b) => (b.startDate || '9').localeCompare(a.startDate || '9')), next = sorted.filter(journey => journey.status === 'planejada' && (journey.endDate || journey.startDate || '9') >= today).at(-1) || sorted[0];
+    if (!person.user) {
+      Panel.open({ title: `Convidar ${person.name}`, button: 'Preparar convite', body: `<label class="field"><span class="label">Para qual momento</span><select class="form-input" name="moment">${sorted.map(journey => `<option value="${esc(journey.id)}"${journey === next ? ' selected' : ''}>${esc(journey.name)}</option>`).join('')}</select></label>
+        <p class="empty">Ao entrar, a conta fica ligada ao nome ${esc(person.name)} em todos os seus momentos, mas só abre este. Depois você escolhe se mostra os outros.</p>`,
+        submit: form => invite(Journeys.find(form.elements.moment.value), person) });
+      return;
+    }
+    const sees = journey => journey.share.members.some(member => member.id === person.user), hidden = person.moments.length - person.seen;
+    Panel.open({ title: person.name, body: `<p class="empty">${esc(person.account ? `Conta: ${person.account}` : 'Tem conta')}</p>${hidden ? `<div class="stack">${act('show-all', person.id, `Mostrar ${hidden === 1 ? 'o outro momento' : `os outros ${hidden} momentos`}`, 'button')}</div>` : ''}
+      <div class="rows">${sorted.map(journey => `<div class="row"><span class="row-text"><strong>${esc(journey.name)}</strong><small>${journey.startDate ? formatDateRange(journey.startDate, journey.endDate) : 'Sem data'}</small></span>${sees(journey) ? '<span class="row-side seen">Vê</span>' : `<button type="button" class="link" data-social="show-one" data-id="${person.id}" data-trip="${esc(journey.id)}">Mostrar</button>`}</div>`).join('')}</div>
+      <div class="stack">${act('unlink', person.id, 'Desligar esta conta', 'link danger')}</div>` });
+  }
+
+  /* ---- Moments brought from TravelHub or from a copy ---- */
+  const ids = new Map();
+  /* The same moment brought twice by the same person is one moment, and never the one of somebody else. */
+  async function newId(id) {
+    const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${Account.me()}:${id}`)))].map(byte => byte.toString(16).padStart(2, '0')).join('');
+    return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-8${hash.slice(13, 16)}-a${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
+  }
+  /* TravelHub keeps its last copy in this browser, at this same address. It is only read, never changed. */
+  function fromTravelHub() { try { const saved = JSON.parse(localStorage.getItem('travelhub:journeys:v2')); return Array.isArray(saved?.journeys) ? saved.journeys : []; } catch { return []; } }
+  const importable = () => Journeys.ready() ? fromTravelHub().filter(journey => ids.has(journey.id) && !Journeys.find(ids.get(journey.id))) : [];
+  const importMarkup = list => `<div class="notice import"><span>${list.length === 1 ? 'Achei 1 momento' : `Achei ${list.length} momentos`} do TravelHub neste navegador</span><button type="button" data-social="import">Trazer para cá</button></div>`;
+  async function renderImport() {
+    for (const journey of fromTravelHub()) if (!ids.has(journey.id)) ids.set(journey.id, await newId(journey.id));
+    const waiting = importable(), root = $('home-import');
+    if (root) root.innerHTML = waiting.length ? importMarkup(waiting) : '';
+  }
+  async function bring(list, plans = []) {
+    let saved = 0, wrong = 0, problem = '';
+    list = list.flatMap(raw => { try { return [{ ...raw, ...TravelHubModel.normalize(raw) }]; } catch { wrong += 1; problem = 'O cadastro está incompleto.'; return []; } });
+    const spell = speller(list);
+    for (const [index, raw] of list.entries()) {
+      showToast(`Trazendo ${index + 1} de ${list.length}…`);
+      try {
+        if (Journeys.find(raw.id)) continue;
+        const { requests, lastRequestId, sourceRefs, share, version, ...journey } = raw, id = await newId(raw.id);
+        if (Journeys.find(id)) continue;
+        await Account.run(db().rpc('save_moment', { p_id: id, p_journey: { ...spell(journey), id }, p_expected: 0, p_request: `copia-${id}` }));
+        saved += 1;
+        const plan = plans.filter(item => item.trip_id === raw.id).map(({ id: old, created_by, created_at, ...item }) => ({ ...item, trip_id: id }));
+        if (plan.length) await Account.run(db().from('itinerary_items').insert(plan));
+      } catch (error) { wrong += 1; problem = Account.explain(error); if (Account.offline(error)) break; }
+    }
+    await Journeys.load(true); await renderImport();
+    if (problem) showToast(`${plural(saved, 'momento veio', 'momentos vieram')}, ${wrong} não. ${problem}`, 'error');
+    else showToast(saved ? `${plural(saved, 'momento veio', 'momentos vieram')} para cá.` : 'Já estava tudo aqui.', 'success');
+  }
+  async function backup() {
+    const moments = Journeys.records().map(({ share, ...journey }) => journey), plans = await allRows(() => db().from('itinerary_items').select(ITEM).order('id'));
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'travelhub-friends', savedAt: new Date().toISOString(), journeys: moments, items: plans }, null, 1)], { type: 'application/json' }));
+    link.download = `travelhub-friends-${Journeys.today()}.json`; link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  }
+  function restore() {
+    const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.json,application/json' });
+    input.addEventListener('change', async () => {
+      let data = null;
+      try { data = JSON.parse(await input.files[0].text()); } catch {}
+      if (!Array.isArray(data?.journeys)) { showToast('Este arquivo não é uma cópia dos momentos.', 'error'); return; }
+      Panel.close(); await bring(data.journeys, Array.isArray(data.items) ? data.items : []);
+    });
+    input.click();
+  }
+
+  /* ---- Taps ---- */
+  let busy = false;
+  async function run(action, id, button) {
+    const journey = Journeys.find(id) || Journeys.find(Journeys.current()), person = () => journey.share.people.find(item => item.id === id);
+    const again = async text => { await Journeys.load(true); if (text) showToast(text, 'success'); };
+    if (action === 'people') openPeople();
+    if (action === 'person') openPerson(id);
+    if (action === 'invite-open') inviteOpen(journey);
+    if (action === 'invite') await invite(journey, person());
+    if (action === 'invite-any') await general(journey);
+    if (action === 'renew' && confirm('Trocar o código? O link geral antigo para de funcionar.')) { await Account.run(db().rpc('renew_invite', { p_trip: id })); await general(journey); }
+    if (action === 'show-one' || action === 'show-all') {
+      const trip = action === 'show-all' ? null : button.dataset.trip || journey.id, inside = Boolean(button.closest('dialog'));
+      await Account.run(db().rpc('share_with_person', { p_person: id, p_trip: trip })); await again(trip ? `${people().find(item => item.id === id)?.name || 'A pessoa'} agora vê este momento.` : 'Todos os momentos liberados.');
+      if (inside) openPerson(id);
+    }
+    if (action === 'unlink' && confirm('Desligar esta conta? A pessoa deixa de ver todos os seus momentos, e fica só o nome.')) { await Account.run(db().rpc('unlink_person', { p_person: id })); await again('Conta desligada.'); openPerson(id); }
+    if (action === 'expel') {
+      const name = participants(journey).find(item => item.user === id).name;
+      if (confirm(`Tirar ${name}? ${name} deixa de ver este momento, mas o que adicionou ao roteiro continua.`)) { await changed(db().from('trip_members').delete().eq('trip_id', journey.id).eq('user_id', id).select('trip_id')); await again('Não vê mais este momento.'); }
+    }
+    if (action === 'exit' && confirm('Sair deste momento? Para voltar, você vai precisar de outro convite.')) { await changed(db().from('trip_members').delete().eq('trip_id', journey.id).eq('user_id', Account.me()).select('trip_id')); await again('Você saiu do momento.'); switchView('journeys'); }
+    if (action === 'erase' && confirm(`Apagar "${journey.name}" para todo mundo? Não dá para desfazer.`)) { await changed(db().from('trips').delete().eq('id', journey.id).select('id')); await again('Momento apagado.'); switchView('journeys'); }
+    if (action === 'item-new') itemForm(journey, null);
+    if (action === 'item') itemForm(journey, items.get(journey.id).find(item => item.id === id));
+    if (action === 'item-delete' && confirm('Apagar este item?')) { const trip = Journeys.current(); await changed(db().from('itinerary_items').delete().eq('id', id).select('id')); Panel.close(); await loadPlan(trip); showToast('Item apagado.', 'success'); }
+    if (action === 'import') { Panel.close(); await bring(importable()); }
+    if (action === 'backup') await backup();
+    if (action === 'restore') restore();
+    if (action === 'rename') Panel.open({ title: 'Seu nome', button: 'Salvar', body: `<label class="field"><span class="label">Como seus amigos te veem</span><input class="form-input" name="name" maxlength="60" value="${esc(Account.name())}"></label>`, async submit(form) { const name = form.elements.name.value.trim(); if (!name) return 'Escreva seu nome.'; await Account.rename(name); drawAvatar(); await again('Nome salvo.'); } });
+    if (action === 'code') Panel.open({ title: 'Código de convite', button: 'Entrar', body: '<label class="field"><span class="label">Código</span><input class="form-input" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE-23456"></label>', async submit(form) { const code = Account.clean(form.elements.code.value); if (code.length !== 10) return 'O código tem 10 letras e números.'; await Account.join(code); } });
+    if (action === 'leave' && confirm('Sair da conta neste aparelho?')) await Account.leave();
+  }
+  document.addEventListener('click', async event => {
+    const button = event.target.closest('[data-social]');
+    if (!button || busy || button.dataset.social.startsWith('place-')) return;
+    busy = true; button.setAttribute('aria-busy', 'true');
+    try { await run(button.dataset.social, button.dataset.id, button); } catch (error) { fail(error); }
+    busy = false; button.removeAttribute('aria-busy');
+  });
+  function drawAvatar() { $('account-button').innerHTML = initial(Account.name()); }
+  return {
+    owns, speller, participants, participantsMarkup, drawAvatar, renderImport, drawPlan, loadPlan,
+    names: journey => (journey.share?.members || []).map(member => member.name),
+    refresh() { if (state.activeView === 'trip' && Journeys.current()) loadPlan(Journeys.current()); },
+    forget(id) { items.delete(id); }
+  };
+})();
+if (typeof module !== 'undefined') module.exports = { Money };
