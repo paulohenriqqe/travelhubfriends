@@ -125,7 +125,7 @@ const Social = (() => {
   const ITEM = 'id, trip_id, title, category, item_date, item_time, city, address, lat, lng, estimated_cost, is_shared, url, notes, created_by, created_at';
   const items = new Map(), $ = id => document.getElementById(id), esc = value => escapeHtml(value ?? ''), db = () => Account.db();
   const owns = journey => !journey.share || journey.share.role === 'dono';
-  let profiles = new Map(), prepared = [], linked = [], notices = [], section = '', shownPerson = '', fresh = new Set();
+  let profiles = new Map(), prepared = [], linked = [], helpers = [], notices = [], section = '', shownPerson = '', fresh = new Set();
   /* The photo of the account or, without one, the first letters of the name, always in the same colour for the same person. */
   const face = (name, user, kind = '') => { const photo = profiles.get(user)?.avatar; const words = name.trim().split(/\s+/), letters = [words[0], words.length > 1 ? words.at(-1) : ''].map(word => [...word.replace(/[^\p{L}\p{N}]/gu, '')][0] || '').join('').toUpperCase() || '?', tone = user && user === Account.me() ? '' : ` tone-${[...TravelHubModel.key(name)].reduce((sum, letter) => sum + letter.codePointAt(0), 0) % 5}`; return `<span class="tile avatar ${kind}${tone}">${photo ? `<img src="${esc(photo)}" alt="">` : esc(letters)}</span>`; };
   const act = (action, id, text, kind = 'link') => `<button type="button" class="${kind}" data-social="${action}" data-id="${esc(id)}">${text}</button>`;
@@ -335,7 +335,9 @@ const Social = (() => {
   /* ---- Moments prepared for somebody: they lived them without me, told me, and keep them in their own account ---- */
   const preparedFor = person => prepared.filter(row => row.person_id === person && row.from_id === Account.me()).map(row => ({ ...row.journey, id: row.id }));
   const preparedForMe = () => prepared.filter(row => row.from_id !== Account.me());
-  const personNamed = name => { const item = connections().find(other => other.person && TravelHubModel.key(other.name) === TravelHubModel.key(name)); return item && { id: item.person, name: item.name, moments: item.moments, prepared: preparedFor(item.person) }; };
+  /* I let them put moments straight in my account, or they let me. */
+  const letIn = user => helpers.some(row => row.owner_id === Account.me() && row.helper_id === user), letsMe = user => Boolean(user) && helpers.some(row => row.owner_id === user && row.helper_id === Account.me());
+  const personNamed = name => { const item = connections().find(other => other.person && TravelHubModel.key(other.name) === TravelHubModel.key(name)); return item && { id: item.person, name: item.name, moments: item.moments, prepared: preparedFor(item.person), direct: letsMe(item.user) }; };
   async function prepare(person, moments) { const total = await Account.run(db().rpc('prepare_moments', { p_person: person, p_moments: moments })); await company(); return total; }
   /* The ones we lived together are already theirs by my own moments. */
   function together(person, next) {
@@ -369,13 +371,14 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
   }
   /* What was prepared for me: each one ticked, except what I seem to have already. */
   function openPrepared() {
-    const list = preparedForMe(), from = list[0] && (accountName(list[0].from_id) || 'Alguém');
+    const list = preparedForMe(), user = list[0]?.from_id, from = list[0] && (accountName(list[0].from_id) || 'Alguém');
     if (!list.length) { open('notices'); return; }
     const line = ({ id, journey }) => { const twin = Journeys.records().find(other => Feed.same(other, journey)); return `<label class="tick"><input type="checkbox" value="${esc(id)}"${twin ? '' : ' checked'}><span class="row-text"><strong>${esc(journey.name)}</strong><small>${esc(twin ? `Você já tem ${twin.name} nesses dias` : when(journey))}</small></span></label>`; };
-    Panel.open({ title: `${from} preparou para você`, button: 'Guardar', body: `<p>Os marcados entram na sua conta, e só você muda. Os outros saem desta lista.</p><div class="invite-choose">${list.map(line).join('')}</div>`, async submit(form) {
-      const boxes = [...form.querySelectorAll('.tick input')], pick = on => boxes.filter(box => box.checked === on).map(box => box.value), keep = pick(true), drop = pick(false);
+    Panel.open({ title: `${from} preparou para você`, button: 'Guardar', body: `<p>Os marcados entram na sua conta, e só você muda. Os outros saem desta lista.</p><div class="invite-choose">${list.map(line).join('')}</div>${letIn(user) ? '' : `<label class="tick"><input type="checkbox" name="always">Da próxima vez, ${esc(from)} pode colocar direto</label>`}`, async submit(form) {
+      const boxes = [...form.querySelectorAll('.invite-choose input')], pick = on => boxes.filter(box => box.checked === on).map(box => box.value), keep = pick(true), drop = pick(false);
       const kept = keep.length ? await Account.run(db().rpc('keep_prepared', { p_ids: keep })) : 0;
       if (drop.length) await Account.run(db().rpc('drop_prepared', { p_ids: drop }));
+      if (form.elements.always?.checked) await Account.run(db().rpc('allow_helper', { p_user: user, p_on: true }));
       await Promise.all([Journeys.load(true), company()]);
       if (kept < keep.length) return `${plural(keep.length - kept, 'momento não entrou', 'momentos não entraram')}. Peça para ${from} preparar de novo.`;
       showToast(kept ? `${plural(kept, 'momento guardado', 'momentos guardados')}.` : 'Lista limpa.', 'success');
@@ -571,14 +574,14 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
       return `<div class="plan-item"><button type="button" class="row" data-journey-action="detail" data-id="${esc(journey.id)}">${tile(icon(tripIcon(journey)))}<span class="row-text"><strong>${secretMark(journey)}${esc(journey.name)}</strong><small>${journey.startDate ? formatDateRange(journey.startDate, journey.endDate) : 'Sem data'}</small></span></button>${end}</div>`;
     };
     root.innerHTML = `<div class="person"><button type="button" class="link person-back" data-social="profile" data-id="conexoes">${icon('arrow-left')}Conexões</button>
-      <header class="person-head">${face(item.name, item.user, 'huge')}<div id="person-title"><h2>${esc(item.name)}</h2><p>${esc(item.user ? [accountOf(item) && `Conta: ${accountOf(item)}`, profiles.get(item.user)?.city].filter(Boolean).join(', ') || 'Tem conta' : 'Ainda sem conta')}</p></div></header>
+      <header class="person-head">${face(item.name, item.user, 'huge')}<div id="person-title"><h2>${esc(item.name)}</h2><p>${esc(item.user ? [letsMe(item.user) && 'Autorizou você a colocar momentos', accountOf(item) && `Conta: ${accountOf(item)}`, profiles.get(item.user)?.city].filter(Boolean).join(', ') || 'Tem conta' : 'Ainda sem conta')}</p></div></header>
       <div class="trip-facts">${number(item.moments.length, item.moments.length === 1 ? 'momento' : 'momentos')}${days ? number(days, days === 1 ? 'dia' : 'dias') : ''}${first ? number(first, 'primeiro ano') : ''}</div>
       ${!item.user && sorted.some(owns) ? `<button type="button" class="button person-invite" data-social="invite-person" data-id="${item.person}">${icon('send')}Convidar ${esc(item.name)}</button>` : ''}
       ${free.length ? `<div class="notice"><span>${free.length === 1 ? '1 momento ainda não aparece' : `${free.length} momentos ainda não aparecem`} para ${esc(item.name)}</span><button type="button" data-social="show-all" data-id="${item.person}">Mostrar ${free.length === 1 ? 'este' : 'todos'}</button></div>` : ''}
       <section class="part">${heading('tickets', 'Momentos juntos')}<div class="rows">${sorted.map(line).join('')}</div></section>
-      ${item.user ? `<section class="part">${heading('circle-user-round', 'Perfil')}<div id="their-profile">${theirs?.is_open ? '<p class="empty">Carregando…</p>' : `<p class="empty closed">${icon('lock')}Conta privada</p>`}</div>${isOpen() ? toggle('hide', item.user, Boolean(theirs?.is_hidden), 'Esconder o meu perfil desta pessoa', 'Ela continua vendo os momentos em que está'.replace('Ela', esc(item.name))) : ''}</section>` : ''}
+      ${item.user ? `<section class="part">${heading('circle-user-round', 'Perfil')}<div id="their-profile">${theirs?.is_open ? '<p class="empty">Carregando…</p>' : `<p class="empty closed">${icon('lock')}Conta privada</p>`}</div>${toggle('helper', item.user, letIn(item.user), 'Pode colocar momentos na minha conta', `Entram direto. ${esc(item.name)} não vê os seus outros momentos`)}${isOpen() ? toggle('hide', item.user, Boolean(theirs?.is_hidden), 'Esconder o meu perfil desta pessoa', 'Ela continua vendo os momentos em que está'.replace('Ela', esc(item.name))) : ''}</section>` : ''}
       ${item.person ? preparedMarkup(item) : ''}
-      ${item.person ? `<div class="more-actions">${act('ask', item.person, `${icon('message-circle-question-mark')}Pedir os momentos`)}${act('prepare', item.person, `${icon('gift')}Preparar um momento`)}<button type="button" class="link" data-social="person-edit">${icon('pencil')}Corrigir nome</button>${item.user ? `<button type="button" class="link danger" data-social="unlink" data-id="${item.person}">${icon('unlink')}Desligar esta conta</button>` : ''}</div>` : ''}</div>`;
+      ${item.person ? `<div class="more-actions">${act('ask', item.person, `${icon('message-circle-question-mark')}Pedir os momentos`)}${act('prepare', item.person, `${icon('gift')}${letsMe(item.user) ? 'Colocar um momento' : 'Preparar um momento'}`)}<button type="button" class="link" data-social="person-edit">${icon('pencil')}Corrigir nome</button>${item.user ? `<button type="button" class="link danger" data-social="unlink" data-id="${item.person}">${icon('unlink')}Desligar esta conta</button>` : ''}</div>` : ''}</div>`;
     refreshIcons();
     if (theirs?.is_open) showProfileOf(item.user);
   }
@@ -622,6 +625,7 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
     const journey = notice.trip_id && Journeys.find(notice.trip_id), name = journey && `<strong>${esc(journey.name)}</strong>`, who = `<strong>${esc(actorOf(notice))}</strong>`;
     if (notice.kind === 'mostrou') return !notice.trip_id ? `${who} mostrou ${plural(notice.amount, 'momento', 'momentos')} para você` : name ? `${who} mostrou ${name} para você` : '';
     if (notice.kind === 'preparou') return `${who} preparou ${plural(notice.amount, 'momento seu', 'momentos seus')}`;
+    if (notice.kind === 'colocou') return `${who} colocou ${plural(notice.amount, 'momento', 'momentos')} na sua conta`;
     if (notice.kind === 'guardou') return `${who} guardou ${plural(notice.amount, 'momento', 'momentos')} que você preparou`;
     if (notice.kind === 'entrou' && !notice.trip_id) return `${who} entrou e já vê ${plural(notice.amount, 'momento', 'momentos')} com você`;
     if (!name) return '';
@@ -647,7 +651,7 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
     met = true; take(data); Cache.write('company', data);
     if (news && !Journeys.isEditing()) { Journeys.load(); if (state.activeView === 'trip') loadPlan(Journeys.current()); }
   }
-  function take(data) { if (!data) return; profiles = new Map(data.profiles.map(item => [item.id, item])); prepared = data.prepared || []; linked = data.linked || []; notices = data.notices; drawAvatar(); renderPrepared(); drawBell(); redraw(); }
+  function take(data) { if (!data) return; profiles = new Map(data.profiles.map(item => [item.id, item])); prepared = data.prepared || []; linked = data.linked || []; helpers = data.helpers || []; notices = data.notices; drawAvatar(); renderPrepared(); drawBell(); redraw(); }
   /* What is being written is never drawn over. */
   function redraw() {
     if (state.activeView === 'profile' && section !== 'editar' && !(section === 'tags' && step)) profilePage();
@@ -745,6 +749,7 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
     if (action === 'secret') await setSecret(Journeys.find(id));
     if (action === 'choose') { choosing = !choosing; profilePage(); }
     if (action === 'preview') { preview = preview ? null : await profileMoments(Account.me()); profilePage(); }
+    if (action === 'helper') { await Account.run(db().rpc('allow_helper', { p_user: id, p_on: !letIn(id) })); await company(); }
     if (action === 'hide') { await Account.run(db().rpc('hide_profile', { p_user: id, p_hidden: !profiles.get(id)?.is_hidden })); await company(); }
     if (action === 'prepared') openPrepared();
     if (action === 'ask') askFor(connections().find(item => item.person === id));
@@ -787,7 +792,7 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
   const watch = () => { company(); setInterval(() => { if (!document.hidden && navigator.onLine) company(); }, 90000); };
   return {
     peopleCards(journeys, max) { const list = connections(journeys).slice(0, max); return list.length ? `<div class="people-cards few">${list.map(connectionCard).join('')}</div>` : ''; },
-    owns, welcome, personNamed, prepare, together, openPerson, linkedNames: () => linked.map(person => person.name), city: () => profiles.get(Account.me())?.city || '', hereMarkup, open, watch, company, redraw, tidy, viewId: view => view === 'profile' ? section : shownPerson, titleOf: () => connections().find(item => item.key === shownPerson)?.name || 'Pessoa', speller, participants, participantsMarkup, drawAvatar, renderImport, drawPlan, loadPlan,
+    owns, welcome, personNamed, letsMe, prepare, together, openPerson, linkedNames: () => linked.map(person => person.name), city: () => profiles.get(Account.me())?.city || '', hereMarkup, open, watch, company, redraw, tidy, viewId: view => view === 'profile' ? section : shownPerson, titleOf: () => connections().find(item => item.key === shownPerson)?.name || 'Pessoa', speller, participants, participantsMarkup, drawAvatar, renderImport, drawPlan, loadPlan,
     names: journey => (journey.share?.members || []).map(member => member.name),
     refresh() { company(); if (state.activeView === 'trip' && Journeys.current()) loadPlan(Journeys.current()); }
   };

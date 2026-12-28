@@ -390,7 +390,7 @@ const Journeys = (() => {
       editor.payload=serial;
       message('');keepDraft();lock(true);
       slow=setTimeout(()=>message('Está demorando. Seus dados estão guardados neste aparelho.','info'),7000);
-      if(editor.person){const {person}=editor;if(!Social.together(person.id,j)){lock(false);return;}await Social.prepare(person.id,[j]);lock(false);message('');clearDraft();editor=null;if(deferredProject){deferredProject=false;project();}Social.openPerson(person.id);showToast(`Pronto para ${person.name}.`,'success');return;}
+      if(editor.person){const {person}=editor;if(!Social.together(person.id,j)){lock(false);return;}await Social.prepare(person.id,[j]);lock(false);message('');clearDraft();editor=null;if(deferredProject){deferredProject=false;project();}Social.openPerson(person.id);showToast(Social.personNamed(person.name)?.direct?`Já está na conta de ${person.name}.`:`Pronto para ${person.name}.`,'success');return;}
       const kept=keep(await saveJourney(editor.original,j,editor.requestId));
       lock(false);message('');clearDraft();editor=null;deferredProject=false;project();detail(kept.id);showToast('Momento salvo.','success');
     } catch(e) {message(Account.offline(e)?'Sem confirmação de que salvou. Seus dados continuam aqui: tente de novo.':Account.explain(e));}

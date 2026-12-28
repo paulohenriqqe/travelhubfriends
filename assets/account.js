@@ -11,7 +11,7 @@ const Account = (() => {
   /* An invite waits on this device for a month: until then it does not matter in which tab, or on which day, the account is made. */
   const waiting = () => attempt(() => { const saved = JSON.parse(localStorage.getItem(INVITE)); return saved && Date.now() - saved.at < 30 * 86400000 ? saved.code : ''; }) || '';
   const keep = code => attempt(() => code ? localStorage.setItem(INVITE, JSON.stringify({ code, at: Date.now() })) : localStorage.removeItem(INVITE));
-  let invited = null;
+  let invited = null, helping = false;
 
   /* Where the session lives. "Manter conectado" keeps it on this device for 60 days, counted again each time the app opens;
      without it, it ends with the browser tab. The password is never kept here: that is the work of the browser. */
@@ -75,6 +75,9 @@ const Account = (() => {
       password: `<div class="field"><label class="label" for="login-password">${mode === 'nova' ? 'Nova senha' : 'Senha'}</label><span class="with-eye"><input class="form-input" id="login-password" name="password" type="password" autocomplete="${fresh ? 'new-password' : 'current-password'}"${fresh ? ' placeholder="Pelo menos 8 caracteres"' : ''}><button type="button" class="icon-button" data-login="eye" aria-pressed="false" aria-label="Mostrar a senha">${icon('eye')}</button></span></div>`,
       keep: `<div class="login-line"><label class="tick"><input type="checkbox" name="keep"${keeping ? ' checked' : ''}>Manter conectado</label>${info(`Por ${KEEP_DAYS} dias neste aparelho, contados de novo a cada vez que você abre o app.`)}</div>`
     };
+    helping = $('login-form')?.elements.helper?.checked ?? helping;
+    // The one who invites may put moments in this account only if the person says so.
+    const allow = invited?.name ? `<div class="login-line"><label class="tick"><input type="checkbox" name="helper"${helping ? ' checked' : ''}>${escapeHtml(invited.from || 'Quem me chamou')} pode colocar momentos na minha conta</label>${info('Assim você só conta suas viagens e a pessoa cadastra para você. Ela não vê os seus outros momentos, e dá para desligar quando quiser.')}</div>` : '';
     const shown = { entrar: ['email', 'password', 'keep'], criar: ['name', 'email', 'password', 'keep'], esqueci: ['email'], nova: ['password'] }[mode];
     const about = { esqueci: 'Você recebe um link para escolher outra senha.', nova: 'Escolha a sua senha nova.' }[mode] || 'Os momentos de vocês, no mesmo mapa.';
     const entry = ['entrar', 'criar'].includes(mode), guest = invited && entry, ready = invited ? invited.total + (invited.prepared || 0) : 0;
@@ -83,7 +86,7 @@ const Account = (() => {
       ${guest ? `<h2>${mode === 'criar' ? 'Crie sua conta' : 'Entre na sua conta'}</h2>` : `<img src="icons/icon-192.png" alt="" width="64" height="64"><h1>TravelHub Friends</h1><p>${about}</p>`}
       ${notice ? `<p class="notice" role="status"><span>${notice}</span></p>` : ''}
       ${entry ? `<div class="segmented" role="group" aria-label="Entrar ou criar conta">${guest ? tab('criar', 'Criar conta') + tab('entrar', 'Já tenho conta') : tab('entrar', 'Entrar') + tab('criar', 'Criar conta')}</div>` : ''}
-      <form id="login-form" method="post" novalidate>${shown.map(name => fields[name]).join('')}
+      <form id="login-form" method="post" novalidate>${shown.map(name => fields[name]).join('')}${guest ? allow : ''}
         <p class="error" role="alert"></p><button class="button">${guest && ready ? `${FORMS[mode][0]} e ver ${ready === 1 ? 'o momento' : `os ${ready} momentos`}` : FORMS[mode][0]}</button></form>
       ${mode === 'entrar' ? '<button type="button" class="link" data-login="esqueci">Esqueci a senha</button>' : ''}${Install.phone && !Install.installed() && !waiting() && mode !== 'nova' ? `<button type="button" class="link" data-install="open">${icon('smartphone')}Instalar no celular</button>` : ''}${mode === 'esqueci' ? '<button type="button" class="link" data-login="entrar">Voltar para entrar</button>' : ''}
       ${GOOGLE_LOGIN && entry ? '<button type="button" class="button outlined" data-login="google">Continuar com o Google</button>' : ''}</div>`;
@@ -108,7 +111,7 @@ const Account = (() => {
         const { user: person } = await run(client.auth.updateUser({ password: secret }));
         offerPassword(person.email, secret, nameOf(person)); mode = 'entrar'; enter(person); showToast('Senha nova salva.', 'success');
       } else {
-        keeping = stay.checked; seen();
+        keeping = stay.checked; seen(); helping = Boolean(form.elements.helper?.checked);
         const data = mode === 'criar' ? await run(client.auth.signUp({ email: who, password: secret, options: { data: { display_name: name.value.trim() }, emailRedirectTo: home() } })) : await run(client.auth.signInWithPassword({ email: who, password: secret }));
         offerPassword(who, secret, name?.value.trim() || nameOf(data.user));
         if (!data.session) message.textContent = 'Conta criada. Confirme pelo link que mandamos no seu e-mail e depois entre.';
@@ -143,8 +146,9 @@ const Account = (() => {
   }
   /* One moment opens by itself; several are shown together, so the person sees at once what there is. */
   async function join(text) {
-    const { total, prepared, trip, from } = await run(client.rpc('accept_invite', { p_code: clean(text) }));
-    keep(''); invited = null;
+    const { total, prepared, trip, from, owner } = await run(client.rpc('accept_invite', { p_code: clean(text) }));
+    if (helping && owner) await run(client.rpc('allow_helper', { p_user: owner, p_on: true })).catch(error => console.warn(error.message));
+    keep(''); invited = null; helping = false;
     await Promise.all([Journeys.load(true), Social.company()]);
     if (trip) { Journeys.detail(trip); showToast('Você entrou neste momento.', 'success'); } else Social.welcome(from, total, prepared);
   }

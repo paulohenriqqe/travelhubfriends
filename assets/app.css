@@ -1231,7 +1231,7 @@ input:focus-visible + .knob { outline: 2px solid var(--blue-2); outline-offset: 
 .with-eye input::-ms-reveal { display: none; }
 .login-line { display: flex; align-items: center; min-height: 32px; }
 .tick { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
-.tick input { width: 20px; height: 20px; accent-color: var(--blue-2); }
+.tick input { flex: none; width: 20px; height: 20px; accent-color: var(--blue-2); }
 .login-box > .link { justify-self: center; margin-bottom: -8px; }
 /* ---- Início with little or nothing ahead: the room is never left blank ---- */
 .card-plan { display: grid; align-content: center; justify-items: center; gap: 16px; min-width: 0; min-height: 150px; padding: 20px; border-radius: var(--round); background: var(--sky); text-align: center; }

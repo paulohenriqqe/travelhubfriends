@@ -33,13 +33,14 @@ async function loadJourneyData(only) {
 /* Who I share moments with (name, photo and, when they let me see it, city) and what they did since I last looked. */
 async function loadCompany() {
   const db = Account.db();
-  const [profiles, prepared, people, notices] = await Promise.all([
+  const [profiles, prepared, people, helpers, notices] = await Promise.all([
     Account.run(db.rpc('company')),
     Account.run(db.rpc('prepared_moments')),
     allRows(() => db.from('people').select('id, name, user_id').eq('owner_id', Account.me()).order('id')),
+    allRows(() => db.from('helpers').select('owner_id, helper_id').order('owner_id').order('helper_id')),
     allRows(() => db.from('notices').select('id, kind, trip_id, actor_id, actor_name, amount, created_at, read_at').order('created_at', { ascending: false }).order('id'))
   ]);
-  return { profiles, prepared, linked: people.filter(person => person.user_id), notices };
+  return { profiles, prepared, linked: people.filter(person => person.user_id), helpers, notices };
 }
 /* Saves and returns the moment as it stands in the database. The same requestId never saves twice. */
 async function saveJourney(current, journey, requestId) {
