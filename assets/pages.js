@@ -3,10 +3,10 @@ const Pages = (() => {
   const names = { dashboard: '', journeys: 'momentos', map: 'mapa', calendar: 'calendario', trip: 'momento', 'journey-editor': 'editar', profile: 'perfil', person: 'pessoa', notices: 'avisos', homes: 'partida', retro: 'retrospectiva' };
   const looks = { dashboard: ['Início', 'house'], journeys: ['Momentos', 'tickets'], map: ['Mapa', 'map'], calendar: ['Calendário', 'calendar-days'], trip: ['Momento', 'route'], profile: ['Perfil', 'circle-user-round'], person: ['Pessoa', 'users'], homes: ['Local de partida', 'house'], notices: ['Avisos', 'bell'], retro: ['Retrospectiva', 'sparkles'] };
   const trail = [{ view: 'dashboard', id: '', scroll: 0 }];
-  let at = 0, moving = false, ignore = 0, wanted = '';
+  let at = 0, moving = false, ignore = 0, wanted = '', wantedPart = '';
   const scroller = () => document.querySelector('.content');
   const same = (a, b) => a && a.view === b.view && a.id === b.id;
-  const address = page => location.pathname + location.search + (page.id ? `#${names[page.view]}/${encodeURIComponent(page.id)}` : names[page.view] ? `#${names[page.view]}` : '');
+  const address = page => location.pathname + location.search + (page.id ? `#${names[page.view]}/${encodeURIComponent(page.id)}${page.view === 'trip' && !['', 'resumo'].includes(Journeys.part(page.id)) ? `/${Journeys.part(page.id)}` : ''}` : names[page.view] ? `#${names[page.view]}` : '');
   function leave() { if (!moving) trail[at].scroll = scroller().scrollTop; }
   /* The page before this one: the list offers the way back to the retrospective it came from. */
   function from() { document.body.dataset.from = trail[at - 1]?.view || ''; }
@@ -62,14 +62,16 @@ const Pages = (() => {
     at = step; open(page);
   }
   function read() {
-    const [name, id = ''] = location.hash.slice(1).split('/').map(decodeURIComponent), view = { viagens: 'journeys', viagem: 'trip' }[name] || Object.keys(names).find(key => name && names[key] === name);
-    if (view === 'trip') { wanted = id; loaded(); } else if (view in looks) show(view, id);
+    const [name, id = '', part = ''] = location.hash.slice(1).split('/').map(decodeURIComponent), view = { viagens: 'journeys', viagem: 'trip' }[name] || Object.keys(names).find(key => name && names[key] === name);
+    if (view === 'trip') { wanted = id; wantedPart = part; loaded(); } else if (view in looks) show(view, id);
   }
   /* A trip opened by its address waits for the data. */
-  function loaded() { if (wanted && Journeys.find(wanted)) { const id = wanted; wanted = ''; Journeys.detail(id); } }
+  function loaded() { if (wanted && Journeys.find(wanted)) { const id = wanted; wanted = ''; Journeys.detail(id, wantedPart); } }
   return {
     start() { const hash = location.hash; history.replaceState({ step: 0 }, '', location.pathname + location.search); window.addEventListener('popstate', moved); if (hash) { history.replaceState({ step: 0 }, '', location.pathname + location.search + hash); read(); } },
     leave, arrive, loaded,
+    /* The part of a moment stays in the address, but going back leaves the moment at once. */
+    part() { if (trail[at].view === 'trip') history.replaceState({ step: at }, '', address(trail[at])); },
     back() { if (at) history.back(); else switchView('journeys'); }
   };
 })();

@@ -112,6 +112,12 @@ const Social = (() => {
     return `<section class="part">${heading('users', journey.status === 'planejada' ? 'Quem vai' : 'Quem foi', mine ? act('invite-any', journey.id, `${icon('user-plus')}Convidar outra pessoa`) : `<button type="button" class="link" data-journey-action="edit" data-id="${esc(journey.id)}">${icon('user-plus')}Adicionar</button>`)}<div class="rows">${rows}</div>${mine ? secretSwitch(journey) : ''}</section>`;
   }
 
+  /* In the summary, only the faces: who goes and what each one can do is in Pessoas. */
+  function facesMarkup(journey) {
+    const list = participants(journey), others = list.filter(person => person.user !== Account.me());
+    return others.length ? `<section class="part"><button type="button" class="row faces" data-tab="pessoas"><span class="face-row">${list.slice(0, 5).map(person => face(person.name, person.user)).join('')}</span><span class="row-text">Com ${esc(others.length > 3 ? `${others.slice(0, 2).map(person => person.name).join(', ')} e mais ${others.length - 2}` : andList(others.map(person => person.name)))}</span>${icon('chevron-right')}</button></section>` : '';
+  }
+
   /* ---- Invites ---- */
   /* The person's own link brings every moment with them, and they choose which ones to enter. */
   const sending = (text, more = '') => `<p class="invite-text">${esc(text)}</p><div class="stack"><a class="button" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">${icon('send')}Mandar no WhatsApp</a>
@@ -642,7 +648,7 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
   const watch = () => { company(); setInterval(() => { if (!document.hidden && navigator.onLine) company(); }, 90000); };
   return {
     peopleCards(journeys, max) { const list = connections(journeys).slice(0, max); return list.length ? `<div class="people-cards few">${list.map(connectionCard).join('')}</div>` : ''; },
-    owns, welcome, toAnswer, renderPending, personNamed, letsMe, prepare, together, openPerson, calledIn, linkedNames: () => linked.map(person => person.name), userOf, face, city: () => profiles.get(Account.me())?.city || '', hereMarkup, isHere, changed, share, open, watch, company, redraw, tidy, viewId: view => view === 'profile' ? section : view === 'notices' ? tab : shownPerson, titleOf: () => connections().find(item => item.key === shownPerson)?.name || 'Pessoa', speller, participants, participantsMarkup, drawAvatar, renderImport,
+    owns, welcome, toAnswer, renderPending, personNamed, letsMe, prepare, together, openPerson, calledIn, linkedNames: () => linked.map(person => person.name), userOf, face, city: () => profiles.get(Account.me())?.city || '', hereMarkup, isHere, changed, share, open, watch, company, redraw, tidy, viewId: view => view === 'profile' ? section : view === 'notices' ? tab : shownPerson, titleOf: () => connections().find(item => item.key === shownPerson)?.name || 'Pessoa', speller, participants, participantsMarkup, facesMarkup, drawAvatar, renderImport,
     names: journey => (journey.share?.members || []).map(member => member.name),
     refresh() { company(); if (state.activeView === 'trip' && Journeys.current()) Plan.load(Journeys.current()); }
   };

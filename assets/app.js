@@ -68,6 +68,8 @@ function initializeTravelHub() {
   document.querySelectorAll("[data-view]").forEach(button => button.addEventListener("click", () => button.dataset.view === "retro" ? Retro.open() : switchView(button.dataset.view)));
   document.querySelectorAll("[data-mode]").forEach(button => button.addEventListener("click", () => { setMapLevel(button.dataset.mode); renderMapLayer(); }));
   document.addEventListener("click", event => {
+    const tab = event.target.closest("[data-tab]")?.dataset.tab;
+    if (tab) Journeys.tab(tab);
     const go = event.target.closest("[data-go]")?.dataset.go, place = event.target.closest("#map-rank [data-place]")?.dataset.place;
     if (go === "back") Pages.back(); else if (go === "places") clearPlace(); else if (go) switchView(go);
     if (place) choosePlace(place);

@@ -451,8 +451,8 @@ select { -webkit-appearance: none; appearance: none; background-image: url("data
 .road-end svg { width: 26px; height: 20px; color: var(--blue-2); }
 
 /* ---- A moment: its icon and name, the facts below and a card with the dates beside ---- */
-.trip { position: relative; display: grid; grid-template: "head head" auto "facts box" auto "body box" 1fr / minmax(0, 1fr) 372px; gap: 0 72px; max-width: 1100px; margin: 0 auto; }
-.trip-head { display: grid; grid-area: head; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 22px; padding: 62px 0 28px; border-bottom: 1px solid var(--line); }
+.trip { position: relative; display: grid; grid-template: "head head" auto "tabs tabs" auto "facts box" auto "body box" 1fr / minmax(0, 1fr) 372px; gap: 0 72px; max-width: 1100px; margin: 0 auto; }
+.trip-head { display: grid; grid-area: head; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 22px; padding: 62px 0 8px; }
 .trip-head .moment-icon { grid-row: 1 / 3; width: 84px; height: 84px; }
 .trip-head .moment-icon svg { width: 40px; height: 40px; }
 .trip-head h2 { align-self: end; font-size: 46px; line-height: 1.08; overflow-wrap: anywhere; }
@@ -841,7 +841,6 @@ a.button { text-decoration: none; }
 .th-panel .th-sheet-foot .error { flex: 1; }
 .th-panel .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .choices { display: flex; flex-wrap: wrap; gap: 8px; }
-.choices.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .choices label { position: relative; flex: 1; }
 .choices input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .choices span { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 50px; padding: 0 8px; border: 1px solid var(--field); border-radius: 12px; }
@@ -862,7 +861,6 @@ a.button { text-decoration: none; }
 }
 @media (max-width: 768px) {
   .plan-map { height: 240px; }
-  .choices.three span { flex-direction: column; gap: 3px; min-height: 62px; font-size: var(--small); }
 }
 .form-actions-row { margin-left: auto; }
 .brand img, .page-icon img, .login-box > img { border-radius: 24%; }
@@ -1435,47 +1433,127 @@ body[data-from="retro"] #j-return { display: inline-flex; }
 .plain-list { display: grid; gap: 8px; list-style: none; }
 .link.danger[data-social="delete-me"] { margin-top: 28px; }
 
-/* ---- The plan of a moment: the cities, their days and what is still missing ---- */
-.plan-tools { display: flex; align-items: center; gap: 4px; }
-.plan-tools .icon-button { color: var(--blue-2); }
-.lack { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border: 1px dashed var(--field); border-radius: 10px; color: var(--blue-2); }
-.lack svg { width: 17px; height: 17px; }
-.plan-city { border-top: 1px solid var(--line); }
-.plan-city summary { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 0; list-style: none; cursor: pointer; }
-.plan-city summary::-webkit-details-marker { display: none; }
-.plan-city summary > svg { flex: none; width: 20px; height: 20px; color: var(--muted); transition: transform .2s; }
-.plan-city[open] summary > svg { transform: rotate(180deg); }
-.plan-city[open] { padding-bottom: 16px; }
-.plan-city summary strong { color: var(--navy); font-size: 18px; }
-.plan-date { padding: 4px 0 4px 16px; border-left: 2px solid var(--line); }
-.plan-date.today { border-left-color: var(--orange); }
-.plan-date-head { display: flex; align-items: center; gap: 10px; min-height: 44px; }
-.plan-date-head h4 { flex: none; margin: 0; color: var(--navy); font: 700 var(--text)/1.4 'DM Sans', system-ui, sans-serif; }
-.plan-date-head small { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
-.plan-date-head > span { display: flex; margin-left: auto; }
-.plan-date-head .icon-button { color: var(--blue-2); }
-.plan-date .plan-item:first-child { border-top: 0; }
-.plan-date .plan-item { min-height: 60px; }
-.plan-item.ends .row-text > span { color: var(--muted); }
-.plan-time { color: var(--navy) !important; font-weight: 700; }
+/* ---- A moment in parts: summary, plan, people and costs ---- */
+.trip-tabs { grid-area: tabs; margin-top: 18px; }
+.trip:not([data-part="resumo"]) { grid-template: "head" auto "tabs" auto "body" 1fr / minmax(0, 1fr); }
+.trip:not([data-part="resumo"]) :is(.trip-facts, .trip-box) { display: none; }
+.trip:not([data-part="resumo"]) .trip-head { padding-bottom: 0; }
+.trip:not([data-part="resumo"]) .trip-head .moment-icon { width: 56px; height: 56px; }
+.trip:not([data-part="resumo"]) .trip-head .moment-icon svg { width: 28px; height: 28px; }
+.trip:not([data-part="resumo"]) .trip-head h2 { font-size: 32px; }
+.trip:not([data-part="resumo"]) .trip-head p { padding-top: 2px; font-size: var(--text); }
+.ready-bar { height: 8px; margin: 2px 0 10px; overflow: hidden; border-radius: 4px; background: var(--land); }
+.ready-bar span { display: block; height: 100%; border-radius: 4px; background: var(--blue-2); }
+.row.want { width: 100%; color: var(--blue); font-weight: 700; }
+.row.want .tile { border: 1px dashed var(--field); background: none; }
+.row.want > svg { width: 20px; height: 20px; margin-left: auto; color: var(--blue-2); }
+@media (hover: hover) { .row.want:hover .row-text { text-decoration: underline; text-underline-offset: 4px; } }
+.needs-more { border-top: 1px solid var(--line); }
+.needs-more summary { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; color: var(--blue-2); font-weight: 700; list-style: none; cursor: pointer; }
+.needs-more summary::-webkit-details-marker { display: none; }
+.needs-more summary svg { width: 18px; height: 18px; }
+.needs-more[open] summary { display: none; }
+.faces { width: 100%; min-height: 48px; padding: 0; border-top: 0; }
+.face-row { display: flex; flex: none; }
+.face-row .avatar + .avatar { margin-left: -12px; }
+.face-row .avatar { box-shadow: 0 0 0 2px var(--white); }
+.faces > svg { margin-left: auto; color: var(--muted); }
+
+/* ---- The plan: a strip of days, and one day under it ---- */
+.day-strip { display: flex; gap: 18px; margin-top: 20px; padding-bottom: 10px; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+.day-strip::-webkit-scrollbar { display: none; }
+.day-group { flex: none; }
+.day-group > span { display: block; min-height: 24px; padding: 0 4px; color: var(--muted); font-size: var(--small); font-weight: 700; white-space: nowrap; }
+.day-group > div { display: flex; gap: 4px; }
+.day-chip { position: relative; display: grid; align-content: center; justify-items: center; width: 50px; height: 64px; padding-bottom: 4px; border-radius: 16px; background: var(--sky); color: var(--navy); }
+.day-chip small { color: var(--muted); font-size: 12px; line-height: 1.2; }
+.day-chip b { font-size: 20px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.day-chip i { position: absolute; bottom: 5px; width: 5px; height: 5px; border-radius: 50%; background: var(--blue-2); }
+.day-chip.today { box-shadow: inset 0 0 0 2px var(--orange); }
+.day-chip.on { background: var(--navy); color: var(--white); }
+.day-chip.on small { color: inherit; }
+.day-chip.on i { background: var(--white); }
+.day-chip.idea svg { width: 22px; height: 22px; color: var(--blue-2); }
+.day-chip.idea.on svg { color: inherit; }
+@media (hover: hover) { .day-chip:hover:not(.on) { background: var(--shore); } }
+.day-page { max-width: 760px; margin-top: 14px; }
+.day-page.mapped { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 48px; max-width: none; align-items: start; }
+.day-page > .plan-map { height: 440px; margin-top: 10px; }
+.day-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; }
+.day-head h3 { font-size: 26px; }
+.day-head p { padding-top: 2px; color: var(--muted); }
+.day-head > span { display: flex; flex: none; }
+.day-head .icon-button { color: var(--blue-2); }
+.day-head .icon-button:disabled { color: var(--field); opacity: .5; }
+/* The line of the day runs through the pictures. */
+.agenda > li { position: relative; display: flex; align-items: center; }
+.agenda > li > .row { flex: 1; min-width: 0; min-height: 66px; border-top: 0; text-align: left; }
+.agenda:not(.loose) > li:not(.open)::before { content: ''; position: absolute; top: 0; bottom: 0; left: 80px; width: 2px; background: var(--line); }
+.agenda > li:first-child:not(.open)::before { top: 50%; }
+.agenda > li:last-child:not(.open)::before { bottom: 50%; }
+.agenda .tile { position: relative; }
+.agenda .want .tile { background: var(--white); }
+.agenda > li > .icon-button { color: var(--blue-2); }
+.agenda .at { flex: none; width: 46px; color: var(--navy); font-weight: 700; font-variant-numeric: tabular-nums; }
+.agenda :is(.ends, .bed) strong, .agenda .bed .row-text { color: var(--muted); font-weight: 400; }
+.agenda .bed .row-text small { display: block; }
+.agenda > .open { display: block; }
+.plan-time { color: var(--navy); font-weight: 700; }
 .plan-note { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.plan-wants { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0 10px; }
-.want { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 14px; border: 1px dashed var(--field); border-radius: 12px; color: var(--blue); text-align: left; }
-.want svg { flex: none; width: 18px; height: 18px; }
-.want:hover { border-color: var(--blue-2); background: var(--sky); }
-.plan-rest { margin-top: 22px; }
-.plan-rest h3 { margin-bottom: 4px; color: var(--navy); font: 700 18px/1.4 'DM Sans', system-ui, sans-serif; }
-.th-panel .pair.when { grid-template-columns: minmax(0, 1fr) 124px; align-items: start; }
-.th-panel .pair[hidden] { display: none; }
-.pair.when .field > input[type="date"]:not([hidden]) { margin-top: 0; }
+.plan-add { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; margin-top: 10px; padding: 0 16px; border-radius: 14px; background: var(--sky); color: var(--blue-2); font-weight: 700; }
+.plan-add svg { width: 20px; height: 20px; }
+@media (hover: hover) { .plan-add:hover { background: var(--shore); } }
+.plan-foot { margin-top: 22px; padding-top: 10px; border-top: 1px solid var(--line); }
+.cost-total { padding: 26px 0 4px; }
+.cost-total b { margin-right: 10px; color: var(--navy); font-family: var(--serif); font-size: 40px; font-weight: 400; line-height: 1.1; font-variant-numeric: lining-nums; }
+.cost-total span { color: var(--muted); }
+#trip-costs { max-width: 760px; }
+#trip-costs .part:last-child { border-bottom: 0; }
+
+/* ---- Writing an item, in its place ---- */
+.plan-edit { display: grid; gap: 14px; margin: 10px 0; padding: 16px; border-radius: 18px; background: var(--sky); scroll-margin: 12px; }
+.plan-edit .plan-title { font-weight: 700; }
+.plan-edit .plan-title::placeholder { font-weight: 400; }
+.plan-edit :is(.form-input, .control, .choices span) { background-color: var(--white); }
+.plan-edit .choices input:checked + span { background: var(--navy); }
+.choices.kinds { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.choices.kinds span { flex-direction: column; gap: 3px; min-height: 58px; padding: 4px 0; font-size: 12px; }
+.plan-edit .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.plan-edit .pair.when { grid-template-columns: minmax(0, 1fr) 124px; }
+.plan-edit .pair[hidden] { display: none; }
+.plan-edit .pair.only-hour { grid-template-columns: 160px; }
+.plan-edit .pair.only-hour > :first-child { display: none; }
 .pair.when select + input:not([hidden]) { margin-top: 8px; }
-.choices.four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.choices.four span { flex-direction: column; gap: 4px; min-height: 66px; padding: 6px 2px; font-size: 13px; }
-.more-fields { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.more-fields { border-top: 1px solid var(--shore); border-bottom: 1px solid var(--shore); }
 .more-fields summary { display: flex; align-items: center; justify-content: space-between; min-height: 52px; color: var(--navy); font-weight: 700; list-style: none; cursor: pointer; }
 .more-fields summary::-webkit-details-marker { display: none; }
+.more-fields summary span { min-width: 0; }
+.more-fields summary small { display: block; overflow: hidden; padding-bottom: 8px; color: var(--muted); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.more-fields summary > svg { flex: none; }
 .more-fields summary svg { width: 20px; height: 20px; color: var(--muted); }
 .more-fields[open] summary svg { transform: rotate(180deg); }
 .more-fields[open] { padding-bottom: 16px; }
 .more-fields > * + * { margin-top: 14px; }
-@media (max-width: 480px) { .choices.four { gap: 6px; } .choices.four span { font-size: 12px; } }
+.plan-edit > .error:empty, .plan-edit .empty:empty { display: none; }
+.plan-edit footer { display: flex; align-items: center; justify-content: flex-end; gap: 16px; }
+.plan-edit footer .danger { margin-right: auto; }
+.plan-edit footer .button { min-width: 130px; }
+@media (max-width: 768px) {
+  .trip-tabs { margin: 0 0 18px; }
+  .trip:not([data-part="resumo"]) .trip-tabs { margin-bottom: 0; }
+  .trip-tabs svg { display: none; }
+  .trip-tabs button { padding: 0 4px; font-size: 14px; }
+  .trip:not([data-part="resumo"]) .trip-head { padding: calc(14px + env(safe-area-inset-top)) 56px 14px; }
+  .trip:not([data-part="resumo"]) .trip-head :is(.moment-icon, p) { display: none; }
+  .trip:not([data-part="resumo"]) .trip-head h2 { display: -webkit-box; overflow: hidden; font-size: 24px; line-height: 40px; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
+  .day-strip { gap: 14px; margin: 16px calc(var(--pad) * -1) 0; padding: 0 var(--pad) 10px; }
+  .day-page.mapped { display: block; }
+  .day-page > .plan-map { height: 240px; margin-top: 18px; }
+  .day-head h3 { font-size: 22px; }
+  .agenda .at { width: 42px; }
+  .agenda:not(.loose) > li:not(.open)::before { left: 76px; }
+  .choices.kinds { gap: 4px; }
+  .choices.kinds span { font-size: 11px; letter-spacing: -.02em; }
+  .choices.kinds svg { width: 18px; height: 18px; }
+  .plan-edit { margin-inline: -8px; padding: 14px 12px; }
+}

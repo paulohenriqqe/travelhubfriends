@@ -174,12 +174,30 @@ const Journeys = (() => {
   }
   const fact=(items,name,label)=>items.length?`<div class="row">${tile(icon(name))}<span class="row-text"><small>${label}</small><strong>${esc(items.join(', '))}</strong></span></div>`:'';
   /* A trip is a page of its own. */
-  function detail(id) {
+  function detail(id,part='') {
     const j=find(id);if(!j)return;
-    tripId=j.id;renderTrip();switchView('trip');Plan.draw(j.id);Plan.load(j.id);
+    if(tripId!==j.id)Plan.shut();
+    if(part in PARTS)parts.set(j.id,part);
+    tripId=j.id;renderTrip();switchView('trip');Plan.settle(j.id);Plan.load(j.id);
+  }
+  /* The moment in four parts, one at a time. During the trip it opens in the plan. */
+  const PARTS={resumo:['Resumo','info'],roteiro:['Roteiro','calendar-range'],pessoas:['Pessoas','users'],custos:['Custos','wallet']},parts=new Map();
+  const live=j=>j.status==='planejada' && j.startDate && j.startDate<=today() && (j.endDate || j.startDate)>=today();
+  const partOf=j=>parts.get(j.id) || (live(j)?'roteiro':'resumo');
+  function tab(name) {
+    const j=find(tripId);if(!j || !(name in PARTS))return;
+    const moved=partOf(j)!==name;parts.set(j.id,name);showPart(j);
+    if(moved){document.querySelector('.content').scrollTop=0;Pages.part();}
+    if(name==='roteiro')Plan.settle(j.id);
+  }
+  function showPart(j) {
+    const trip=document.querySelector('#view-trip .trip'),name=partOf(j);if(!trip)return;
+    trip.dataset.part=name;
+    trip.querySelectorAll('[data-pane]').forEach(pane=>{pane.hidden=pane.dataset.pane!==name;});
+    trip.querySelectorAll('[data-tab]').forEach(item=>{const on=item.dataset.tab===name;item.classList.toggle('active',on);if(on)item.setAttribute('aria-current','true');else item.removeAttribute('aria-current');});
   }
   function renderTrip() {
-    const j=find(tripId);if(!j)return;
+    const j=find(tripId);if(!j || Plan.busy(j.id))return;
     const mine=owns(j),planned=j.status==='planejada',finish=canFinish(j),mark=tag(j),several=j.locations.length>1,stays=M.stays(j),basis=j.dayBasis==='stops';
     const days=j.startDate?plural(M.travelDays(j),basis?'dia registrado':'dia',basis?'dias registrados':'dias'):'';
     const stop=l=>{
@@ -194,24 +212,24 @@ const Journeys = (() => {
     const where=only?[first.city,isBrazilCountry(first.country)?stateName(first.region):first.country].filter((name,i,all)=>name && all.indexOf(name)===i).join(', '):places.join(', ');
     const count=countOf(j),cities=new Set(j.locations.map(l=>l.city)).size,number=(value,words,kind='')=>`<div class="${kind}"><b>${value}</b><span>${words}</span></div>`;
     const facts=[planned && count?number(...count,'on-phone'):'',j.startDate && M.travelDays(j)>1?number(M.travelDays(j),'dias'):'',cities>1?number(cities,'cidades'):'',places.length>1?number(places.length,abroad?'países':'UFs'):''].filter(Boolean);
-    // For who is planning, the plan comes right after the route; during the trip, before everything.
-    const live=planned && j.startDate && j.startDate<=today() && (j.endDate || j.startDate)>=today(),plan=where=>(where==='first')===Boolean(live)?'<section class="part" id="trip-plan"></section>':'';
     const late=(j.endDate || j.startDate)<today(),closing=finish && j.startDate,date=(text,iso)=>`<div><small>${text}</small><b>${iso?formatDateShort(iso):'A definir'}</b></div>`;
     const lead=closing?(late?'Já aconteceu?':'Já terminou?'):planned && count?`<b>${count[0]}</b> ${count[1]}`:mark.tag?mark.tag[0].toUpperCase()+mark.tag.slice(1):facts.length<2 && count?`<b>${count[0]}</b> ${count[1]}`:'';
     $('view-trip').innerHTML=`<div class="trip ${j.status}">
       <button type="button" class="round trip-back" data-go="back" aria-label="Voltar">${icon('arrow-left')}</button><button type="button" class="round trip-edit" data-journey-action="edit" data-id="${esc(j.id)}" aria-label="Editar momento">${icon('pencil')}</button>
       <header class="trip-head"><span class="moment-icon">${icon(tripIcon(j))}</span><h2>${esc(j.name)}</h2>${where?`<p>${esc(where)}</p>`:''}${j.secret?`<p class="secret-tag">${icon('lock')}Em sigilo</p>`:''}</header>
+      <nav class="segmented trip-tabs" aria-label="Partes do momento">${Object.entries(PARTS).map(([key,[text,picture]])=>`<button type="button" data-tab="${key}">${icon(picture)}${text}</button>`).join('')}</nav>
       ${facts.length>1?`<div class="trip-facts">${facts.join('')}</div>`:''}
       <aside class="trip-box">${lead?`<p class="trip-lead${closing?' ask':''}">${lead}</p>`:''}<div class="trip-dates">${!j.startDate || (j.endDate && j.endDate!==j.startDate)?`${date('Ida',j.startDate)}${date('Volta',j.endDate)}`:date('Dia',j.startDate)}</div>
         ${closing?button('Concluir momento','complete',j.id,'button'):''}<button type="button" class="button${closing?' outlined':''} trip-change" data-journey-action="edit" data-id="${esc(j.id)}">${icon('pencil')}Editar momento</button></aside>
-      <div class="trip-body">${plan('first')}
+      <div class="trip-body"><div data-pane="resumo"><div id="trip-needs"></div>
       ${only?'':`<section class="part">${heading('route','Rota')}${j.locations.length?`<ol class="road">${j.locations.map(stop).join('')}</ol>`:`<p class="empty">Nenhuma cidade ainda.</p>${button(`${icon('map-pin-plus')}Escolher cidades`,'edit',j.id)}`}
         ${several && j.travelers.length && !j.locations.some(l=>l.onlySome)?button(`${icon('users')}Dizer quem vai em cada cidade`,'edit',j.id):''}
         ${missing?`<div class="notice"><span>Falta dizer os dias de cada cidade</span>${button('Definir','edit',j.id,'link')}</div>`:''}</section>`}
-      ${plan('after')}${Ways.markup(j)}${Social.participantsMarkup(j)}${itineraryMarkup(j)}<div id="trip-costs"></div>
+      ${Ways.markup(j)}${Social.facesMarkup(j)}
       ${people?`<section class="part">${heading('info','Detalhes')}<div class="rows">${people}</div></section>`:''}${historyMarkup(j)}
-        <div class="more-actions">${!mine?`${j.status==='concluida'?act('Reabrir planejamento','reopen','rotate-ccw','link'):''}<button type="button" class="link danger" data-social="exit" data-id="${esc(j.id)}">${icon('log-out')}Sair deste momento</button>`:`${planned?act(j.unlisted?'Mostrar na retrospectiva':'Não mostrar na retrospectiva','unlist',j.unlisted?'eye':'eye-off','link'):''}${planned?act('Cancelar momento','cancel','circle-x','link danger'):''}${j.status==='concluida'?act('Reabrir planejamento','reopen','rotate-ccw','link'):''}${j.status==='cancelada'?act('Retomar planejamento','reopen','rotate-ccw','link'):''}<button type="button" class="link danger" data-social="erase" data-id="${esc(j.id)}">${icon('trash')}Apagar momento</button>`}</div></div></div>`;
-    refreshIcons();Plan.draw(j.id);
+        <div class="more-actions">${!mine?`${j.status==='concluida'?act('Reabrir planejamento','reopen','rotate-ccw','link'):''}<button type="button" class="link danger" data-social="exit" data-id="${esc(j.id)}">${icon('log-out')}Sair deste momento</button>`:`${planned?act(j.unlisted?'Mostrar na retrospectiva':'Não mostrar na retrospectiva','unlist',j.unlisted?'eye':'eye-off','link'):''}${planned?act('Cancelar momento','cancel','circle-x','link danger'):''}${j.status==='concluida'?act('Reabrir planejamento','reopen','rotate-ccw','link'):''}${j.status==='cancelada'?act('Retomar planejamento','reopen','rotate-ccw','link'):''}<button type="button" class="link danger" data-social="erase" data-id="${esc(j.id)}">${icon('trash')}Apagar momento</button>`}</div></div>
+      <div data-pane="roteiro"><div id="trip-plan"></div>${itineraryMarkup(j)}</div><div data-pane="pessoas">${Social.participantsMarkup(j)}</div><div data-pane="custos" id="trip-costs"></div></div></div>`;
+    showPart(j);refreshIcons();Plan.draw(j.id,true);
   }
   /* Morning, afternoon and night of each day, as TravelHub kept them. */
   function itineraryMarkup(j) {
@@ -507,7 +525,7 @@ const Journeys = (() => {
     window.addEventListener('beforeunload',e=>{if(editorDirty() || busy){e.preventDefault();e.returnValue='';}});
     render();refreshIcons();
   }
-  return {install,load,current:()=>tripId,failed:()=>!loaded && Boolean(error),ready:()=>loaded,render,renderTrip,setWays,open,detail,find,late,show,tag,today,records:()=>records,isEditing:()=>!!editor,closeEditor};
+  return {install,load,current:()=>tripId,failed:()=>!loaded && Boolean(error),ready:()=>loaded,render,renderTrip,setWays,open,detail,tab,part:id=>{const j=find(id);return j?partOf(j):'';},find,late,show,tag,today,records:()=>records,isEditing:()=>!!editor,closeEditor};
 })();
 
 Account.start();
