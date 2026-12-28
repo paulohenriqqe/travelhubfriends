@@ -202,6 +202,12 @@ const Account = (() => {
     start, join, clean, explain, offline, run, refresh, db: () => client, me: () => user?.id || '', name: () => nameOf(user),
     async rename(name, more = {}) { await run(client.auth.updateUser({ data: { display_name: name } })); await run(client.from('profiles').update({ display_name: name, ...more }).eq('id', user.id)); user = { ...user, user_metadata: { ...user.user_metadata, display_name: name } }; remember(user); },
     leave: () => client.auth.signOut({ scope: 'local' }),
+    /* The password again, so nobody does it on a device left open. Leaving loads the page again. */
+    async erase(password) {
+      try { await run(client.auth.signInWithPassword({ email: user.email, password })); } catch (error) { throw error.code === 'invalid_credentials' ? new Error('Senha incorreta.') : error; }
+      await run(client.rpc('delete_account')); await client.auth.signOut({ scope: 'local' }).catch(() => {});
+      Cache.clear(); location.replace(home());
+    },
     link: code => `${home()}?convite=${code}`
   };
 })();

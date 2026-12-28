@@ -2,6 +2,8 @@
    distance adding up. "plan" says what happens and when; "film" draws one instant of it. */
 const TripVideo = (() => {
   const W = 1080, H = 1920, LIT = '#ff8a3d', SERIF = "'DM Serif Display', Georgia, serif", SANS = "'DM Sans', sans-serif";
+  /* The two ends of a stretch, always in the same order: going and coming back are the same road. */
+  const ends = ({ from, to }) => from.lat < to.lat || from.lat === to.lat && from.lng <= to.lng ? [from, to] : [to, from];
   /* ---- The plan ---- */
   function plan(journeys, home, { brief = false } = {}) {
     const list = journeys.filter(journey => journey.startDate && Ways.stopsOf(journey).length).sort((a, b) => a.startDate.localeCompare(b.startDate) || (a.endDate || '').localeCompare(b.endDate || '')), steps = [];
@@ -20,7 +22,10 @@ const TripVideo = (() => {
       legs.forEach(leg => { steps.push({ kind: 'go', ...leg, journey, at }); here = leg.to; if (leg.stop && !reached.has(leg.stop)) { reached.add(leg.stop); stay(leg.stop); } });
       if (steps.length) steps.at(-1).open = soon;
     });
-    const met = new Set(), pair = leg => [leg.from, leg.to].map(({ lat, lng }) => `${lat.toFixed(1)},${lng.toFixed(1)}`).sort().join('|');
+    // The same city written with two positions is one point: the lines meet there.
+    const known = [], snap = place => { const held = known.find(one => { const away = Ways.flat(one, place); return away < 3 || away < 40 && cityKey(one.city) === cityKey(place.city); }); if (!held) known.push(place); return held ? { ...place, lat: held.lat, lng: held.lng } : place; };
+    steps.forEach(step => { if (step.from) step.from = snap(step.from); step.to = snap(step.to); });
+    const met = new Set(), pair = leg => ends(leg).map(({ lat, lng }) => `${lat},${lng}`).join('|');
     const weigh = step => { if (step.kind === 'stay') return .75; const again = met.has(pair(step)); met.add(pair(step)); return (.95 + .33 * Math.log2(1 + Ways.flat(step.from, step.to) / 150)) * (again ? .72 : 1) * (step.turn === 'back' && brief ? .7 : 1); };
     const weights = steps.map(weigh), total = weights.reduce((sum, weight) => sum + weight, 0), pace = Math.min(1.15, 66 / total);
     let time = 3.2, far = 0;
@@ -74,27 +79,37 @@ const TripVideo = (() => {
     shapes[name] ??= [...new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${ICONS[name] || ''}</svg>`, 'image/svg+xml').documentElement.children].map(node => { const get = key => Number(node.getAttribute(key) || 0), path = new Path2D(); if (node.tagName === 'path') return new Path2D(node.getAttribute('d')); if (node.tagName === 'circle') path.arc(get('cx'), get('cy'), get('r'), 0, 7); if (node.tagName === 'rect') path.roundRect(get('x'), get('y'), get('width'), get('height'), get('rx')); if (node.tagName === 'line') { path.moveTo(get('x1'), get('y1')); path.lineTo(get('x2'), get('y2')); } if (node.tagName === 'polyline' || node.tagName === 'polygon') (node.getAttribute('points').match(/-?[\d.]+/g) || []).forEach((_, i, list) => { if (i % 2 === 0) path[i ? 'lineTo' : 'moveTo'](+list[i], +list[i + 1]); }); return path; });
     pen.save(); pen.translate(x - size / 2, y - size / 2); pen.scale(size / 24, size / 24); pen.strokeStyle = colour; pen.lineWidth = 2; pen.lineCap = pen.lineJoin = 'round'; shapes[name].forEach(path => pen.stroke(path)); pen.restore();
   }
-  /* The line of a stretch over the sphere: a plane rises, the road bends a little. */
-  function line(step) {
-    const { from, to, way } = step, angle = Ways.flat(from, to) / 6371, seed = Math.sin(from.lat * 12.9 + to.lng * 78.2) * 43758.5, sway = (seed - Math.floor(seed) - .5) * .5, points = [];
+  /* The line of a stretch over the sphere: a plane rises, the road bends a little and stays on the ground. */
+  function line(from, to, way) {
+    const angle = Ways.flat(from, to) / 6371, seed = Math.sin(from.lat * 12.9 + to.lng * 78.2) * 43758.5, sway = (seed - Math.floor(seed) - .5) * .5, points = [];
     const a = Globe.point(from), b = Globe.point(to), side = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], size = Math.hypot(...side) || 1;
     for (let i = 0; i <= 48; i++) {
-      const t = i / 48, p = Globe.between(from, to, t), bend = way === 'plane' ? 0 : angle * (way === 'ship' ? 0 : sway * .22 * Math.sin(Math.PI * t) + .035 * Math.sin(Math.PI * 3 * t + seed % 3) * Math.sin(Math.PI * t)), high = way === 'plane' ? 1 + Math.min(.09, angle * .16) * Math.sin(Math.PI * t) : 1;
-      points.push(p.map((value, k) => (value + side[k] / size * bend) * high));
+      const t = i / 48, bend = way === 'plane' ? 0 : angle * (sway * .22 * Math.sin(Math.PI * t) + .035 * Math.sin(Math.PI * 3 * t + seed % 3) * Math.sin(Math.PI * t)), high = way === 'plane' ? 1 + Math.min(.09, angle * .16) * Math.sin(Math.PI * t) : 1;
+      const p = Globe.between(from, to, t).map((value, k) => value + side[k] / size * bend), long = Math.hypot(...p);
+      points.push(p.map(value => value / long * high));
     }
     return points;
   }
   /* A ship goes around the land: the way that touches the least of it. */
-  function sail(step, dry) {
-    const a = Globe.point(step.from), b = Globe.point(step.to), cross = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], size = Math.hypot(...cross) || 1, angle = Ways.flat(step.from, step.to) / 6371;
-    const path = bend => Array.from({ length: 49 }, (_, i) => { const t = i / 48, p = Globe.between(step.from, step.to, t).map((value, k) => value + cross[k] / size * angle * bend * Math.sin(Math.PI * t) ** .8), long = Math.hypot(...p); return p.map(value => value / long); });
+  function sail(from, to, dry) {
+    const a = Globe.point(from), b = Globe.point(to), cross = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], size = Math.hypot(...cross) || 1, angle = Ways.flat(from, to) / 6371;
+    const path = bend => Array.from({ length: 49 }, (_, i) => { const t = i / 48, p = Globe.between(from, to, t).map((value, k) => value + cross[k] / size * angle * bend * Math.sin(Math.PI * t) ** .8), long = Math.hypot(...p); return p.map(value => value / long); });
     return [.08, -.08, .2, -.2, .35, -.35, .5, -.5, .7, -.7].map(path).map(points => ({ points, on: points.slice(2, -2).filter(p => dry(Globe.place(p))).length })).reduce((best, one) => one.on < best.on ? one : best).points;
+  }
+  /* Each road is drawn once and used again: the way back runs over the way there. By land every vehicle takes the same one. */
+  function roads(rides, dry) {
+    const known = new Map();
+    rides.forEach(step => {
+      const [a, b] = ends(step), id = `${['ship', 'plane'].includes(step.way) ? step.way : 'land'}|${a.lat},${a.lng}|${b.lat},${b.lng}`;
+      if (!known.has(id)) known.set(id, step.way === 'ship' ? sail(a, b, dry) : line(a, b, step.way));
+      step.road = id; step.line = step.from === a ? known.get(id) : known.get(id).slice().reverse();
+    });
   }
   function film(canvas, script, title, outlines) {
     const pen = canvas.getContext('2d', { alpha: false }), { steps, home, list } = script, globe = Globe.create(W, H, borders(outlines)), rides = steps.filter(step => step.kind === 'go'), test = document.createElement('canvas').getContext('2d');
     if (!globe) return null;
     const dry = place => { const [u, v] = Globe.toMap(place); return ground.some(({ rings }) => rings.some(({ path, box: b }) => u > b[0] && u < b[2] && v > b[1] && v < b[3] && test.isPointInPath(path, u, v))); };
-    rides.forEach(step => { step.line = step.way === 'ship' ? sail(step, dry) : line(step); step.view = Globe.frame(step.line.filter((_, i) => i % 8 === 0), W, H); });
+    roads(rides, dry); rides.forEach(step => { step.view = Globe.frame(step.line.filter((_, i) => i % 8 === 0), W, H); });
     const start = home || steps[0]?.to, first = { ...start, high: .5 }, pieces = [];
     steps.forEach((step, index) => { step.view ??= steps[index - 1]?.view || { ...step.to, high: .3 }; });
     // A piece that already holds what a stretch needs serves it too.
@@ -116,12 +131,25 @@ const TripVideo = (() => {
       const eye = globe.draw(camera, time >= script.end + .6 ? wide.filter(Boolean) : near(time)), now = steps.find(step => time >= step.start && time < step.start + step.time), done = steps.filter(step => step.start + step.time <= time), ending = time - script.end;
       pen.setTransform(1, 0, 0, 1, 0, 0); pen.globalAlpha = 1; pen.drawImage(globe.canvas, 0, 0);
       [[0, 430, .62], [H, H - 640, .7]].forEach(([from, to, dark]) => { const shade = pen.createLinearGradient(0, from, 0, to); shade.addColorStop(0, `rgba(3, 10, 20, ${dark})`); shade.addColorStop(1, 'rgba(3, 10, 20, 0)'); pen.fillStyle = shade; pen.fillRect(0, Math.min(from, to), W, Math.abs(to - from)); });
-      const trail = (points, to = 1) => { const end = to * 48; let drawing = false; pen.beginPath(); for (let i = 0; i <= Math.ceil(end); i++) { const k = Math.min(i, end), low = points[Math.floor(k)], high = points[Math.ceil(k)], part = k - Math.floor(k), p = eye.project(low.map((value, axis) => value + (high[axis] - value) * part)); if (!p.seen) { drawing = false; continue; } pen[drawing ? 'lineTo' : 'moveTo'](p.x, p.y); drawing = true; } pen.stroke(); };
+      // Up to where the vehicle is. Where the line goes behind the Earth, the exact edge is looked for, so no piece blinks.
+      const trail = (points, to = 1) => {
+        const end = to * 48, at = k => { const i = Math.min(47, Math.floor(k)), part = k - i; return eye.project(points[i].map((value, axis) => value + (points[i + 1][axis] - value) * part)); };
+        let last = null; pen.beginPath();
+        for (let i = 0; i <= Math.ceil(end); i++) {
+          const k = Math.min(i, end), p = at(k);
+          if (last && last.p.seen !== p.seen) { let [a, b] = last.p.seen ? [last.k, k] : [k, last.k]; for (let turn = 0; turn < 7; turn++) { const half = (a + b) / 2; if (at(half).seen) a = half; else b = half; } const edge = at(a); pen[last.p.seen ? 'lineTo' : 'moveTo'](edge.x, edge.y); }
+          if (p.seen) pen[last ? 'lineTo' : 'moveTo'](p.x, p.y);
+          last = { p, k };
+        }
+        pen.stroke();
+      };
       pen.lineJoin = pen.lineCap = 'round';
-      const drawn = new Set();
-      done.filter(step => step.line).forEach(step => { const id = [step.from, step.to].map(({ lat, lng }) => `${lat.toFixed(1)},${lng.toFixed(1)}`).sort().join('|') + (step.way === 'plane' ? 'a' : ''); if (drawn.has(id)) return; drawn.add(id); pen.strokeStyle = 'rgba(255, 138, 61, .2)'; pen.lineWidth = 9; trail(step.line); pen.strokeStyle = 'rgba(255, 168, 104, .8)'; pen.lineWidth = 3; trail(step.line); });
+      const shine = (points, to, much) => { pen.globalAlpha = much; [['rgba(255, 110, 30, .28)', 24], ['rgba(255, 138, 61, .55)', 12], ['#ffd9b8', 5]].forEach(([colour, wide2]) => { pen.strokeStyle = colour; pen.lineWidth = wide2; trail(points, to); }); pen.globalAlpha = 1; };
+      new Map(done.filter(step => step.line).map(step => [step.road, step.line])).forEach(points => { pen.strokeStyle = 'rgba(255, 138, 61, .22)'; pen.lineWidth = 11; trail(points); pen.strokeStyle = 'rgba(255, 176, 118, .92)'; pen.lineWidth = 4; trail(points); });
+      // The light of the stretch that has just ended goes out little by little.
+      done.forEach(step => { const past = (time - step.start - step.time) / .9; if (step.line && past < 1) shine(step.line, 1, 1 - past); });
       const pace = now?.line ? soft(clip((time - now.start) / (now.time * .92))) : 0;
-      if (now?.line) [['rgba(255, 110, 30, .28)', 24], ['rgba(255, 138, 61, .55)', 12], ['#ffd9b8', 5]].forEach(([colour, wide2]) => { pen.strokeStyle = colour; pen.lineWidth = wide2; trail(now.line, pace); });
+      if (now?.line) shine(now.line, pace, 1);
       // The cities already seen, and the two ends of the stretch with their names.
       const dot = (place, size, ring = 0) => { const p = eye.project(Globe.point(place)); if (!p.seen) return p; if (ring) { pen.strokeStyle = `rgba(255, 255, 255, ${1 - ring})`; pen.lineWidth = 5; pen.beginPath(); pen.arc(p.x, p.y, 16 + ring * 62, 0, 7); pen.stroke(); } pen.fillStyle = '#ff7a1f'; pen.beginPath(); pen.arc(p.x, p.y, size + 5, 0, 7); pen.fill(); pen.fillStyle = '#fff'; pen.beginPath(); pen.arc(p.x, p.y, size, 0, 7); pen.fill(); return p; };
       const spots = new Map(); [...done, now].filter(Boolean).forEach(step => [step.from, step.to].filter(Boolean).forEach(place => spots.set(`${place.lat.toFixed(2)},${place.lng.toFixed(2)}`, place))); if (home) spots.set('home', home);
@@ -161,6 +189,6 @@ const TripVideo = (() => {
     }
     return { draw, settle: look, load: tell => globe.load(pieces, tell), loadOne: time => { const step = steps.findLast(one => time >= one.start); return globe.load([wide[0], step?.piece].filter(Boolean)); }, close: globe.close };
   }
-  return { W, H, SERIF, SANS, plan, film, write, sign, soft, out, clip, number };
+  return { W, H, SERIF, SANS, plan, film, roads, write, sign, soft, out, clip, number };
 })();
 if (typeof module !== 'undefined') module.exports = { TripVideo };

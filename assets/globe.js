@@ -18,7 +18,7 @@ const Globe = (() => {
     const cx = width / 2, cy = height * .47;
     return {
       from, ahead, east, up, cx, cy,
-      project(p) { const v = add(p, from, -1), z = dot(v, ahead), r = Math.hypot(...p); return { x: cx + FOC * dot(v, east) / z, y: cy - FOC * dot(v, up) / z, seen: z > 0 && dot(p, from) / r > 1 - (r - 1) * 2.4, size: high / z }; },
+      project(p) { const v = add(p, from, -1), z = dot(v, ahead), near = Math.min(1, -dot(from, v) / dot(v, v)), pass = add(from, v, near); return { x: cx + FOC * dot(v, east) / z, y: cy - FOC * dot(v, up) / z, seen: z > 0 && (near >= 1 || dot(pass, pass) >= 1), size: high / z }; },
       ground(x, y) { const ray = unit(add(add(ahead.map(value => value * FOC), east, x - cx), up, cy - y)), b = dot(from, ray), q = dot(from, from) - b * b; return q < 1 && b < 0 ? place(add(from, ray, -b - Math.sqrt(1 - q))) : null; }
     };
   }

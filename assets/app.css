@@ -1432,3 +1432,5 @@ body[data-from="retro"] #j-return { display: inline-flex; }
 .base-ask div { display: flex; flex-wrap: wrap; gap: 10px; }
 .base-ask .button { flex: 1 1 180px; }
 @media (max-width: 768px) { .homes h2 { font-size: 28px; } }
+.plain-list { display: grid; gap: 8px; list-style: none; }
+.link.danger[data-social="delete-me"] { margin-top: 28px; }

@@ -9,11 +9,11 @@ const Panel = (() => {
     dialog.addEventListener('close', () => { const ended = closed; closed = null; dialog.innerHTML = ''; ended?.(); });
   }
   /* "submit" gets the form and answers with what is wrong, or nothing when it worked. */
-  function open({ title, body, button = '', submit, onClose }) {
+  function open({ title, body, button = '', danger = false, submit, onClose }) {
     if (!dialog) build();
     closed?.(); closed = onClose || null;
     dialog.innerHTML = `<form class="th-sheet-box" novalidate><header class="th-sheet-head"><h2 id="th-panel-title">${escapeHtml(title)}</h2><button type="button" class="icon-button" data-panel-close aria-label="Fechar">${icon('x')}</button></header>
-      <div class="th-panel-body">${body}</div>${button ? `<footer class="th-sheet-foot"><p class="error" role="alert"></p><button class="button">${button}</button></footer>` : ''}</form>`;
+      <div class="th-panel-body">${body}</div>${button ? `<footer class="th-sheet-foot"><p class="error" role="alert"></p><button class="button${danger ? ' danger' : ''}">${button}</button></footer>` : ''}</form>`;
     const form = dialog.querySelector('form');
     form.addEventListener('submit', async event => {
       event.preventDefault();
@@ -542,7 +542,18 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
   }
   function accountMarkup() {
     const waiting = importable(), line = (action, picture, text, kind = 'social') => `<button type="button" class="row" data-${kind}="${action}">${tile(icon(picture))}<span class="row-text"><strong>${text}</strong></span>${icon('chevron-right')}</button>`;
-    return `<div class="profile-head"><h2>Conta</h2></div>${waiting.length ? importMarkup(waiting) : ''}<div class="rows">${Install.installed() ? '' : line('open', Install.phone ? 'smartphone' : 'monitor-down', `Instalar no ${Install.phone ? 'celular' : 'computador'}`, 'install')}${line('backup', 'download', 'Baixar uma cópia dos momentos')}${line('restore', 'upload', 'Trazer momentos de uma cópia')}${line('leave', 'log-out', 'Sair da conta')}</div>`;
+    return `<div class="profile-head"><h2>Conta</h2></div>${waiting.length ? importMarkup(waiting) : ''}<div class="rows">${Install.installed() ? '' : line('open', Install.phone ? 'smartphone' : 'monitor-down', `Instalar no ${Install.phone ? 'celular' : 'computador'}`, 'install')}${line('backup', 'download', 'Baixar uma cópia dos momentos')}${line('restore', 'upload', 'Trazer momentos de uma cópia')}${line('leave', 'log-out', 'Sair da conta')}</div><button type="button" class="link danger" data-social="delete-me">${icon('trash')}Apagar minha conta</button>`;
+  }
+  /* What goes and what stays, said before the password. */
+  function deleteMe() {
+    const mine = Journeys.records().filter(owns), shared = mine.filter(journey => journey.share.members.length > 1).length, alone = mine.length - shared;
+    const lines = [alone && `${alone === 1 ? 'O momento que é só seu some' : `Os ${alone} momentos que são só seus somem`}.`, shared && `${shared === 1 ? 'O momento que você criou e tem amigos fica' : `Os ${shared} momentos que você criou e têm amigos ficam`} com eles, com o seu nome.`, 'Seu perfil, suas conexões e seus avisos somem.'].filter(Boolean);
+    Panel.open({
+      title: 'Apagar minha conta', button: 'Apagar para sempre', danger: true,
+      body: `<ul class="plain-list">${lines.map(text => `<li>${text}</li>`).join('')}</ul>${mine.length ? act('backup', '', `${icon('download')}Baixar uma cópia antes`) : ''}
+        <label class="field"><span class="label">Sua senha, para confirmar</span><input class="form-input" name="password" type="password" autocomplete="current-password"></label>`,
+      async submit(form) { const { password } = form.elements; if (!password.value) return 'Escreva a senha.'; await Account.erase(password.value); }
+    });
   }
   let photo = null;
   function editMarkup() {
@@ -809,6 +820,7 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
     if (action === 'backup') await backup();
     if (action === 'restore') restore();
     if (action === 'code') Panel.open({ title: 'Recebi um convite', button: 'Entrar', body: '<label class="field"><span class="label">Cole o link que mandaram para você</span><input class="form-input" name="code" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="url"></label>', async submit(form) { const text = form.elements.code.value; if (Account.clean(text).length !== 10) return 'Este link não parece um convite. Copie inteiro, do jeito que chegou.'; await Account.join(text); } });
+    if (action === 'delete-me') deleteMe();
     if (action === 'leave' && confirm('Sair da conta neste aparelho?')) await Account.leave();
   }
   document.addEventListener('click', async event => {
