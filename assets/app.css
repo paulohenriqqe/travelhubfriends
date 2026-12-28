@@ -810,7 +810,7 @@ a.button { text-decoration: none; }
 .tile.avatar { border-radius: 50%; background: var(--navy); color: var(--white); font-size: 16px; }
 .row .tile.avatar { background: var(--sky); color: var(--blue); }
 @media (hover: hover) { .account:hover .tile { background: var(--blue-2); } }
-#home-import:not(:empty) { margin-bottom: var(--gap); }
+#home-import:not(:empty), #home-prepared:not(:empty) { margin-bottom: var(--gap); }
 .link.quiet { color: var(--muted); font-weight: 400; }
 .row-side.seen { color: var(--muted); }
 .row-side > small { display: block; color: var(--muted); text-align: right; }
@@ -844,7 +844,7 @@ a.button { text-decoration: none; }
 .place .empty:empty { display: none; }
 .stack { display: grid; gap: 8px; justify-items: stretch; }
 .stack .link { justify-content: center; }
-.invite-text { padding: 14px 16px; border-radius: 12px; background: var(--sky); overflow-wrap: anywhere; user-select: all; }
+.invite-text { white-space: pre-line; padding: 14px 16px; border-radius: 12px; background: var(--sky); overflow-wrap: anywhere; user-select: all; }
 @media (min-width: 769px) {
   .topbar .account { margin-left: 6px; }
   .th-panel { height: fit-content; max-height: min(720px, calc(100dvh - 48px)); }

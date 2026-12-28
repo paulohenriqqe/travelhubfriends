@@ -163,7 +163,7 @@ const NamePicker = (() => ({
     const has = name => chosen.some(item => cityKey(item) === cityKey(name));
     const counts = new Map();
     Journeys.records().forEach(j => j[field].forEach(name => { const id = cityKey(name); counts.set(id, { name, count: (counts.get(id)?.count || 0) + 1 }); }));
-    const everyone = () => TravelHubModel.list([...chosen, ...[...counts.values()].map(item => item.name), ...state.lists[listKey]])
+    const everyone = () => TravelHubModel.list([...chosen, ...[...counts.values()].map(item => item.name), ...state.lists[listKey], ...(listKey === 'companions' ? Social.linkedNames() : [])])
       .map(name => ({ name, count: counts.get(cityKey(name))?.count || 0 }));
     const order = everyone().sort((a, b) => Number(has(b.name)) - Number(has(a.name)) || Number(first.includes(b.name)) - Number(first.includes(a.name)) || b.count - a.count || a.name.localeCompare(b.name, 'pt-BR')).map(item => cityKey(item.name));
     const position = name => { const index = order.indexOf(cityKey(name)); return index < 0 ? -1 : index; };

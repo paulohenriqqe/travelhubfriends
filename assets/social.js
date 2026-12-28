@@ -125,7 +125,7 @@ const Social = (() => {
   const ITEM = 'id, trip_id, title, category, item_date, item_time, city, address, lat, lng, estimated_cost, is_shared, url, notes, created_by, created_at';
   const items = new Map(), $ = id => document.getElementById(id), esc = value => escapeHtml(value ?? ''), db = () => Account.db();
   const owns = journey => !journey.share || journey.share.role === 'dono';
-  let profiles = new Map(), notices = [], section = '', shownPerson = '', fresh = new Set();
+  let profiles = new Map(), prepared = [], linked = [], notices = [], section = '', shownPerson = '', fresh = new Set();
   /* The photo of the account or, without one, the first letters of the name, always in the same colour for the same person. */
   const face = (name, user, kind = '') => { const photo = profiles.get(user)?.avatar; const words = name.trim().split(/\s+/), letters = [words[0], words.length > 1 ? words.at(-1) : ''].map(word => [...word.replace(/[^\p{L}\p{N}]/gu, '')][0] || '').join('').toUpperCase() || '?', tone = user && user === Account.me() ? '' : ` tone-${[...TravelHubModel.key(name)].reduce((sum, letter) => sum + letter.codePointAt(0), 0) % 5}`; return `<span class="tile avatar ${kind}${tone}">${photo ? `<img src="${esc(photo)}" alt="">` : esc(letters)}</span>`; };
   const act = (action, id, text, kind = 'link') => `<button type="button" class="${kind}" data-social="${action}" data-id="${esc(id)}">${text}</button>`;
@@ -139,7 +139,7 @@ const Social = (() => {
   const toggle = (action, id, on, title, detail) => `<button type="button" class="check-line" role="switch" aria-checked="${on}" data-social="${action}" data-id="${esc(id)}"><span class="knob" aria-hidden="true"></span><span class="row-text"><strong>${title}</strong>${detail ? `<small>${detail}</small>` : ''}</span></button>`;
   function secretSwitch(journey) {
     const others = participants(journey).filter(person => person.sees && person.user !== Account.me()).map(person => esc(person.name));
-    return toggle('secret', journey.id, Boolean(journey.secret), 'Em sigilo', !journey.secret ? 'Esconder do seu perfil e do “Mostrar todos”' : others.length ? `Só você e ${others.length > 3 ? `${others.length} pessoas` : andList(others)} veem` : 'Só você vê');
+    return toggle('secret', journey.id, Boolean(journey.secret), 'Em sigilo', !journey.secret ? 'Quem você marcar não vê sozinho' : others.length ? `Só você e ${others.length > 3 ? `${others.length} pessoas` : andList(others)} veem` : 'Só você vê');
   }
   /* The fixed names and the accounts of a moment, each person once. */
   function participants(journey) {
@@ -294,15 +294,15 @@ const Social = (() => {
   /* ---- Invites ---- */
   /* The person's own link brings every moment with them. The ones in secret stay out: each has a link of its own. */
   const sending = (text, more = '') => `<p class="invite-text">${esc(text)}</p><div class="stack"><a class="button" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">${icon('send')}Mandar no WhatsApp</a>
-    <button type="button" class="button outlined" data-social="send" data-text="${esc(text)}">${icon(navigator.share ? 'share-2' : 'copy')}${navigator.share ? 'Mandar de outro jeito' : 'Copiar o convite'}</button>${more}</div>`;
+    <button type="button" class="button outlined" data-social="send" data-text="${esc(text)}">${icon(navigator.share ? 'share-2' : 'copy')}${navigator.share ? 'Mandar de outro jeito' : 'Copiar a mensagem'}</button>${more}</div>`;
   const inviteFor = (journey, code, name) => `${name ? `${name}, entra` : 'Entra'} em "${journey.name}" no TravelHub Friends: ${Account.link(code)}`;
   async function invitePerson(id) {
     const item = connections().find(other => other.person === id && !other.user), mine = item.moments.filter(journey => owns(journey) && !journey.secret).sort(newestFirst), secret = item.moments.filter(journey => owns(journey) && journey.secret).length;
-    const ask = more => Account.run(db().rpc('person_link', { p_person: id, ...more }));
+    const ready = preparedFor(id).length, ask = more => Account.run(db().rpc('person_link', { p_person: id, ...more }));
     let { code, skip } = await ask({});
     const draw = () => {
       const count = mine.filter(journey => !skip.includes(journey.id)).length, together = count === 1 ? 'temos um momento juntos' : `temos ${count} momentos juntos`;
-      return `<p>${count ? `Quando ${esc(item.name)} abrir o link, já encontra <b>${plural(count, 'momento', 'momentos')}</b> com você.` : `O link liga ${esc(item.name)} a você, sem nenhum momento.`} Mande só para ${esc(item.name)}.</p>
+      return `<p>${count ? `Quando ${esc(item.name)} abrir o link, já encontra <b>${plural(count, 'momento', 'momentos')}</b> com você${ready ? ` e <b>${ready}</b> que você preparou` : ''}.` : `O link liga ${esc(item.name)} a você, sem nenhum momento.`} Mande só para ${esc(item.name)}.</p>
         ${sending(`${item.name}, ${count ? `${together} no TravelHub Friends. Entra aqui que já está tudo lá` : 'entra comigo no TravelHub Friends'}: ${Account.link(code)}`)}`;
     };
     const line = journey => `<label class="tick"><input type="checkbox" value="${esc(journey.id)}"${skip.includes(journey.id) ? '' : ' checked'}><span class="row-text"><strong>${esc(journey.name)}</strong><small>${journey.startDate ? formatDateRange(journey.startDate, journey.endDate) : 'Sem data'}</small></span></label>`;
@@ -317,7 +317,7 @@ const Social = (() => {
     });
   }
   async function share(text) {
-    try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); showToast('Convite copiado.', 'success'); } } catch (error) { if (error.name !== 'AbortError') showToast('Copie o texto do convite.', 'error'); }
+    try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); showToast('Mensagem copiada.', 'success'); } } catch (error) { if (error.name !== 'AbortError') showToast('Não deu para copiar. Selecione o texto e copie.', 'error'); }
   }
   /* From a moment in secret the link opens only that moment. */
   async function invite(journey, person) {
@@ -330,7 +330,57 @@ const Social = (() => {
     Panel.open({ title: 'Convidar outra pessoa', body: `<p>Quem abrir este link entra em ${esc(journey.name)}.</p>${sending(inviteFor(journey, code, ''), act('renew', journey.id, 'Trocar o link'))}` });
   }
   /* Everything the invite brought is already in the map of the home page. */
-  function welcome(from, total) { switchView('dashboard'); showToast(total ? `Pronto! ${plural(total, 'momento', 'momentos')} com ${from} já estão no seu mapa.` : `Pronto! Você e ${from} estão ligados.`, 'success'); }
+  function welcome(from, total, own = 0) { switchView('dashboard'); showToast(own ? `Pronto! ${plural(total + own, 'momento já está', 'momentos já estão')} no seu mapa.` : total ? `Pronto! ${plural(total, 'momento', 'momentos')} com ${from} já estão no seu mapa.` : `Pronto! Você e ${from} estão ligados.`, 'success'); }
+
+  /* ---- Moments prepared for somebody: they lived them without me, told me, and keep them in their own account ---- */
+  const preparedFor = person => prepared.filter(row => row.person_id === person && row.from_id === Account.me()).map(row => ({ ...row.journey, id: row.id }));
+  const preparedForMe = () => prepared.filter(row => row.from_id !== Account.me());
+  const personNamed = name => { const item = connections().find(other => other.person && TravelHubModel.key(other.name) === TravelHubModel.key(name)); return item && { id: item.person, name: item.name, moments: item.moments, prepared: preparedFor(item.person) }; };
+  async function prepare(person, moments) { const total = await Account.run(db().rpc('prepare_moments', { p_person: person, p_moments: moments })); await company(); return total; }
+  /* The ones we lived together are already theirs by my own moments. */
+  function together(person, next) {
+    const item = connections().find(other => other.person === person), twin = [...item.moments, ...preparedFor(person)].find(other => other.id !== next.id && Feed.same(other, next));
+    return !twin || confirm(`${item.name} já tem “${twin.name}” nesses dias e nessa cidade. Preparar mesmo assim?`);
+  }
+  const openPerson = person => { const item = connections().find(other => other.person === person); open(item ? 'person' : 'profile', item ? item.key : 'conexoes'); };
+  const ASK = name => `${name}, me manda suas viagens, shows e passeios que eu coloco no TravelHub Friends para você. Os que a gente fez junto eu já tenho.
+
+De cada um eu preciso de:
+1. Nome (ex.: Carnaval em Salvador)
+2. Cidade e estado, ou o país. Se foram várias, na ordem
+3. Dia que começou e dia que terminou
+4. Quem foi com você
+
+Se lembrar, ajuda:
+5. Artistas, se foi show ou festival
+6. Quantos dias em cada cidade
+7. De onde saiu e como foi e voltou (carro, ônibus, avião...)
+
+Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de São Paulo, fui e voltei de avião.`;
+  const askFor = item => Panel.open({ title: `Pedir para ${item.name}`, body: sending(ASK(item.name)) });
+  const when = journey => [andList([...new Set(journey.locations.map(stop => stop.city))].slice(0, 3)), journey.startDate ? formatDateRange(journey.startDate, journey.endDate) : 'Sem data'].filter(Boolean).join(', ');
+  function preparedMarkup(item) {
+    const list = preparedFor(item.person);
+    return list.length ? `<section class="part">${heading('gift', `Prontos para ${esc(item.name)}`, info(item.user ? 'Entram na conta quando a pessoa tocar em Guardar. Depois disso, só ela vê e muda.' : 'Entram na conta quando a pessoa abrir o convite. Depois disso, só ela vê e muda.'))}<div class="rows">${list.sort(newestFirst).map(journey => `<div class="plan-item"><div class="row">${tile(icon(tripIcon(journey)))}<span class="row-text"><strong>${esc(journey.name)}</strong><small>${esc(when(journey))}</small></span></div>${act('unprepare', journey.id, 'Tirar', 'link quiet')}</div>`).join('')}</div></section>` : '';
+  }
+  function renderPrepared() {
+    const list = preparedForMe(), root = $('home-prepared');
+    if (root) root.innerHTML = list.length ? `<div class="notice"><span>${esc(accountName(list[0].from_id) || 'Alguém')} preparou ${plural(list.length, 'momento seu', 'momentos seus')}</span><button type="button" data-social="prepared">Ver</button></div>` : '';
+  }
+  /* What was prepared for me: each one ticked, except what I seem to have already. */
+  function openPrepared() {
+    const list = preparedForMe(), from = list[0] && (accountName(list[0].from_id) || 'Alguém');
+    if (!list.length) { open('notices'); return; }
+    const line = ({ id, journey }) => { const twin = Journeys.records().find(other => Feed.same(other, journey)); return `<label class="tick"><input type="checkbox" value="${esc(id)}"${twin ? '' : ' checked'}><span class="row-text"><strong>${esc(journey.name)}</strong><small>${esc(twin ? `Você já tem ${twin.name} nesses dias` : when(journey))}</small></span></label>`; };
+    Panel.open({ title: `${from} preparou para você`, button: 'Guardar', body: `<p>Os marcados entram na sua conta, e só você muda. Os outros saem desta lista.</p><div class="invite-choose">${list.map(line).join('')}</div>`, async submit(form) {
+      const boxes = [...form.querySelectorAll('.tick input')], pick = on => boxes.filter(box => box.checked === on).map(box => box.value), keep = pick(true), drop = pick(false);
+      const kept = keep.length ? await Account.run(db().rpc('keep_prepared', { p_ids: keep })) : 0;
+      if (drop.length) await Account.run(db().rpc('drop_prepared', { p_ids: drop }));
+      await Promise.all([Journeys.load(true), company()]);
+      if (kept < keep.length) return `${plural(keep.length - kept, 'momento não entrou', 'momentos não entraram')}. Peça para ${from} preparar de novo.`;
+      showToast(kept ? `${plural(kept, 'momento guardado', 'momentos guardados')}.` : 'Lista limpa.', 'success');
+    } });
+  }
 
   /* ---- Connections: every person I share moments with, with or without an account ---- */
   function connections(journeys = Journeys.records()) {
@@ -527,7 +577,8 @@ const Social = (() => {
       ${free.length ? `<div class="notice"><span>${free.length === 1 ? '1 momento ainda não aparece' : `${free.length} momentos ainda não aparecem`} para ${esc(item.name)}</span><button type="button" data-social="show-all" data-id="${item.person}">Mostrar ${free.length === 1 ? 'este' : 'todos'}</button></div>` : ''}
       <section class="part">${heading('tickets', 'Momentos juntos')}<div class="rows">${sorted.map(line).join('')}</div></section>
       ${item.user ? `<section class="part">${heading('circle-user-round', 'Perfil')}<div id="their-profile">${theirs?.is_open ? '<p class="empty">Carregando…</p>' : `<p class="empty closed">${icon('lock')}Conta privada</p>`}</div>${isOpen() ? toggle('hide', item.user, Boolean(theirs?.is_hidden), 'Esconder o meu perfil desta pessoa', 'Ela continua vendo os momentos em que está'.replace('Ela', esc(item.name))) : ''}</section>` : ''}
-      ${item.person ? `<div class="more-actions"><button type="button" class="link" data-social="person-edit">${icon('pencil')}Corrigir nome</button>${item.user ? `<button type="button" class="link danger" data-social="unlink" data-id="${item.person}">${icon('unlink')}Desligar esta conta</button>` : ''}</div>` : ''}</div>`;
+      ${item.person ? preparedMarkup(item) : ''}
+      ${item.person ? `<div class="more-actions">${act('ask', item.person, `${icon('message-circle-question-mark')}Pedir os momentos`)}${act('prepare', item.person, `${icon('gift')}Preparar um momento`)}<button type="button" class="link" data-social="person-edit">${icon('pencil')}Corrigir nome</button>${item.user ? `<button type="button" class="link danger" data-social="unlink" data-id="${item.person}">${icon('unlink')}Desligar esta conta</button>` : ''}</div>` : ''}</div>`;
     refreshIcons();
     if (theirs?.is_open) showProfileOf(item.user);
   }
@@ -570,15 +621,17 @@ const Social = (() => {
   function noticeText(notice) {
     const journey = notice.trip_id && Journeys.find(notice.trip_id), name = journey && `<strong>${esc(journey.name)}</strong>`, who = `<strong>${esc(actorOf(notice))}</strong>`;
     if (notice.kind === 'mostrou') return !notice.trip_id ? `${who} mostrou ${plural(notice.amount, 'momento', 'momentos')} para você` : name ? `${who} mostrou ${name} para você` : '';
+    if (notice.kind === 'preparou') return `${who} preparou ${plural(notice.amount, 'momento seu', 'momentos seus')}`;
+    if (notice.kind === 'guardou') return `${who} guardou ${plural(notice.amount, 'momento', 'momentos')} que você preparou`;
     if (notice.kind === 'entrou' && !notice.trip_id) return `${who} entrou e já vê ${plural(notice.amount, 'momento', 'momentos')} com você`;
     if (!name) return '';
     return { entrou: `${who} entrou em ${name}`, saiu: `${who} saiu de ${name}`, roteiro: `${who} adicionou ${notice.amount === 1 ? '1 item' : `${notice.amount} itens`} no roteiro de ${name}`, mudou: `${who} mudou ${name}` }[notice.kind] || '';
   }
   function noticesPage() {
-    const late = Journeys.late(), waiting = importable(), free = connections().filter(item => !item.user);
+    const late = Journeys.late(), waiting = importable(), free = connections().filter(item => !item.user), ready = preparedForMe();
     const todo = (attributes, picture, title, detail) => `<button type="button" class="row" ${attributes}>${tile(icon(picture), 'soon')}<span class="row-text"><strong>${title}</strong>${detail ? `<small>${detail}</small>` : ''}</span>${icon('chevron-right')}</button>`;
-    const tasks = [...(waiting.length ? [todo('data-social="import"', 'download', `Trazer ${plural(waiting.length, 'momento', 'momentos')} do TravelHub`, 'Estão neste navegador')] : []), ...late.map(journey => todo(`data-journey-action="complete" data-id="${esc(journey.id)}"`, 'circle-check', `Concluir ${esc(journey.name)}`, `Terminou em ${formatDateShort(journey.endDate || journey.startDate)}`)), ...(free.length ? [todo('data-social="profile" data-id="conexoes"', 'user-plus', `Convidar ${free.length === 1 ? esc(free[0].name) : `${free.length} pessoas`}`, 'Estão nos seus momentos e ainda não têm conta')] : [])];
-    const news = notices.map(notice => { const text = noticeText(notice); return text && `<button type="button" class="row notice-row${fresh.has(notice.id) || !notice.read_at ? ' new' : ''}" ${notice.trip_id ? `data-journey-action="detail" data-id="${esc(notice.trip_id)}"` : `data-social="person" data-id="c-${notice.actor_id}"`}>${face(actorOf(notice), notice.actor_id)}<span class="row-text"><span>${text}</span><small>${ago(notice.created_at)}</small></span></button>`; }).join('');
+    const tasks = [...(ready.length ? [todo('data-social="prepared"', 'gift', `Guardar ${plural(ready.length, 'momento', 'momentos')}`, `${esc(accountName(ready[0].from_id) || 'Alguém')} preparou para você`)] : []), ...(waiting.length ? [todo('data-social="import"', 'download', `Trazer ${plural(waiting.length, 'momento', 'momentos')} do TravelHub`, 'Estão neste navegador')] : []), ...late.map(journey => todo(`data-journey-action="complete" data-id="${esc(journey.id)}"`, 'circle-check', `Concluir ${esc(journey.name)}`, `Terminou em ${formatDateShort(journey.endDate || journey.startDate)}`)), ...(free.length ? [todo('data-social="profile" data-id="conexoes"', 'user-plus', `Convidar ${free.length === 1 ? esc(free[0].name) : `${free.length} pessoas`}`, 'Estão nos seus momentos e ainda não têm conta')] : [])];
+    const news = notices.map(notice => { const text = noticeText(notice); return text && `<button type="button" class="row notice-row${fresh.has(notice.id) || !notice.read_at ? ' new' : ''}" ${notice.trip_id ? `data-journey-action="detail" data-id="${esc(notice.trip_id)}"` : notice.kind === 'preparou' && preparedForMe().length ? 'data-social="prepared"' : `data-social="person" data-id="c-${notice.actor_id}"`}>${face(actorOf(notice), notice.actor_id)}<span class="row-text"><span>${text}</span><small>${ago(notice.created_at)}</small></span></button>`; }).join('');
     $('view-notices').innerHTML = `<div class="notices"><h2>Avisos</h2>${!Journeys.ready() ? '<p class="empty">Carregando…</p>' : `${news ? `<section class="part"><div class="rows">${news}</div></section>` : '<p class="empty">Quando alguém entrar num momento seu, mexer no roteiro ou mostrar um momento para você, aparece aqui.</p>'}${tasks.length ? `<section class="part"><h3>Para fazer</h3><div class="rows">${tasks.join('')}</div></section>` : ''}`}</div>`;
     refreshIcons();
     const now = unread();
@@ -586,14 +639,15 @@ const Social = (() => {
   }
   function drawBell() { const count = unread().length, bell = $('notices-button'); bell.querySelector('b').textContent = count > 9 ? '9+' : count || ''; bell.setAttribute('aria-label', count ? `Avisos, ${plural(count, 'novo', 'novos')}` : 'Avisos'); }
   /* Names, photos and notices; a moment that somebody opened to me or changed makes the list load again. */
+  let met = false;
   async function company() {
     let data;
     try { data = await loadCompany(); } catch { if (!profiles.size) take(Cache.read('company')); return; }
-    const before = new Set(notices.map(notice => notice.id + notice.amount)), news = notices.length && data.notices.some(notice => !before.has(notice.id + notice.amount));
-    take(data); Cache.write('company', data);
+    const before = new Set(notices.map(notice => notice.id + notice.amount)), news = met && data.notices.some(notice => !before.has(notice.id + notice.amount));
+    met = true; take(data); Cache.write('company', data);
     if (news && !Journeys.isEditing()) { Journeys.load(); if (state.activeView === 'trip') loadPlan(Journeys.current()); }
   }
-  function take(data) { if (!data) return; profiles = new Map(data.profiles.map(item => [item.id, item])); notices = data.notices; drawAvatar(); drawBell(); redraw(); }
+  function take(data) { if (!data) return; profiles = new Map(data.profiles.map(item => [item.id, item])); prepared = data.prepared || []; linked = data.linked || []; notices = data.notices; drawAvatar(); renderPrepared(); drawBell(); redraw(); }
   /* What is being written is never drawn over. */
   function redraw() {
     if (state.activeView === 'profile' && section !== 'editar' && !(section === 'tags' && step)) profilePage();
@@ -692,6 +746,10 @@ const Social = (() => {
     if (action === 'choose') { choosing = !choosing; profilePage(); }
     if (action === 'preview') { preview = preview ? null : await profileMoments(Account.me()); profilePage(); }
     if (action === 'hide') { await Account.run(db().rpc('hide_profile', { p_user: id, p_hidden: !profiles.get(id)?.is_hidden })); await company(); }
+    if (action === 'prepared') openPrepared();
+    if (action === 'ask') askFor(connections().find(item => item.person === id));
+    if (action === 'prepare') Journeys.open('', 'concluida', { id, name: connections().find(item => item.person === id).name });
+    if (action === 'unprepare' && confirm('Tirar da lista? Este momento ainda não entrou na conta da pessoa.')) { await Account.run(db().rpc('drop_prepared', { p_ids: [id] })); await company(); }
     if (action === 'invite-person') await invitePerson(id);
     if (action === 'invite') await invite(journey, person());
     if (action === 'invite-any') await general(journey);
@@ -729,7 +787,7 @@ const Social = (() => {
   const watch = () => { company(); setInterval(() => { if (!document.hidden && navigator.onLine) company(); }, 90000); };
   return {
     peopleCards(journeys, max) { const list = connections(journeys).slice(0, max); return list.length ? `<div class="people-cards few">${list.map(connectionCard).join('')}</div>` : ''; },
-    owns, welcome, city: () => profiles.get(Account.me())?.city || '', hereMarkup, open, watch, company, redraw, tidy, viewId: view => view === 'profile' ? section : shownPerson, titleOf: () => connections().find(item => item.key === shownPerson)?.name || 'Pessoa', speller, participants, participantsMarkup, drawAvatar, renderImport, drawPlan, loadPlan,
+    owns, welcome, personNamed, prepare, together, openPerson, linkedNames: () => linked.map(person => person.name), city: () => profiles.get(Account.me())?.city || '', hereMarkup, open, watch, company, redraw, tidy, viewId: view => view === 'profile' ? section : shownPerson, titleOf: () => connections().find(item => item.key === shownPerson)?.name || 'Pessoa', speller, participants, participantsMarkup, drawAvatar, renderImport, drawPlan, loadPlan,
     names: journey => (journey.share?.members || []).map(member => member.name),
     refresh() { company(); if (state.activeView === 'trip' && Journeys.current()) loadPlan(Journeys.current()); }
   };

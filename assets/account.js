@@ -37,6 +37,7 @@ const Account = (() => {
     email_not_confirmed: 'Falta confirmar o e-mail.', email_address_not_authorized: 'O cadastro está pedindo confirmação por e-mail. Quem criou o app precisa desligar "Confirm email" no Supabase.',
     invite_not_found: 'Este convite não existe ou não vale mais. Peça outro.', invite_used: 'Este convite já foi usado por outra conta. Peça outro.', own_invite: 'Este convite é para outra pessoa: mande o link para ela.',
     not_allowed: 'Isso não existe mais ou só quem criou o momento pode mudar.', stale_version: 'Este momento foi alterado em outro aparelho. Atualize a página antes de salvar.', too_big: 'Este momento ficou grande demais para salvar.',
+    bad_moment: 'Algum momento está sem nome ou com as datas trocadas.',
     bad_name: 'Este nome não vale: escreva um só, sem vírgula.', both_linked: 'As duas pessoas já têm conta. Desligue uma delas antes de juntar.',
     42501: 'Você não tem permissão para isso.', PGRST205: 'O banco está desatualizado. Rode o schema.sql no Supabase.', PGRST202: 'O banco está desatualizado. Rode o schema.sql no Supabase.', 23514: 'Algum campo tem um valor que não é aceito.'
   };
@@ -50,9 +51,9 @@ const Account = (() => {
   const FORMS = { entrar: ['Entrar'], criar: ['Criar conta'], esqueci: ['Mandar o link'], nova: ['Salvar senha'] };
   /* Who is calling and what is already waiting, before any form. */
   function inviteCard() {
-    const { from, avatar, total, since, moments } = invited, rest = total - moments.length, face = avatar ? `<img src="${escapeHtml(avatar)}" alt="">` : escapeHtml((from || '?')[0].toUpperCase());
+    const { from, avatar, total, prepared = 0, since, moments } = invited, name = escapeHtml(from || 'Quem te chamou'), left = prepared && `${name} deixou <b>${plural(prepared, 'momento seu pronto', 'momentos seus prontos')}</b>`, rest = total - moments.length, face = avatar ? `<img src="${escapeHtml(avatar)}" alt="">` : escapeHtml((from || '?')[0].toUpperCase());
     return `<section class="invite-card"><span class="tile avatar huge">${face}</span><h1>${escapeHtml(from || 'Alguém')} te chamou para o TravelHub Friends</h1>
-      <p>${total > 1 ? `Vocês já têm <b>${total} momentos</b> juntos${since ? ` desde ${since.slice(0, 4)}` : ''}. É só entrar para ver.` : total ? 'É só entrar para ver.' : 'Um mapa com os momentos de vocês.'}</p>
+      <p>${total > 1 ? `Vocês já têm <b>${total} momentos</b> juntos${since ? ` desde ${since.slice(0, 4)}` : ''}${left ? `, e ${left}` : ''}. É só entrar para ver.` : left ? `${left}. É só entrar para ver.` : total ? 'É só entrar para ver.' : 'Um mapa com os momentos de vocês.'}</p>
       ${moments.length ? `<ul>${moments.map(one => `<li>${tile(icon('map-pin'))}<span class="row-text"><strong>${escapeHtml(one.name)}</strong><small>${escapeHtml([andList(one.cities.filter(Boolean)), one.startDate && formatDateRange(one.startDate, one.endDate)].filter(Boolean).join(', '))}</small></span></li>`).join('')}</ul>${rest > 0 ? `<p class="invite-rest">e mais ${plural(rest, 'momento', 'momentos')}</p>` : ''}` : ''}</section>`;
   }
   /* What the link brings. Without an answer the invite still waits, and is used after the login. */
@@ -76,14 +77,14 @@ const Account = (() => {
     };
     const shown = { entrar: ['email', 'password', 'keep'], criar: ['name', 'email', 'password', 'keep'], esqueci: ['email'], nova: ['password'] }[mode];
     const about = { esqueci: 'Você recebe um link para escolher outra senha.', nova: 'Escolha a sua senha nova.' }[mode] || 'Os momentos de vocês, no mesmo mapa.';
-    const entry = ['entrar', 'criar'].includes(mode), guest = invited && entry;
+    const entry = ['entrar', 'criar'].includes(mode), guest = invited && entry, ready = invited ? invited.total + (invited.prepared || 0) : 0;
     $('login').classList.toggle('with-invite', Boolean(guest));
     $('login').innerHTML = problem ? `<div class="login-box"><h1>TravelHub Friends</h1><p>${problem}</p><button type="button" class="button" data-login="retry">Tentar de novo</button></div>` : `${guest ? inviteCard() : ''}<div class="login-box">
       ${guest ? `<h2>${mode === 'criar' ? 'Crie sua conta' : 'Entre na sua conta'}</h2>` : `<img src="icons/icon-192.png" alt="" width="64" height="64"><h1>TravelHub Friends</h1><p>${about}</p>`}
       ${notice ? `<p class="notice" role="status"><span>${notice}</span></p>` : ''}
       ${entry ? `<div class="segmented" role="group" aria-label="Entrar ou criar conta">${guest ? tab('criar', 'Criar conta') + tab('entrar', 'Já tenho conta') : tab('entrar', 'Entrar') + tab('criar', 'Criar conta')}</div>` : ''}
       <form id="login-form" method="post" novalidate>${shown.map(name => fields[name]).join('')}
-        <p class="error" role="alert"></p><button class="button">${guest && invited.total ? `${FORMS[mode][0]} e ver ${invited.total === 1 ? 'o momento' : `os ${invited.total} momentos`}` : FORMS[mode][0]}</button></form>
+        <p class="error" role="alert"></p><button class="button">${guest && ready ? `${FORMS[mode][0]} e ver ${ready === 1 ? 'o momento' : `os ${ready} momentos`}` : FORMS[mode][0]}</button></form>
       ${mode === 'entrar' ? '<button type="button" class="link" data-login="esqueci">Esqueci a senha</button>' : ''}${Install.phone && !Install.installed() && !waiting() && mode !== 'nova' ? `<button type="button" class="link" data-install="open">${icon('smartphone')}Instalar no celular</button>` : ''}${mode === 'esqueci' ? '<button type="button" class="link" data-login="entrar">Voltar para entrar</button>' : ''}
       ${GOOGLE_LOGIN && entry ? '<button type="button" class="button outlined" data-login="google">Continuar com o Google</button>' : ''}</div>`;
     notice = '';
@@ -142,10 +143,10 @@ const Account = (() => {
   }
   /* One moment opens by itself; several are shown together, so the person sees at once what there is. */
   async function join(text) {
-    const { total, trip, from } = await run(client.rpc('accept_invite', { p_code: clean(text) }));
+    const { total, prepared, trip, from } = await run(client.rpc('accept_invite', { p_code: clean(text) }));
     keep(''); invited = null;
     await Promise.all([Journeys.load(true), Social.company()]);
-    if (trip) { Journeys.detail(trip); showToast('Você entrou neste momento.', 'success'); } else Social.welcome(from, total);
+    if (trip) { Journeys.detail(trip); showToast('Você entrou neste momento.', 'success'); } else Social.welcome(from, total, prepared);
   }
   const remember = person => { if (keeping) attempt(() => localStorage.setItem('thf:last', JSON.stringify({ id: person.id, user_metadata: { display_name: nameOf(person) } }))); };
   const last = () => attempt(() => JSON.parse(localStorage.getItem('thf:last')));

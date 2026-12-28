@@ -222,7 +222,8 @@ const Journeys = (() => {
     const original=j.plannedSnapshot,plan=original?`<li><strong>Como estava planejado</strong><p>${esc([formatDateRange(original.startDate,original.endDate),original.locations.map(l=>l.city).join(', '),original.travelers?.length?`com ${original.travelers.join(', ')}`:''].filter(Boolean).join('. '))}</p></li>`:'';
     return events || plan?`<details class="part history"><summary><h2>${icon('clock')}Histórico</h2>${icon('chevron-down')}</summary><ol>${events}${plan}</ol></details>`:'';
   }
-  function open(id, status) {
+  /* With a person ({ id, name }), the moment is prepared for them and never enters my account. */
+  function open(id, status, person = null) {
     if(busy)return;
     if(editor && !closeEditor())return;
     if(!loaded) {showToast('Aguarde os momentos carregarem antes de editar.','error');return;}
@@ -230,7 +231,7 @@ const Journeys = (() => {
     if(existing && !owns(existing)){showToast('Só quem criou o momento pode editar.','error');return;}
     const j=existing?M.clone(existing):{id:uuid(),name:'',status:status||'planejada',startDate:'',endDate:'',locations:[],tags:[],travelers:[],artists:[],itinerary:{days:[],slots:{},notes:''},version:0};
     if(status)j.status=status;
-    const kept=readDraft(existing?.id),keptName=kept?.journey.name || kept?.journey.locations.map(l=>l.city).join(' · ') || 'sem nome';
+    const kept=readDraft(existing?.id,person?.id),keptName=kept?.journey.name || kept?.journey.locations.map(l=>l.city).join(' · ') || 'sem nome';
     const resume=Boolean(kept) && confirm(`Continuar o rascunho “${keptName}”?`);
     if(kept && !resume)clearDraft();
     const form=resume ? {...j,...kept.journey,status:status || kept.journey.status} : j;
@@ -239,7 +240,7 @@ const Journeys = (() => {
     Pages.leave();
     editorReturnView=state.activeView==='journey-editor'?'journeys':state.activeView || 'dashboard';
     message('');
-    editor={journey:j,original:existing?M.clone(existing):null,requestId:resume && kept.requestId || uuid(),payload:resume ? kept.payload : null};
+    editor={journey:j,original:existing?M.clone(existing):null,requestId:resume && kept.requestId || uuid(),payload:resume ? kept.payload : null,person};
     $('plan-name').value=form.name;$('plan-start').value=form.startDate;$('plan-end').value=form.endDate;
     state.formPlanTags=[...form.tags];state.formPlanArtists=[...form.artists];state.formPlanCompanions=[...form.travelers];
     state.currentPlanDraftItinerary=M.clone(form.itinerary);
@@ -247,7 +248,8 @@ const Journeys = (() => {
     RouteEditor.load(form.locations.map(location=>({...location,stopId:location.id || uuid(),stopStart:location.startDate || '',stopEnd:location.endDate || '',
       stopDateOverride:location===lone && Boolean(lone.startDate) && !(lone.startDate===form.startDate && (lone.endDate || lone.startDate)===(form.endDate || form.startDate)),
       stopMetadata:{tags:location.tags,artists:location.artists,travelers:location.travelers,onlySome:location.onlySome}})),form.startDate);
-    $('j-editor-title').textContent=status==='concluida' && existing?.status==='planejada'?'Concluir momento':existing?'Editar momento':'Novo momento';
+    $('j-secret').closest('label').hidden=Boolean(person);
+    $('j-editor-title').textContent=person?`Momento para ${person.name}`:status==='concluida' && existing?.status==='planejada'?'Concluir momento':existing?'Editar momento':'Novo momento';
     $('j-editor-mode').innerHTML=existing?'':`<input type="hidden" id="j-create-status"><div class="segmented" role="group" aria-label="Situação"><button type="button" data-journey-action="set-status" data-id="planejada">${icon('plane-takeoff')}Vai acontecer</button><button type="button" data-journey-action="set-status" data-id="concluida">${icon('circle-check')}Já aconteceu</button></div>`;
     if(!existing)setStatus(form.status);
     $('save-plan-btn').innerHTML=`${icon('check')}${status==='concluida' && existing?.status==='planejada'?'Concluir momento':'Salvar momento'}`;
@@ -388,6 +390,7 @@ const Journeys = (() => {
       editor.payload=serial;
       message('');keepDraft();lock(true);
       slow=setTimeout(()=>message('Está demorando. Seus dados estão guardados neste aparelho.','info'),7000);
+      if(editor.person){const {person}=editor;if(!Social.together(person.id,j)){lock(false);return;}await Social.prepare(person.id,[j]);lock(false);message('');clearDraft();editor=null;if(deferredProject){deferredProject=false;project();}Social.openPerson(person.id);showToast(`Pronto para ${person.name}.`,'success');return;}
       const kept=keep(await saveJourney(editor.original,j,editor.requestId));
       lock(false);message('');clearDraft();editor=null;deferredProject=false;project();detail(kept.id);showToast('Momento salvo.','success');
     } catch(e) {message(Account.offline(e)?'Sem confirmação de que salvou. Seus dados continuam aqui: tente de novo.':Account.explain(e));}
@@ -395,13 +398,13 @@ const Journeys = (() => {
   }
   /* The form survives a closed tab, a call or a lost connection. */
   function keepDraft() {
-    try{if(editor && editorDirty())Cache.write('draft',{savedAt:Date.now(),isNew:!editor.original,requestId:editor.requestId,payload:editor.payload,version:editor.journey.version || 0,journey:draft()});}catch{}
+    try{if(editor && editorDirty())Cache.write('draft',{savedAt:Date.now(),isNew:!editor.original,requestId:editor.requestId,payload:editor.payload,version:editor.journey.version || 0,person:editor.person?.id || '',journey:draft()});}catch{}
   }
   function clearDraft() { Cache.write('draft',null); }
-  function readDraft(id) {
+  function readDraft(id,person='') {
     try{
       const saved=Cache.read('draft');
-      if(!saved || Date.now()-saved.savedAt>14*86400000)return null;
+      if(!saved || (saved.person || '')!==person || Date.now()-saved.savedAt>14*86400000)return null;
       const current=find(saved.journey.id);
       if(id ? saved.journey.id!==id || current?.version!==saved.version : !saved.isNew || current)return null;
       return saved;
