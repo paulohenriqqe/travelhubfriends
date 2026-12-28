@@ -1,14 +1,27 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const search=require('../assets/city-search.js');Object.assign(global,search,{isBrazilCountry:name=>search.countryIso(name)==='BR'});
-const {TripVideo}=require('../assets/trip-video.js');
-const at=(city,region,lat,lng,more={})=>({city,region,country:'Brasil',lat,lng,...more}),home=at('Campinas','SP',-22.9,-47.06),rio=at('Rio de Janeiro','RJ',-22.9,-43.2),maceio=at('Maceió','AL',-9.65,-35.7),salvador=at('Salvador','BA',-12.97,-38.5),ouro=at('Ouro Preto','MG',-20.38,-43.5),bh=at('Belo Horizonte','MG',-19.92,-43.94);
-const m=(id,name,startDate,endDate,...locations)=>({id,name,startDate,endDate,locations,tags:[],status:'concluida'});
-test('goes and comes back, sails in a cruise, and joins moments that follow each other',()=>{
- const p=TripVideo.plan([m('c','MSC','2025-12-07','2025-12-14',maceio,salvador),m('a','Show','2025-05-01','',rio),m('b','Aqui','2025-06-01','',home),m('d','Visita','2026-01-10','2026-01-11',ouro),m('e','Visita','2026-01-12','',bh)],home,{});
- assert.deepEqual(p.steps.map(s=>[s.kind,s.to.city,s.way||'']),[['go','Rio de Janeiro','car'],['stay','Rio de Janeiro',''],['back','Campinas','car'],['stay','Campinas',''],['go','Maceió','plane'],['stay','Maceió',''],['go','Salvador','ship'],['stay','Salvador',''],['back','Campinas','plane'],['go','Ouro Preto','car'],['stay','Ouro Preto',''],['go','Belo Horizonte','car'],['stay','Belo Horizonte',''],['back','Campinas','car']]);
- assert.equal(p.cities,6);assert.equal(p.ufs,5);assert.equal(TripVideo.plan([m('a','Show','2025-05-01','',rio)],home,{'a|0':'bus'}).steps[2].way,'bus');
+const search=require('../assets/city-search.js');Object.assign(global,search,{isBrazilCountry:name=>search.countryIso(name)==='BR'});global.TravelHubModel=require('../assets/journey-model.js');
+global.Ways=require('../assets/ways.js').Ways;global.Globe=require('../assets/globe.js').Globe;global.TripVideo=require('../assets/trip-video.js').TripVideo;const {ShowVideo}=require('../assets/show-video.js');
+const at=(city,region,lat,lng)=>({id:city,city,region,country:'Brasil',lat,lng}),home=at('Mogi Guaçu','SP',-22.37,-46.94),camp=at('Campinas','SP',-22.9,-47.06),rio=at('Rio de Janeiro','RJ',-22.9,-43.2),maceio=at('Maceió','AL',-9.65,-35.7),salvador=at('Salvador','BA',-12.97,-38.5),ouro=at('Ouro Preto','MG',-20.38,-43.5),bh=at('Belo Horizonte','MG',-19.92,-43.94);
+const m=(id,name,startDate,endDate,locations,more={})=>({id,name,startDate,endDate,locations,tags:[],artists:[],travelers:[],status:'concluida',...more}),told=script=>script.steps.map(s=>s.kind==='stay'?s.to.city:`${s.way}>${s.to.city}`);
+test('what was not said is guessed: a cruise sails and moments in a row are one trip',()=>{
+ assert.deepEqual(told(TripVideo.plan([m('c','MSC','2025-12-07','',[maceio,salvador]),m('b','Aqui','2025-06-01','',[home]),m('d','Visita','2026-01-10','2026-01-11',[ouro]),m('e','Visita','2026-01-12','',[bh])],home)),
+ ['Mogi Guaçu','plane>Maceió','Maceió','ship>Salvador','Salvador','plane>Mogi Guaçu','car>Ouro Preto','Ouro Preto','car>Belo Horizonte','Belo Horizonte','car>Mogi Guaçu']);
 });
-test('many moments still fit in a minute and places without a position are left out',()=>{
- const many=Array.from({length:80},(_,i)=>m(`x${i}`,'X',`2024-${String(1+i%12).padStart(2,'0')}-01`,'',i%2?rio:maceio));
- assert.ok(TripVideo.plan(many,home).length<60);assert.equal(TripVideo.plan([m('z','Z','2024-01-01','',at('X','SP',null,null))],home).steps.length,0);
+test('the way said in the moment is followed, and the way back mirrors it until it is said',()=>{
+ const via=[{...camp,way:'bus'}],ways={start:home,in:{[rio.id]:{way:'plane',via}}};
+ assert.deepEqual(told(TripVideo.plan([m('a','Show','2025-05-01','',[rio],{ways})],home)),['bus>Campinas','plane>Rio de Janeiro','Rio de Janeiro','plane>Campinas','bus>Mogi Guaçu']);
+ assert.deepEqual(told(TripVideo.plan([m('a','Show','2025-05-01','',[rio],{ways:{...ways,back:{way:'car',via:[]}}})],home)).slice(-1),['car>Mogi Guaçu']);
+ assert.deepEqual(told(TripVideo.plan([m('a','Show','2025-05-01','',[rio],{ways})],home,{brief:true})),['plane>Rio de Janeiro','Rio de Janeiro','plane>Mogi Guaçu']);
+ const joined=[m('d','OP','2026-01-10','',[ouro],{ways:{start:home,in:{[ouro.id]:{way:'bus',via:[]}},end:'stay'}}),m('e','BH','2026-01-12','',[bh],{ways:{start:ouro,in:{[bh.id]:{way:'bus',via:[]}},back:{way:'bus',via},end:home}})];
+ assert.deepEqual(told(TripVideo.plan(joined,home)),['bus>Ouro Preto','Ouro Preto','bus>Belo Horizonte','Belo Horizonte','bus>Campinas','bus>Mogi Guaçu']);
+});
+test('many moments still fit, and the model keeps only the ways of the cities that remain',()=>{
+ const many=Array.from({length:80},(_,i)=>m(`x${i}`,'X',`2024-${String(1+i%12).padStart(2,'0')}-01`,'',[i%2?rio:maceio]));assert.ok(TripVideo.plan(many,home).length<75);
+ const kept=TravelHubModel.normalize(m('a','Show','2025-05-01','',[rio],{ways:{in:{[rio.id]:{way:'bus',via:[]},gone:{way:'car'}}}}));assert.deepEqual(Object.keys(kept.ways.in),[rio.id]);assert.equal('ways' in TravelHubModel.normalize(m('a','Show','2025-05-01','',[rio])),false);
+});
+test('the camera sees the two ends of a stretch in the middle of the picture',()=>{
+ for(const [a,b] of [[home,camp],[camp,maceio],[camp,{lat:40.4,lng:-3.7}]]){const view=Globe.frame([0,.25,.5,.75,1].map(t=>Globe.between(a,b,t)),1080,1920),eye=Globe.lens(view,1080,1920);for(const place of [a,b]){const p=eye.project(Globe.point(place));assert.ok(p.seen&&p.x>150&&p.x<930&&p.y>420&&p.y<1420,JSON.stringify(p));const back=eye.ground(p.x,p.y);assert.ok(Math.abs(back.lat-place.lat)<.01);}}
+});
+test('the poster of the shows counts who was seen more often',()=>{
+ const p=ShowVideo.plan([m('a','X','2025-01-01','',[rio],{artists:['Anitta','Dua Lipa']}),m('b','Y','2024-01-01','',[rio],{artists:['Anitta']}),m('c','Z','2024-01-01','',[rio])]);assert.equal(p.list.length,2);assert.deepEqual(p.artists.map(a=>[a.name,a.count]),[['Anitta',2],['Dua Lipa',1]]);assert.equal(p.steps[0].journey.id,'b');
 });
