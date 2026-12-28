@@ -106,7 +106,7 @@ const TripVideo = (() => {
       const step = steps.findLast((one, i) => time + Math.min(.45, (steps[i - 1]?.time ?? 2) * .25) >= one.start), goal = time >= script.end + .2 ? last : step?.view || first;
       if (!camera || time < before) camera = { lat: start.lat - 6, lng: start.lng - 46, high: 5 };
       if (time < 2.1) { const t = soft(clip(time / 2.1)); camera = { lat: start.lat - 6 * (1 - t), lng: start.lng - 46 * (1 - t), high: 5 - 1.4 * t }; before = time; return; }
-      const gap = Math.min(time - before, .1), pull = 1 - Math.exp(-gap * (time >= script.end ? 1.9 : 3.1)); before = time;
+      const gap = Math.min(time - before, .1), pull = 1 - Math.exp(-gap * (time >= script.end ? 1.9 : 4.2)); before = time;
       camera.lat += (goal.lat - camera.lat) * pull; camera.lng += (((goal.lng - camera.lng + 540) % 360) - 180) * pull; camera.high *= (goal.high / camera.high) ** pull;
     }
     const near = time => { const index = Math.max(0, steps.findLastIndex(step => time >= step.start)), around = [steps[index - 1], steps[index], steps[index + 1], steps[index + 2]].map(step => step?.piece); return [...wide.slice(0, 1), ...around].filter(Boolean); };

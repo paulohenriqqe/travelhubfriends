@@ -1,5 +1,5 @@
-/* The window that makes the videos. The browser draws and records on the device itself: nothing is sent, nothing is paid,
-   and making a video takes as long as watching it. */
+/* The window that makes the videos. The browser draws each frame and compresses it on the device itself: nothing is sent and
+   nothing is paid. It does not depend on time: a slow device takes longer, and the video comes out just as smooth. */
 const Videos = (() => {
   const ALL = 'todos os anos', { W, H, SERIF, SANS } = TripVideo;
   let dialog = null, kind = 'trips', year = '', job = 0, result = null, reel = null, outlines = [];
@@ -38,7 +38,7 @@ const Videos = (() => {
     const row = journey => { const guess = !Ways.said(journey), body = `<span class="row-text"><strong>${escapeHtml(journey.name)}</strong><small>${escapeHtml(`${andList(TravelHubModel.stays(journey).map(stop => stop.city).slice(0, 3))}, ${formatDateRange(journey.startDate, journey.endDate)}`)}</small></span>`; return kind === 'shows' ? `<li><div class="row">${body}</div></li>` : `<li><button type="button" class="row" data-video="way" data-id="${escapeHtml(journey.id)}"${Social.owns(journey) ? '' : ' disabled'}>${body}<span class="video-icons${guess ? ' guess' : ''}">${home ? Ways.icons(Ways.chain(journey, home)) : ''}</span>${guess ? '<span class="video-guess">conferir</span>' : ''}</button></li>`; };
     const from = kind === 'trips' ? `<button type="button" class="row video-home" data-video="home">${tile(icon('house'))}<span class="row-text"><small>Saindo de</small><strong>${home ? escapeHtml(home.city) : 'Escolher cidade'}</strong></span><span class="row-end">${icon('chevron-right')}</span></button>` : '';
     const about = kind === 'trips' && home ? `<p class="video-about">${unsaid ? `Toque no momento para dizer como foi a ida e a volta. ${unsaid === 1 ? 'Falta conferir um, que está' : `Falta conferir ${unsaid}, que estão`} com o meu palpite.` : 'A ida e a volta de todos já estão certas. Toque para mudar.'}</p>` : '';
-    draw(board, `${kinds}${years}${from}${about}<ul class="video-list">${list.map(row).join('') || '<li class="empty">Nada neste ano.</li>'}</ul><footer><button type="button" class="button" data-video="make"${script ? '' : ' disabled'}>${icon('clapperboard')}Gerar vídeo ${kind === 'shows' ? 'dos shows ' : ''}de ${year || ALL}</button><p>${script ? `Dura ${clock(script.length)} e leva o mesmo tempo para gravar` : kind === 'trips' && !home ? 'Escolha de onde você sai' : ''}</p></footer>`);
+    draw(board, `${kinds}${years}${from}${about}<ul class="video-list">${list.map(row).join('') || '<li class="empty">Nada neste ano.</li>'}</ul><footer><button type="button" class="button" data-video="make"${script ? '' : ' disabled'}>${icon('clapperboard')}Gerar vídeo ${kind === 'shows' ? 'dos shows ' : ''}de ${year || ALL}</button><p>${script ? `Dura ${clock(script.length)}. Fazer leva mais ou menos isso` : kind === 'trips' && !home ? 'Escolha de onde você sai' : ''}</p></footer>`);
     const picked = find('.video-years .active'), strip = find('.video-years'); strip.scrollLeft = picked.offsetLeft - strip.offsetLeft - 20;
     if (script) sample(script, mine);
   }
@@ -47,40 +47,45 @@ const Videos = (() => {
     const canvas = find('canvas'), step = kind === 'shows' ? script.steps.at(-1) : script.steps.filter(one => one.kind === 'go').sort((a, b) => b.km - a.km)[0] || script.steps[0], time = step.start + step.time * .6;
     try { const one = filmOf(canvas, script); if (!one) return; reel = one; await one.loadOne(time); if (mine !== job) return; for (let t = Math.max(0, time - 3); t < time; t += .1) { if (kind === 'trips') one.settle?.(t); } one.draw(time); } catch (error) { console.warn(error.message); }
   }
-  const format = () => ['video/mp4;codecs=avc1.4D0028', 'video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(type => window.MediaRecorder?.isTypeSupported(type));
+  const FPS = 30, rest = () => new Promise(resolve => { const line = new MessageChannel(); line.port1.onmessage = () => { line.port1.close(); resolve(); }; line.port2.postMessage(0); });
+  /* The simple H.264 profiles first: every phone and app opens them. */
+  async function encoding() {
+    if (!window.VideoEncoder) return null;
+    for (const codec of ['avc1.420028', 'avc1.42e028', 'avc1.4d0028', 'avc1.640028']) for (const hardwareAcceleration of ['no-preference', 'prefer-software']) { const config = { codec, width: W, height: H, bitrate: 7e6, framerate: FPS, hardwareAcceleration, avc: { format: 'avc' } }; try { if ((await VideoEncoder.isConfigSupported(config)).supported) return config; } catch {} }
+    return null;
+  }
   async function make() {
-    const type = format(), script = scriptNow();
-    if (!type || !find('canvas').captureStream) { showToast('Este navegador não grava vídeo. Tente no Chrome, no Edge ou no Safari atualizado.', 'error'); return; }
-    drop(); const mine = job, chunks = [];
-    draw(board, `<div class="video-wait"><p>Preparando o mapa</p><div class="progress" role="progressbar" aria-label="Andamento" aria-valuemin="0" aria-valuemax="100"><i></i></div><p class="video-left"></p></div><footer><button type="button" class="button outlined" data-video="again">Cancelar</button></footer>`);
-    const fill = share => { const bar = find('.progress'); if (!bar) return; const part = Math.floor(share * 100); bar.firstElementChild.style.width = `${part}%`; bar.setAttribute('aria-valuenow', part); };
+    const script = scriptNow(), config = await encoding();
+    if (!config) { showToast('Este navegador não faz vídeo. Tente no Chrome, no Edge ou no Safari atualizado.', 'error'); return; }
+    drop(); const mine = job, live = () => mine === job;
+    draw(board, `<div class="video-wait"><p>Fazendo o vídeo</p><div class="progress" role="progressbar" aria-label="Andamento" aria-valuemin="0" aria-valuemax="100"><i></i></div><p class="video-left">Pode usar outra janela. Só não feche esta página.</p></div><footer><button type="button" class="button outlined" data-video="again">Cancelar</button></footer>`);
+    let told = -1; const fill = share => { const part = Math.floor(share * 100); if (part === told || !live()) return; told = part; const bar = find('.progress'); bar.firstElementChild.style.width = `${part}%`; bar.setAttribute('aria-valuenow', part); };
     const canvas = find('canvas'), film = filmOf(canvas, script);
     if (!film) { settle(); showToast('Este aparelho não consegue desenhar o globo. Tente em outro navegador.', 'error'); return; }
     reel = film;
-    const whole = await film.load(share => { if (mine === job) fill(share); });
-    if (mine !== job) return;
+    const whole = await film.load(share => fill(share * .08));
+    if (!live()) return;
     if (!whole) { settle(); showToast('Não consegui baixar o mapa. Confira a conexão e tente de novo.', 'error'); return; }
-    find('.video-wait p').textContent = 'Gravando. Deixe esta tela aberta.'; fill(0);
-    const stream = canvas.captureStream(30), recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 12e6 }), stop = () => stream.getTracks().forEach(track => track.stop());
-    recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
-    recorder.onerror = () => { if (mine !== job) return; stop(); settle(); showToast('A gravação parou no meio. Tente de novo.', 'error'); };
-    recorder.onstop = () => {
-      stop(); if (mine !== job) return;
-      reel?.close(); reel = null;
-      const plain = type.split(';')[0], blob = new Blob(chunks, { type: plain }), name = `${kind === 'shows' ? 'meus-shows' : 'meus-momentos'}${year ? `-${year}` : ''}.${plain.endsWith('mp4') ? 'mp4' : 'webm'}`;
-      result = { url: URL.createObjectURL(blob), file: new File([blob], name, { type: plain }) };
-      draw(`<video src="${result.url}" controls playsinline autoplay muted loop></video>`, `<div class="video-wait"><p>Pronto. O vídeo está neste aparelho.</p></div><footer><a class="button" href="${result.url}" download="${name}">${icon('download')}Baixar vídeo</a>${navigator.canShare?.({ files: [result.file] }) ? `<button type="button" class="button outlined" data-video="share">${icon('share-2')}Compartilhar</button>` : ''}<button type="button" class="link" data-video="again">Mudar e gerar de novo</button></footer>`);
-    };
-    let time = 0, last = 0, told = -1; film.draw(0); recorder.start(1000);
-    const step = now => {
-      if (mine !== job) { if (recorder.state !== 'inactive') recorder.stop(); return; }
-      // With the page hidden the browser stops drawing; the recording waits with it.
-      const gap = last ? (now - last) / 1000 : 0; last = now; time += gap > .5 ? 0 : gap; film.draw(Math.min(time, script.length));
-      const left = Math.ceil(script.length - time); if (left !== told) { told = left; fill(time / script.length); find('.video-left').textContent = `Faltam ${clock(Math.max(0, left))}`; }
-      if (time < script.length) requestAnimationFrame(step); else recorder.stop();
-    };
-    const hidden = () => { if (mine !== job || recorder.state === 'inactive') { document.removeEventListener('visibilitychange', hidden); return; } if (document.hidden && recorder.state === 'recording') recorder.pause(); else if (!document.hidden && recorder.state === 'paused') { last = 0; recorder.resume(); } };
-    document.addEventListener('visibilitychange', hidden); requestAnimationFrame(step);
+    const frames = []; let about = null, failed = null;
+    const encoder = new VideoEncoder({ output(chunk, more) { if (more?.decoderConfig?.description) { const { description, colorSpace } = more.decoderConfig; about = { config: new Uint8Array(description.buffer ? description.buffer.slice(description.byteOffset, description.byteOffset + description.byteLength) : description), colour: colorSpace }; } const data = new Uint8Array(chunk.byteLength); chunk.copyTo(data); frames.push({ data, key: chunk.type === 'key' }); }, error(error) { failed = error; } });
+    try {
+      encoder.configure(config);
+      const total = Math.ceil(script.length * FPS);
+      for (let i = 0; i < total; i++) {
+        film.draw(i / FPS); const frame = new VideoFrame(canvas, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) }); encoder.encode(frame, { keyFrame: i % (FPS * 2) === 0 }); frame.close();
+        do await rest(); while (encoder.encodeQueueSize > 4 && !failed && live());
+        if (failed) throw failed;
+        if (!live()) { encoder.close(); return; }
+        fill(.08 + .9 * (i + 1) / total);
+      }
+      await encoder.flush(); encoder.close();
+      if (failed) throw failed;
+    } catch (error) { console.warn(error.message); if (live()) { settle(); showToast('O vídeo parou no meio. Tente de novo.', 'error'); } return; }
+    if (!live()) return;
+    reel?.close(); reel = null;
+    const blob = Mp4.join({ width: W, height: H, fps: FPS, frames, ...about }), name = `${kind === 'shows' ? 'meus-shows' : 'meus-momentos'}${year ? `-${year}` : ''}.mp4`;
+    result = { url: URL.createObjectURL(blob), file: new File([blob], name, { type: 'video/mp4' }) };
+    draw(`<video src="${result.url}" controls playsinline autoplay muted loop></video>`, `<div class="video-wait"><p>Pronto. O vídeo está neste aparelho.</p></div><footer><a class="button" href="${result.url}" download="${name}">${icon('download')}Baixar vídeo</a>${navigator.canShare?.({ files: [result.file] }) ? `<button type="button" class="button outlined" data-video="share">${icon('share-2')}Compartilhar</button>` : ''}<button type="button" class="link" data-video="again">Mudar e gerar de novo</button></footer>`);
   }
   return {
     async open(which = 'trips', of = '') {
