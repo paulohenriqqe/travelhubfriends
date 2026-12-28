@@ -18,6 +18,8 @@ The screens come from TravelHub (`app_travelhub`) and follow the same rules. Wha
 - Privacy: an account is private by default. Open, only linked accounts (`private.linked`: one invited the other) see the summary of `profile_moments`: name, dates and cities of what the person created, never who went, the plan, costs or notes. A secret moment (`journey.secret`) is never in it, nor in "Mostrar todos"; becoming secret cancels the invites already sent. City and privacy are read only by `company()`. Everything of it is in `#perfil/privacidade`.
 - Perfil (`#perfil`, `/conexoes`, `/conta`, `/editar`), the page of a person (`#pessoa/id`) and Avisos (`#avisos`) are pages, never windows. A window (`Panel`) is only for an item of the plan, an invite and a code.
 - Notices are written by the database (`private.notify`), one per person, moment and kind until it is read. They live in the app; there are no messages to the phone.
+- Login: `Manter conectado` keeps the session for 60 days on the device (`thf:seen`), otherwise only in the tab. The password is never kept by the app, only offered to the browser. The link to change it comes back with `type=recovery` and opens in any browser (`fromLink`).
+- In somebody's open profile only the moments I am in too can be opened.
 - Photos are cut to 320px on the device and kept in `profiles.avatar`.
 - Sobre mim shows how much of Brazil (27 UFs) and of the world (195 countries: UN members, Vatican and Palestine) with `Reach.markup`, the same one in an open profile. No stamps and no floating card: it must not look like Airbnb.
 - Retrospectiva (`#retrospectiva`, `#retrospectiva/2026`, `assets/retro.js`): all the years, then one. Counts concluded moments only, by the year they start; a block or a tag without data is not drawn. Marks of a chart carry `data-tip` for the label on hover.
@@ -52,12 +54,14 @@ The screens come from TravelHub (`app_travelhub`) and follow the same rules. Wha
 ## Words
 - What the user records is a **momento** (masculine: planejado, concluído, novo), never viagem. The code keeps its old names (`journey`, `trip`).
 - A moment is always shown by its name; the city is support text.
-- Short labels in Portuguese, sentence case. No help paragraphs, no "?" helpers.
+- Short labels in Portuguese, sentence case. No help paragraphs: what needs explaining goes behind the "i" (`info(text)`), beside its title. A warning that changes what somebody does stays in sight.
 - Do not join facts with dots or arrows; use a comma. Do not repeat a status already shown in the same row.
 
 ## Pages
 - Every screen is a page with its own address (`assets/pages.js`): Início, Momentos, Mapa, Calendário, a trip and the editor. The logo and the title of any page lead to Início. The back button of the browser and of the phone must keep working.
-- Home fits one screen, without scrolling, from 1280x600 up and on a common phone: the next three moments as pictures that take the height left (on the phone they slide sideways), then one box in the same thirds, with a thin grey line between the totals, the days per year and the map of Brazil. On the phone the map stays in Mapa. Recent moments live in Momentos and rankings in Mapa: do not bring copies of them to the Home, and make room before adding anything.
+- Home fits one screen, without scrolling, from 1280x600 up and on a common phone: the next three moments as pictures that take the height left (on the phone the next two, one under the other, and a button to the others), then one box in the same thirds, with a thin grey line between the totals, the days per year and the map of Brazil. On the phone the map stays in Mapa. Recent moments live in Momentos and rankings in Mapa: do not bring copies of them to the Home, and make room before adding anything.
+- The place of the next moments is never blank: with one or two, a panel to plan fills the row; with none, the last moments; without any moment, the map of Brazil and an invitation to begin.
+- Changing page asks for news by itself (`Account.refresh`, at most every 4 seconds) and never touches a form or an open window. While it asks, only the arrow turns.
 - The name of a country or UF on a picture stays on its own ground; only a place too small for it has the name on the sea, beside its own dot. In a moment with several, a name that does not fit is left out. Every country a moment passes through is painted.
 - The cards of a row have the same lines: name, city, dates. The city is said even when the name of the moment has it.
 - Say each thing once. A number, a place or a status that is already on the screen is not written again; a list or a ranking lives in one page only.

@@ -56,6 +56,15 @@ node --test tests/*.cjs    # testes (com app_travelhub na pasta ao lado)
 
 **Instalar no celular:** no iPhone, abra no Safari e use Compartilhar > Adicionar à Tela de Início. No Android, abra no Chrome e use o menu > Instalar app.
 
+## Esqueci a senha: mandar e-mail para todo mundo
+
+O botão já funciona, mas o Supabase sozinho só manda e-mail para quem é da equipe do projeto (você) e no máximo 2 por hora. Para os amigos também receberem, ligue um remetente grátis:
+
+1. No [Brevo](https://www.brevo.com) (grátis), crie a conta, confirme o seu e-mail como remetente e abra **SMTP & API > SMTP** para gerar uma chave.
+2. No Supabase, abra **Authentication > Emails > SMTP Settings**, ligue **Enable custom SMTP** e preencha com o servidor, a porta, o usuário e a chave que o Brevo mostrou, e o seu e-mail como remetente.
+
+A chave fica só no Supabase. Nunca coloque neste repositório.
+
 ## Entrar com o Google (opcional)
 
 1. Em https://console.cloud.google.com crie um projeto e configure a tela de consentimento como **External**.
