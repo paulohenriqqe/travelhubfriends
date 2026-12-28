@@ -12,3 +12,10 @@ test('cruise gaps do not become traveled days',()=>{const j={...initial(),dayBas
 test('missing city allocation is unavailable for multiple stops',()=>{const j=initial();j.locations=[{id:'1'},{id:'2'}];assert.equal(M.destinationDays(j,j.locations[0]),null);});
 test('dates: one day, year boundary, invalid date and reversed range',()=>{assert.deepEqual(M.days('2026-01-01',''),['2026-01-01']);assert.equal(M.days('2023-12-30','2024-01-01').length,3);assert.throws(()=>M.date('31/02/26'),/inválida/);assert.throws(()=>M.days('2026-02-01','2026-01-01'),/posterior/);});
 test('reject incomplete conclusion, partial stop, invalid city duration',()=>{const j=initial();assert.throws(()=>M.normalize({...j,status:'concluida',startDate:'',endDate:''}),/concluir/);assert.throws(()=>M.normalize({...j,locations:[{id:'1',country:'Brasil',region:'SP'}]}),/Complete/);j.locations[0].destinationDays=1.5;assert.throws(()=>M.normalize(j),/inteiro/);});
+test('two people changing the same moment keep what each one changed, and only the same field asks', () => {
+ const M=require('../assets/journey-model.js'),base={id:'1',name:'Praia',status:'planejada',startDate:'2027-01-01',endDate:'2027-01-02',tags:[],travelers:['Bia'],artists:[],locations:[{city:'Santos',lat:1,lng:2,region:'SP'}],version:3};
+ const mine={...base,name:'Praia 2',locations:[{region:'SP',city:'Santos',lat:1,lng:2,startDate:''}]},theirs={...base,version:4,travelers:['Bia','Léo'],ways:{in:{}}};
+ let {moment,clash}=M.merge(base,mine,theirs);assert.deepEqual([moment.name,moment.travelers,moment.version,moment.ways,clash],['Praia 2',['Bia','Léo'],4,{in:{}},[]]);
+ ({moment,clash}=M.merge(base,{...mine,secret:true},{...theirs,name:'Mar'}));assert.deepEqual([moment.name,moment.secret,clash],['Praia 2',true,['name']]);
+ ({moment,clash}=M.merge({...base,secret:true},{...base},{...theirs,secret:true}));assert.deepEqual([moment.secret,clash],[undefined,[]]);
+});
