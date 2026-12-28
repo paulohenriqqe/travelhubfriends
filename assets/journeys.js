@@ -208,7 +208,7 @@ const Journeys = (() => {
         ${missing && mine?`<div class="notice"><span>Falta dizer os dias de cada cidade</span>${button('Definir','edit',j.id,'link')}</div>`:''}</section>`}
       ${Ways.markup(j)}${Social.participantsMarkup(j)}<section class="part" id="trip-plan"></section>${itineraryMarkup(j)}<div id="trip-costs"></div>
       ${people?`<section class="part">${heading('info','Detalhes')}<div class="rows">${people}</div></section>`:''}${historyMarkup(j)}
-        <div class="more-actions">${!mine?`<button type="button" class="link danger" data-social="exit" data-id="${esc(j.id)}">${icon('log-out')}Sair deste momento</button>`:`${planned?act('Cancelar momento','cancel','circle-x','link danger'):''}${j.status==='concluida'?act('Reabrir planejamento','reopen','rotate-ccw','link'):''}${j.status==='cancelada'?act('Retomar planejamento','reopen','rotate-ccw','link'):''}<button type="button" class="link danger" data-social="erase" data-id="${esc(j.id)}">${icon('trash')}Apagar momento</button>`}</div></div></div>`;
+        <div class="more-actions">${!mine?`<button type="button" class="link danger" data-social="exit" data-id="${esc(j.id)}">${icon('log-out')}Sair deste momento</button>`:`${planned?act(j.unlisted?'Mostrar na retrospectiva':'Não mostrar na retrospectiva','unlist',j.unlisted?'eye':'eye-off','link'):''}${planned?act('Cancelar momento','cancel','circle-x','link danger'):''}${j.status==='concluida'?act('Reabrir planejamento','reopen','rotate-ccw','link'):''}${j.status==='cancelada'?act('Retomar planejamento','reopen','rotate-ccw','link'):''}<button type="button" class="link danger" data-social="erase" data-id="${esc(j.id)}">${icon('trash')}Apagar momento</button>`}</div></div></div>`;
     refreshIcons();Social.drawPlan(j.id);
   }
   /* Morning, afternoon and night of each day, as TravelHub kept them. */
@@ -417,13 +417,15 @@ const Journeys = (() => {
       project();detail(saved.id);showToast('Situação atualizada.','success');
     }catch(e){showToast(Account.explain(e),'error');}finally{busy=false;}
   }
-  /* The way there and back, saved without opening the form. */
-  async function setWays(id,ways) {
+  /* Small changes, saved without opening the form. */
+  async function patch(id,part,text) {
     const j=find(id);if(!j || busy || !owns(j))return false;
     busy=true;
-    try{keep(await saveJourney(j,{...j,ways},uuid()));project();if(tripId===id)renderTrip();showToast('Ida e volta salvas.','success');return true;}
+    try{keep(await saveJourney(j,{...j,...part},uuid()));project();if(tripId===id)renderTrip();showToast(text,'success');return true;}
     catch(e){showToast(Account.explain(e),'error');return false;}finally{busy=false;}
   }
+  const setWays=(id,ways)=>patch(id,{ways},'Ida e volta salvas.');
+  const unlist=id=>{const off=!find(id)?.unlisted;return patch(id,{unlisted:off},off?'Fica fora da retrospectiva até acontecer.':'Voltou para a retrospectiva.');};
   function editorMarkup() {
     return `<div class="j-editor-page-head"><button class="icon-button" id="j-editor-back" type="button" data-journey-action="back" aria-label="Voltar"><i data-lucide="arrow-left"></i></button><h1 id="j-editor-title" tabindex="-1">Novo momento</h1></div>
     <div id="j-editor-mode"></div>
@@ -475,7 +477,7 @@ const Journeys = (() => {
       if(action==='trip-period' && editor){showTripPeriod(target);return;}
       if(action==='set-status'){setStatus(id);return;}
       if(action==='pick-names' && editor){pickNames(id);return;}
-      if(action==='detail')detail(id);if(action==='edit')open(id);if(action==='complete')open(id,'concluida');if(action==='cancel')change(id,'cancelada');if(action==='reopen')change(id,'planejada');if(action==='refresh'){load();Social.company();}
+      if(action==='detail')detail(id);if(action==='edit')open(id);if(action==='complete')open(id,'concluida');if(action==='cancel')change(id,'cancelada');if(action==='unlist')unlist(id);if(action==='reopen')change(id,'planejada');if(action==='refresh'){load();Social.company();}
       if(action==='unpick'){if(target.dataset.value==='year'){year='';$('j-year').value='';}else place=null;render();}
       if(action==='clear'){
         query='';year='';country='';tagFilter='';place=null;

@@ -2,7 +2,8 @@
 const Retro = (() => {
   let year = '', every = false;
   const root = () => document.getElementById('view-retro'), esc = escapeHtml, key = TravelHubModel.key;
-  const lived = () => Journeys.records().filter(journey => journey.status === 'concluida' && journey.startDate).sort((a, b) => a.startDate.localeCompare(b.startDate));
+  const listed = () => Journeys.records().filter(journey => !journey.unlisted);
+  const lived = () => listed().filter(journey => journey.status === 'concluida' && journey.startDate).sort((a, b) => a.startDate.localeCompare(b.startDate));
   const yearOf = journey => journey.startDate.slice(0, 4), daysOf = list => list.reduce((sum, journey) => sum + TravelHubModel.travelDays(journey), 0);
   const years = () => [...new Set(lived().map(yearOf))].sort();
   const length = of => JourneyRoute.span(`${of}-01-01`, `${of}-12-31`), dayOfYear = iso => JourneyRoute.span(`${iso.slice(0, 4)}-01-01`, iso);
@@ -24,7 +25,7 @@ const Retro = (() => {
   /* ---- All the years ---- */
   /* One line per year, from January to December: what repeats every year lines up. */
   function timeline() {
-    const all = [...lived(), ...Journeys.records().filter(journey => journey.status === 'planejada' && journey.startDate)], list = [...new Set(all.map(yearOf))].sort().reverse(), best = years().map(item => [item, daysOf(lived().filter(journey => yearOf(journey) === item))]).sort((a, b) => b[1] - a[1])[0];
+    const all = [...lived(), ...listed().filter(journey => journey.status === 'planejada' && journey.startDate)], list = [...new Set(all.map(yearOf))].sort().reverse(), best = years().map(item => [item, daysOf(lived().filter(journey => yearOf(journey) === item))]).sort((a, b) => b[1] - a[1])[0];
     const pill = (journey, of) => {
       const start = dayOfYear(journey.startDate), end = journey.endDate && yearOf({ startDate: journey.endDate }) === of ? dayOfYear(journey.endDate) : journey.endDate ? length(of) : start;
       return `<button type="button" class="${journey.status === 'planejada' ? 'next' : ''}" style="left:min(${((start - 1) / length(of) * 100).toFixed(2)}%, calc(100% - 9px));width:${((end - start + 1) / length(of) * 100).toFixed(2)}%" ${open(journey)} data-tip="${tipOf(journey)}" aria-label="${tipOf(journey)}"></button>`;
@@ -50,7 +51,7 @@ const Retro = (() => {
   /* 27 squares per year, always in the order the UFs were first seen: the new ones, the ones seen again that year and, in grey, the known ones left for another year. The years ahead come too. */
   function growth() {
     const visits = new Map(), order = new Map(), soon = journey => journey.status === 'planejada';
-    Journeys.records().filter(journey => journey.startDate && ['concluida', 'planejada'].includes(journey.status)).sort((a, b) => soon(a) - soon(b) || a.startDate.localeCompare(b.startDate)).forEach(journey => new Set(placesOf(journey).map(place => place.uf).filter(Boolean)).forEach(uf => {
+    listed().filter(journey => journey.startDate && ['concluida', 'planejada'].includes(journey.status)).sort((a, b) => soon(a) - soon(b) || a.startDate.localeCompare(b.startDate)).forEach(journey => new Set(placesOf(journey).map(place => place.uf).filter(Boolean)).forEach(uf => {
       const of = yearOf(journey), id = `${of}|${uf}`;
       if (!order.has(uf)) order.set(uf, of);
       if (!visits.has(id)) visits.set(id, []); visits.get(id).push(journey);
@@ -72,7 +73,7 @@ const Retro = (() => {
     }).join('');
     return part('Minhas UFs, ano a ano', '', `<div class="grows">${rows}</div><p class="retro-legend">${Object.entries(words).filter(([kind]) => shown.has(kind)).map(([kind, text]) => `<span><i class="${kind}">${kind === 'idle' ? 'UF' : ''}</i>${text}</span>`).join('')}</p>`);
   }
-  function capitals() { const night = Capitals.markup(Journeys.records()); return night && part('Cidades acesas', '', night, 'Só as cidades do Brasil em que você já esteve. As capitais são as maiores, com o nome.'); }
+  function capitals() { const night = Capitals.markup(listed()); return night && part('Cidades acesas', '', night, 'Só as cidades do Brasil em que você já esteve. As capitais são as maiores, com o nome.'); }
   function overview() {
     const list = lived();
     return `${timeline()}${lineUp(list, 'Seu line-up')}${tagGrid(list)}${growth()}${capitals()}`;
@@ -111,7 +112,7 @@ const Retro = (() => {
     return part('Pela primeira vez', '', `${big.length ? `<p class="new-places">${big.map(place => `<b>${esc(place.name)}</b>`).join('')}</p>` : ''}<p class="new-cities">${cities.length === 1 ? 'Uma cidade nova' : `${cities.length} cidades novas`}: ${esc(andList(cities.map(place => place.city)))}</p>`);
   }
   function oneYear() {
-    const all = lived(), list = all.filter(journey => yearOf(journey) === year), before = all.filter(journey => yearOf(journey) === String(Number(year) - 1)), days = daysOf(list), ahead = Journeys.records().filter(journey => journey.status === 'planejada' && journey.startDate && yearOf(journey) === year);
+    const all = lived(), list = all.filter(journey => yearOf(journey) === year), before = all.filter(journey => yearOf(journey) === String(Number(year) - 1)), days = daysOf(list), ahead = listed().filter(journey => journey.status === 'planejada' && journey.startDate && yearOf(journey) === year);
     const cities = new Set(list.flatMap(placesOf).map(place => `${place.id}|${key(place.city)}`)).size, more = list.length - before.length, people = Social.peopleCards(list, 5);
     const facts = [plural(list.length, 'momento', 'momentos'), plural(cities, 'cidade', 'cidades'), `${Reach.percent(days, length(year))} do ano em momentos`];
     return `<header class="retro-hero"><div><b class="retro-number">${year}</b><p class="retro-say">${andList(facts)}.</p>${before.length ? `<p class="retro-than">${more ? `${plural(Math.abs(more), 'momento', 'momentos')} a ${more > 0 ? 'mais' : 'menos'} que em ${Number(year) - 1}` : `O mesmo tanto que em ${Number(year) - 1}`}</p>` : ''}${ahead.length ? `<p class="retro-than next">Ainda ${ahead.length === 1 ? 'vem' : 'vêm'} ${plural(ahead.length, 'momento', 'momentos')}</p>` : ''}</div>${ring([...list, ...ahead], year, days)}</header>
@@ -123,7 +124,7 @@ const Retro = (() => {
     if (year && Journeys.ready() && !years().includes(year)) year = '';
     const some = Journeys.ready() && lived().length;
     root().innerHTML = `<div class="retro"><div class="retro-head"><h2>Retrospectiva</h2>${some ? `${chips()}<button type="button" class="button outlined retro-video" data-retro="video">${icon('clapperboard')}Gerar vídeo</button>` : ''}</div>${some ? year ? oneYear() : overview() : `<p class="empty">${Journeys.ready() ? 'Conclua um momento para a sua retrospectiva começar.' : 'Carregando…'}</p>`}</div>`;
-    refreshIcons(); Capitals.paint(Journeys.records());
+    refreshIcons(); Capitals.paint(listed());
   }
   document.addEventListener('click', event => {
     const target = event.target.closest('[data-retro]'), { retro: action, value } = target?.dataset || {};

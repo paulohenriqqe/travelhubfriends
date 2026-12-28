@@ -6,11 +6,12 @@ const TripVideo = (() => {
   function plan(journeys, home, { brief = false } = {}) {
     const list = journeys.filter(journey => journey.startDate && Ways.stopsOf(journey).length).sort((a, b) => a.startDate.localeCompare(b.startDate) || (a.endDate || '').localeCompare(b.endDate || '')), steps = [];
     let here = null;
+    const baseOf = new Map(list.map(journey => [journey, Ways.baseOf(journey, list, home)]));
     list.forEach((journey, at) => {
       const next = list[at + 1], end = journey.endDate || journey.startDate, last = Ways.stopsOf(journey).at(-1);
       // Without a word about it, moments one after the other are one trip.
-      const soon = !Ways.said(journey) && next && !Ways.said(next) && (Date.parse(next.startDate) - Date.parse(end)) / 864e5 <= 2 && Ways.flat(last, Ways.stopsOf(next)[0]) > Ways.NEAR && Ways.flat(last, home) > Ways.NEAR;
-      let legs = Ways.chain(journey, home, { back: !soon, from: steps.at(-1)?.open ? here : null });
+      const soon = !Ways.said(journey) && next && !Ways.said(next) && (Date.parse(next.startDate) - Date.parse(end)) / 864e5 <= 2 && Ways.flat(last, Ways.stopsOf(next)[0]) > Ways.NEAR && Ways.flat(last, baseOf.get(journey)) > Ways.NEAR;
+      let legs = Ways.chain(journey, baseOf.get(journey), { back: !soon, from: steps.at(-1)?.open ? here : null });
       // In the video of all the years the stops on the way are left out: the longest stretch says the vehicle.
       if (brief) legs = legs.reduce((kept, leg) => { const held = kept.at(-1); if (held && !held.stop && held.turn === leg.turn) kept[kept.length - 1] = { ...leg, from: held.from, way: Ways.flat(held.from, held.to) > Ways.flat(leg.from, leg.to) ? held.way : leg.way }; else kept.push(leg); return kept; }, []);
       const stay = id => { const stop = Ways.stopsOf(journey).find(one => one.id === id); if (stop && !stop.connection) steps.push({ kind: 'stay', to: stop, journey, at }); };
@@ -25,7 +26,7 @@ const TripVideo = (() => {
     let time = 3.2, far = 0;
     steps.forEach((step, index) => { step.start = time; step.time = weights[index] * pace; time += step.time; step.before = far; step.km = step.from ? Ways.km(step.from, step.to, step.way) : 0; far += step.km; });
     const stops = list.flatMap(Ways.stopsOf), brazil = stops.filter(stop => isBrazilCountry(stop.country)), rides = way => steps.filter(step => step.way === way).length;
-    return { list, steps, home, end: time, length: time + 5.4, km: far, cities: new Set(stops.map(stop => `${countryIso(stop.country)}|${stop.region}|${cityKey(stop.city)}`)).size, ufs: new Set(brazil.map(stop => stop.region)).size, countries: new Set(stops.map(stop => countryIso(stop.country))).size, rides: Object.keys(Ways.KINDS).map(way => [way, rides(way)]).filter(([, count]) => count) };
+    return { list, steps, home: steps.find(step => step.from)?.from || home, end: time, length: time + 5.4, km: far, cities: new Set(stops.map(stop => `${countryIso(stop.country)}|${stop.region}|${cityKey(stop.city)}`)).size, ufs: new Set(brazil.map(stop => stop.region)).size, countries: new Set(stops.map(stop => countryIso(stop.country))).size, rides: Object.keys(Ways.KINDS).map(way => [way, rides(way)]).filter(([, count]) => count) };
   }
   /* ---- The borders, drawn once over each piece of satellite map ---- */
   let ground = null;

@@ -28,6 +28,13 @@ const Ways = (() => {
     return city ? own = placeOf({ city: city.name, region: city.stateCode, lat: city.lat, lng: city.lng }) : null;
   }
   const said = journey => Boolean(journey.ways?.in);
+  /* One lives in different places over the years: a moment without a word starts where the nearest one in time did.
+     After the last one that says it, the place chosen by the person is the one that counts. */
+  function baseOf(journey, others, now) {
+    const list = others.filter(other => known(other.ways?.start) && other.ways.end !== 'stay' && other.startDate && flat(other.ways.start, other.ways.end || other.ways.start) < NEAR), day = one => Date.parse(one.startDate);
+    if (!journey.startDate || !list.length || list.every(other => day(other) < day(journey))) return now;
+    return list.reduce((best, other) => Math.abs(day(other) - day(journey)) < Math.abs(day(best) - day(journey)) ? other : best).ways.start;
+  }
   /* The whole way as a chain of legs: { from, to, way, stop: id of the city that it reaches, turn: 'in' | 'back' }. */
   function chain(journey, base = home(), { back = true, from = null } = {}) {
     const stops = stopsOf(journey), ways = journey.ways || {}, legs = [], start = known(ways.start) ? ways.start : from || base;
@@ -61,7 +68,7 @@ const Ways = (() => {
   let dialog = null, journey = null, nodes = [], stay = false, done = null, busy = false, backSaid = false;
   /* Each node is a place and the vehicle that takes to it: start, cities, stops on the way, end. */
   function read() {
-    const stops = stopsOf(journey), ways = journey.ways || {}, legs = chain(journey), start = known(ways.start) ? ways.start : home() || null;
+    const stops = stopsOf(journey), ways = journey.ways || {}, start = known(ways.start) ? ways.start : baseOf(journey, Journeys.records(), home()) || null, legs = chain(journey, start);
     stay = ways.end === 'stay'; nodes = [{ kind: 'start', place: start }];
     const from = start || stops[0];
     stops.forEach((stop, index) => { const entry = ways.in?.[stop.id]; (entry?.via || []).forEach(place => nodes.push({ kind: 'via', turn: 'in', place, way: place.way })); nodes.push({ kind: 'stop', turn: 'in', id: stop.id, place: stop, way: entry?.way || guess(index ? stops[index - 1] : from, stop, journey, index) }); });
@@ -124,6 +131,6 @@ const Ways = (() => {
     backSaid = Boolean(journey.ways?.back || journey.ways?.end); read(); render(); dialog.showModal();
   }
   if (typeof document !== 'undefined') document.addEventListener('click', event => { const target = event.target.closest('[data-ways]'); if (target) edit(target.dataset.ways); });
-  return { KINDS, BY, NEAR, km, flat, known, stopsOf, chain, said, icons, home, setHome, findHome, markup, edit };
+  return { KINDS, BY, NEAR, km, flat, known, stopsOf, chain, said, baseOf, icons, home, setHome, findHome, markup, edit };
 })();
 if (typeof module !== 'undefined') module.exports = { Ways };
