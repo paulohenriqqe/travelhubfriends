@@ -9,23 +9,25 @@ O TravelHub para usar em grupo: os mesmos momentos, mapa e calendário, com logi
 - O site é publicado pelo GitHub Pages: o que está na `main` é o que está no ar, sem etapa de montagem.
 - Os momentos ficam no Supabase. Cada pessoa só vê os momentos de que participa.
 - **Nome fixo e conta:** os acompanhantes de um momento são nomes fixos. Ao convidar um deles, quem abre o link passa a ser aquela pessoa, e aparecem o nome fixo e a conta.
-- O convite é **da pessoa**: um link só, em *Conexões* ou no momento, que traz todos os momentos em que ela está com você. Quem abre vê quem chamou e o que já tem junto antes de criar a conta, e não digita código nenhum. Dá para deixar momentos de fora.
-- Momento **em sigilo** não entra nesse link: é convidado um por um. Depois que a pessoa já tem conta, um momento novo com ela aparece sozinho para os dois.
-- Dá para **preparar momentos para um amigo** (os que ele viveu sem você): na página dele, *Pedir os momentos* manda a lista do que ele precisa contar e *Preparar um momento* cadastra. Entram na conta dele quando ele abre o convite ou toca em *Guardar*; daí em diante só ele vê e muda. Se o amigo autorizar (uma caixa no cadastro, ou na sua página no app dele), entram direto, sem ele tocar em nada; ele desliga quando quiser.
+- O convite é **da pessoa**: um link só, em *Conexões* ou no momento, com todos os momentos em que ela está com você, inclusive os em sigilo. Quem abre vê quem chamou e o que já tem junto antes de criar a conta, e não digita código nenhum. Dá para deixar momentos de fora.
+- **Nada entra sem aceite:** todo momento para o qual alguém é chamado espera em *Avisos > Pendentes*, um por um ou todos de uma vez. Quem já tem conta é chamado ao ser marcado num momento; quem recusa só é chamado de novo por um toque seu.
+- **Cores das pessoas:** verde é quem tem conta e recebe o convite; cinza é só um nome.
+- Dá para **preparar momentos para um amigo** (os que ele viveu sem você): na página dele, *Pedir os momentos* manda a lista do que ele precisa contar e *Preparar um momento* cadastra. Entram na conta dele quando ele abre o convite e aceita; daí em diante só ele vê e muda. Se o amigo autorizar (uma caixa no cadastro, ou na sua página no app dele), entram direto, sem ele tocar em nada; ele desliga quando quiser.
 - **Perfil, conexões e avisos:** o botão redondo abre o seu perfil, com quanto do Brasil e do mundo você já fez e as pessoas dos seus momentos; o sino mostra o que os outros fizeram. Os avisos aparecem dentro do app, não chegam como notificação no celular.
 - **Só em parte da viagem:** ao editar o momento, toque numa cidade e em *Quem vai*. Os custos daquela cidade são divididos só entre quem está nela. Quem tem conta continua vendo o momento inteiro.
 - **Retrospectiva:** todos os anos lado a lado (dias, artistas, tags e UFs novas) e, dentro de cada ano, só o que teve naquele ano.
 - **Tags e artistas:** em *Perfil > Tags* dá para mudar o nome, apagar ou trocar por outra em todos os seus momentos de uma vez.
-- **Privacidade:** a conta nasce privada: cada pessoa vê só os momentos em que está. Quem abrir a conta mostra um resumo (nome, datas e cidades) só para quem está ligado a ela. Um momento **em sigilo** nunca aparece nesse resumo nem no *Mostrar todos*.
+- **Privacidade:** a conta nasce privada: cada pessoa vê só os momentos em que está. Quem abrir a conta mostra um resumo (nome, datas e cidades) só para quem está ligado a ela. Um momento **em sigilo** nunca aparece nesse resumo, e ninguém é chamado sozinho para ele.
 - **Nomes repetidos:** na página da pessoa, *Corrigir nome* muda em todos os momentos e junta duas pessoas que são a mesma.
 - **Trazer do TravelHub:** no navegador em que você usa o TravelHub, o app acha a cópia que ele guarda e oferece trazer. O TravelHub não é alterado, e os dois não ficam sincronizados.
 
 ## Quem pode o quê
 
-| | Vê o momento | Roteiro e custos | Edita o momento, convida e tira pessoas |
+| | Vê o momento | Edita: cidades, datas, pessoas, roteiro e custos | Cancela, apaga, põe em sigilo e tira pessoas |
 | --- | --- | --- | --- |
 | Quem criou | sim | sim | sim |
-| Participante com conta | sim | adiciona, edita e apaga | não |
+| Participante que aceitou | sim | sim | não |
+| Quem ainda não aceitou | só nome, datas, cidades e quem vai | não | não |
 | Quem está de fora | não | não | não |
 
 As regras estão no banco (`supabase/schema.sql`), não só na tela.
