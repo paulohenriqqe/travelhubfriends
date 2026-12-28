@@ -33,16 +33,17 @@ async function loadJourneyData(only) {
 /* Who I share moments with (name, photo and, when they let me see it, city) and what they did since I last looked. */
 async function loadCompany() {
   const db = Account.db();
-  const [profiles, prepared, waiting, asked, people, helpers, notices] = await Promise.all([
+  const [profiles, prepared, waiting, asked, people, helpers, homes, notices] = await Promise.all([
     Account.run(db.rpc('company')),
     Account.run(db.rpc('prepared_moments')),
     Account.run(db.rpc('pending_moments')),
     allRows(() => db.from('pending').select('trip_id, user_id, from_id, person_id, refused_at').order('trip_id').order('user_id')),
     allRows(() => db.from('people').select('id, name, user_id').eq('owner_id', Account.me()).order('id')),
     allRows(() => db.from('helpers').select('owner_id, helper_id').order('owner_id').order('helper_id')),
+    allRows(() => db.from('homes').select('places').order('user_id')),
     allRows(() => db.from('notices').select('id, kind, trip_id, actor_id, actor_name, amount, created_at, read_at').order('created_at', { ascending: false }).order('id'))
   ]);
-  return { profiles, prepared, waiting, asked: asked.filter(row => row.user_id !== Account.me()), linked: people.filter(person => person.user_id), helpers, notices };
+  return { profiles, prepared, waiting, asked: asked.filter(row => row.user_id !== Account.me()), linked: people.filter(person => person.user_id), helpers, homes: homes[0]?.places || null, notices };
 }
 /* Saves and returns the moment as it stands in the database. The same requestId never saves twice. */
 async function saveJourney(current, journey, requestId) {

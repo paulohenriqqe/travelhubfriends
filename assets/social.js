@@ -331,8 +331,11 @@ const Social = (() => {
   }
   /* The invite was used: what it brought waits for a yes or a no. */
   function welcome(from) {
-    if (toAnswer().length) { open('notices', 'pendentes'); showToast(`Pronto! Agora escolha os seus momentos com ${from}.`, 'success'); }
-    else { switchView('dashboard'); showToast(`Pronto! Você e ${from} estão ligados.`, 'success'); }
+    const go = () => {
+      if (toAnswer().length) { open('notices', 'pendentes'); showToast(`Agora escolha os seus momentos com ${from}.`, 'success'); }
+      else { switchView('dashboard'); showToast(`Pronto! Você e ${from} estão ligados.`, 'success'); }
+    };
+    if (Homes.unknown()) Homes.begin(go); else go();
   }
 
   /* ---- Moments prepared for somebody: they lived them without me, told me, and keep them in their own account ---- */
@@ -380,7 +383,8 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
   const later = () => asked.map(row => ({ ...row, journey: Journeys.find(row.trip_id) })).filter(row => row.journey && row.journey.status !== 'cancelada' && (row.from_id === Account.me() || owns(row.journey)));
   function renderPending() {
     const list = toAnswer(), root = $('home-pending');
-    if (root) root.innerHTML = list.length ? `<div class="notice"><span>${list.length === 1 ? `${esc(list[0].name)} te chamou para ${esc(list[0].journey.name)}` : `${list.length} momentos esperam você aceitar`}</span><button type="button" data-social="notices" data-id="pendentes">Ver</button></div>` : '';
+    if (root) root.innerHTML = list.length ? `<div class="notice"><span>${list.length === 1 ? `${esc(list[0].name)} te chamou para ${esc(list[0].journey.name)}` : `${list.length} momentos esperam você aceitar`}</span><button type="button" data-social="notices" data-id="pendentes">Ver</button></div>`
+      : Homes.waiting() ? `<div class="notice"><span>De onde você sai para viajar?</span><button type="button" data-homes="open">${Homes.guessed() ? 'Conferir' : 'Dizer'}</button></div>` : '';
   }
   function pendingMarkup() {
     const list = toAnswer(), groups = new Map(), sent = later();
@@ -543,7 +547,7 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
     return `<div class="profile-head"><h2>Editar perfil</h2></div><form id="profile-form" class="profile-form" novalidate>
       <div class="photo-pick"><span id="photo-now">${face(Account.name(), Account.me(), 'huge')}</span><div><button type="button" class="button outlined" data-social="photo">${icon('camera')}Escolher foto</button><button type="button" class="link danger" data-social="photo-clear"${mine?.avatar ? '' : ' hidden'}>Tirar foto</button></div></div>
       <label class="field"><span class="label">Nome</span><input class="form-input" name="name" maxlength="60" autocomplete="name" value="${esc(Account.name())}"></label>
-      <label class="field"><span class="label">Onde você mora</span><input class="form-input" name="city" maxlength="80" autocomplete="off" placeholder="Cidade" value="${esc(mine?.city)}"></label>
+      <button type="button" class="row" data-homes="open">${tile(icon('house'))}<span class="row-text"><strong>Local de partida</strong><small>${esc(Homes.now() || mine?.city || 'De onde você sai para viajar')}</small></span>${icon('chevron-right')}</button>
       <p class="error" role="alert"></p><div class="form-buttons"><button type="button" class="button outlined" data-social="profile" data-id="">Cancelar</button><button class="button">Salvar</button></div></form>`;
   }
   /* The photo is cut in a small square on the device, so it never weighs on the free plan. */
@@ -566,12 +570,12 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
     if (event.target.id === 'person-name') { event.preventDefault(); await renamePerson(event.target); return; }
     if (event.target.id !== 'profile-form') return;
     event.preventDefault();
-    const form = event.target, name = form.elements.name.value.trim(), city = form.elements.city.value.trim(), message = form.querySelector('.error'), send = form.querySelector('.button:not([type])');
+    const form = event.target, name = form.elements.name.value.trim(), message = form.querySelector('.error'), send = form.querySelector('.button:not([type])');
     message.textContent = name ? '' : 'Escreva seu nome.';
     if (!name) return;
     send.disabled = true;
     try {
-      await Account.rename(name, { city, ...(photo === null ? {} : { avatar: photo }) });
+      await Account.rename(name, photo === null ? {} : { avatar: photo });
       await company(); open('profile'); showToast('Perfil salvo.', 'success'); Journeys.load(true);
     } catch (error) { message.textContent = Account.explain(error); }
     send.disabled = false;
@@ -658,7 +662,7 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
   function noticesPage() {
     const late = Journeys.late(), found = importable(), free = connections().filter(item => !item.user), ready = toAnswer(), waits = ready.length;
     const todo = (attributes, picture, title, detail) => `<button type="button" class="row" ${attributes}>${tile(icon(picture), 'soon')}<span class="row-text"><strong>${title}</strong>${detail ? `<small>${detail}</small>` : ''}</span>${icon('chevron-right')}</button>`;
-    const tasks = [...(found.length ? [todo('data-social="import"', 'download', `Trazer ${plural(found.length, 'momento', 'momentos')} do TravelHub`, 'Estão neste navegador')] : []), ...late.map(journey => todo(`data-journey-action="complete" data-id="${esc(journey.id)}"`, 'circle-check', `Concluir ${esc(journey.name)}`, `Terminou em ${formatDateShort(journey.endDate || journey.startDate)}`)), ...(free.length ? [todo('data-social="profile" data-id="conexoes"', 'user-plus', `Convidar ${free.length === 1 ? esc(free[0].name) : `${free.length} pessoas`}`, 'Estão nos seus momentos e ainda não têm conta')] : [])];
+    const tasks = [...(Homes.unknown() ? [todo('data-homes="open"', 'house', 'Dizer de onde você sai', 'Para suas viagens partirem do lugar certo')] : []), ...(found.length ? [todo('data-social="import"', 'download', `Trazer ${plural(found.length, 'momento', 'momentos')} do TravelHub`, 'Estão neste navegador')] : []), ...late.map(journey => todo(`data-journey-action="complete" data-id="${esc(journey.id)}"`, 'circle-check', `Concluir ${esc(journey.name)}`, `Terminou em ${formatDateShort(journey.endDate || journey.startDate)}`)), ...(free.length ? [todo('data-social="profile" data-id="conexoes"', 'user-plus', `Convidar ${free.length === 1 ? esc(free[0].name) : `${free.length} pessoas`}`, 'Estão nos seus momentos e ainda não têm conta')] : [])];
     const news = notices.map(notice => { const text = noticeText(notice); return text && `<button type="button" class="row notice-row${fresh.has(notice.id) || !notice.read_at ? ' new' : ''}" ${notice.trip_id && Journeys.find(notice.trip_id) ? `data-journey-action="detail" data-id="${esc(notice.trip_id)}"` : ['convidou', 'preparou'].includes(notice.kind) && waits ? 'data-social="notices" data-id="pendentes"' : `data-social="person" data-id="c-${notice.actor_id}"`}>${face(actorOf(notice), notice.actor_id)}<span class="row-text"><span>${text}</span><small>${ago(notice.created_at)}</small></span></button>`; }).join('');
     const side = (key, text, count) => `<button type="button" class="${tab === key ? 'active' : ''}" aria-pressed="${tab === key}" data-social="notices" data-id="${key}">${text}${count ? `<b class="count">${count}</b>` : ''}</button>`;
     $('view-notices').innerHTML = `<div class="notices"><h2>Avisos</h2><div class="segmented" role="group" aria-label="O que ver">${side('', 'Avisos')}${side('pendentes', 'Pendentes', waits)}</div>${!Journeys.ready() ? '<p class="empty">Carregando…</p>' : tab ? pendingMarkup() : `${news ? `<section class="part"><div class="rows">${news}</div></section>` : '<p class="empty">Quando alguém entrar num momento seu, mudar o plano ou te chamar para um, aparece aqui.</p>'}${tasks.length ? `<section class="part"><h3>Para fazer</h3><div class="rows">${tasks.join('')}</div></section>` : ''}`}</div>`;
@@ -676,7 +680,7 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
     met = true; take(data); Cache.write('company', data);
     if (news && !Journeys.isEditing()) { Journeys.load(); if (state.activeView === 'trip') loadPlan(Journeys.current()); }
   }
-  function take(data) { if (!data) return; profiles = new Map(data.profiles.map(item => [item.id, item])); prepared = data.prepared || []; waiting = data.waiting || []; asked = data.asked || []; linked = data.linked || []; helpers = data.helpers || []; notices = data.notices; drawAvatar(); renderPending(); drawBell(); redraw(); if (state.activeView === 'trip') Journeys.renderTrip(); }
+  function take(data) { if (!data) return; profiles = new Map(data.profiles.map(item => [item.id, item])); prepared = data.prepared || []; waiting = data.waiting || []; asked = data.asked || []; linked = data.linked || []; helpers = data.helpers || []; Homes.use(data.homes); notices = data.notices; drawAvatar(); renderPending(); drawBell(); redraw(); if (state.activeView === 'trip') Journeys.renderTrip(); }
   /* What is being written is never drawn over. */
   function redraw() {
     if (state.activeView === 'profile' && section !== 'editar' && !(section === 'tags' && step)) profilePage();
@@ -820,7 +824,7 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
   const watch = () => { company(); setInterval(() => { if (!document.hidden && navigator.onLine) company(); }, 90000); };
   return {
     peopleCards(journeys, max) { const list = connections(journeys).slice(0, max); return list.length ? `<div class="people-cards few">${list.map(connectionCard).join('')}</div>` : ''; },
-    owns, welcome, personNamed, letsMe, prepare, together, openPerson, calledIn, linkedNames: () => linked.map(person => person.name), userOf, face, city: () => profiles.get(Account.me())?.city || '', hereMarkup, open, watch, company, redraw, tidy, viewId: view => view === 'profile' ? section : view === 'notices' ? tab : shownPerson, titleOf: () => connections().find(item => item.key === shownPerson)?.name || 'Pessoa', speller, participants, participantsMarkup, drawAvatar, renderImport, drawPlan, loadPlan,
+    owns, welcome, toAnswer, renderPending, personNamed, letsMe, prepare, together, openPerson, calledIn, linkedNames: () => linked.map(person => person.name), userOf, face, city: () => profiles.get(Account.me())?.city || '', hereMarkup, open, watch, company, redraw, tidy, viewId: view => view === 'profile' ? section : view === 'notices' ? tab : shownPerson, titleOf: () => connections().find(item => item.key === shownPerson)?.name || 'Pessoa', speller, participants, participantsMarkup, drawAvatar, renderImport, drawPlan, loadPlan,
     names: journey => (journey.share?.members || []).map(member => member.name),
     refresh() { company(); if (state.activeView === 'trip' && Journeys.current()) loadPlan(Journeys.current()); }
   };

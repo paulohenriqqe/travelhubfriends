@@ -16,10 +16,11 @@ const Ways = (() => {
     if (flat(from, to) > 600) return 'plane';
     return index > 0 && !isBrazilCountry(to.country) ? 'train-front' : 'car';
   }
-  /* Where the person leaves from: chosen on this device, or the one of the latest moment that says it, or the city of the profile. */
-  let own = null;
-  const home = () => own || Cache.read('home') || Journeys.records().filter(journey => Social.owns(journey) && known(journey.ways?.start)).sort(newestFirst).map(journey => journey.ways).find(ways => ways.end !== 'stay' && flat(ways.start, ways.end || ways.start) < NEAR)?.start || null;
-  function setHome(place) { own = placeOf(place); Cache.write('home', own); }
+  /* Where the person leaves from: the city said for that time (see homes.js), or the one of the latest moment that says it, or the city of the profile. */
+  let own = null, lived = [];
+  const live = places => { lived = places.filter(known); };
+  const homeAt = date => lived.length ? placeOf(lived.find(place => !date || !place.since || date >= place.since) || lived.at(-1)) : null;
+  const home = () => homeAt('') || own || Cache.read('home') || Journeys.records().filter(journey => Social.owns(journey) && known(journey.ways?.start)).sort(newestFirst).map(journey => journey.ways).find(ways => ways.end !== 'stay' && flat(ways.start, ways.end || ways.start) < NEAR)?.start || null;
   async function findHome() {
     if (home()) return home();
     const written = cityKey(String(Social.city()).split(/[,/(]|\s-\s/)[0]);
@@ -31,13 +32,22 @@ const Ways = (() => {
   /* One lives in different places over the years: a moment without a word starts where the nearest one in time did.
      After the last one that says it, the place chosen by the person is the one that counts. */
   function baseOf(journey, others, now) {
+    if (lived.length) return homeAt(journey.startDate);
     const list = others.filter(other => known(other.ways?.start) && other.ways.end !== 'stay' && other.startDate && flat(other.ways.start, other.ways.end || other.ways.start) < NEAR), day = one => Date.parse(one.startDate);
     if (!journey.startDate || !list.length || list.every(other => day(other) < day(journey))) return now;
     return list.reduce((best, other) => Math.abs(day(other) - day(journey)) < Math.abs(day(best) - day(journey)) ? other : best).ways.start;
   }
+  /* What is said in the moment of a friend is how the friend went. Who lives somewhere else leaves from home, and a ship still from its port. */
+  function mine(journey) {
+    const ways = journey.ways || {}, from = !lived.length || Social.owns(journey) ? null : homeAt(journey.startDate), stops = stopsOf(journey);
+    if (!from || !stops.length || known(ways.start) && flat(ways.start, from) < NEAR) return ways;
+    const entry = ways.in?.[stops[0].id], port = entry?.way === 'ship' && entry.via?.length ? entry.via : null, back = ways.back?.via?.[0]?.way === 'ship' ? ways.back.via : null, there = { ...ways.in };
+    if (port) there[stops[0].id] = { ...entry, via: [{ ...port.at(-1), way: guess(from, port.at(-1), journey, 0) }] }; else delete there[stops[0].id];
+    return { start: from, in: there, end: from, ...(back ? { back: { via: back.slice(0, 1), way: guess(back[0], from, journey, 0) } } : {}) };
+  }
   /* The whole way as a chain of legs: { from, to, way, stop: id of the city that it reaches, turn: 'in' | 'back' }. */
-  function chain(journey, base = home(), { back = true, from = null } = {}) {
-    const stops = stopsOf(journey), ways = journey.ways || {}, legs = [], start = known(ways.start) ? ways.start : from || base;
+  function chain(journey, base = home(), { back = true, from = null, ways = mine(journey) } = {}) {
+    const stops = stopsOf(journey), legs = [], start = known(ways.start) ? ways.start : from || base;
     if (!stops.length) return legs;
     let here = start || stops[0];
     const go = (to, way, more) => { if (flat(here, to) > NEAR) legs.push({ from: here, to, way, ...more }); here = to; };
@@ -59,10 +69,10 @@ const Ways = (() => {
   const icons = legs => legs.map(leg => leg.way).filter((way, i, list) => way !== list[i - 1]).map(icon).join('');
   /* On the page of the moment. */
   function markup(journey) {
-    const mine = Social.owns(journey), planned = journey.status === 'planejada';
-    if (!stopsOf(journey).length || journey.status === 'cancelada' || (!said(journey) && !mine)) return '';
-    const legs = said(journey) ? chain(journey) : [], line = (title, list) => list.length ? `<div class="way-line"><small>${title}</small><p><b>${escapeHtml(list[0].from.city)}</b>${list.map(leg => `<span><i data-tip="${KINDS[leg.way]}">${icon(leg.way)}<span class="sr-only">${BY[leg.way]} até</span></i><b>${escapeHtml(leg.to.city)}</b></span>`).join('')}</p></div>` : '';
-    return `<section class="part">${heading('signpost', planned ? 'Como vai ser' : 'Como foi', mine && legs.length ? `<button type="button" class="link" data-ways="${escapeHtml(journey.id)}">${icon('pencil')}Mudar</button>` : '')}${legs.length ? line('Ida', legs.filter(leg => leg.turn === 'in')) + line('Volta', legs.filter(leg => leg.turn === 'back')) : `<button type="button" class="button outlined" data-ways="${escapeHtml(journey.id)}">${icon('signpost')}${planned ? 'Dizer como vai ser a ida e a volta' : 'Dizer como foi a ida e a volta'}</button>`}</section>`;
+    const own = Social.owns(journey), planned = journey.status === 'planejada';
+    if (!stopsOf(journey).length || journey.status === 'cancelada' || (!said(journey) && !own)) return '';
+    const legs = said(journey) ? chain(journey, home(), { ways: journey.ways }) : [], boss = own ? '' : Social.names(journey)[0], line = (title, list) => list.length ? `<div class="way-line"><small>${title}</small><p><b>${escapeHtml(list[0].from.city)}</b>${list.map(leg => `<span><i data-tip="${KINDS[leg.way]}">${icon(leg.way)}<span class="sr-only">${BY[leg.way]} até</span></i><b>${escapeHtml(leg.to.city)}</b></span>`).join('')}</p></div>` : '';
+    return `<section class="part">${heading('signpost', `${planned ? 'Como vai ser' : 'Como foi'}${boss ? ` para ${escapeHtml(boss)}` : ''}`, own && legs.length ? `<button type="button" class="link" data-ways="${escapeHtml(journey.id)}">${icon('pencil')}Mudar</button>` : '')}${legs.length ? line('Ida', legs.filter(leg => leg.turn === 'in')) + line('Volta', legs.filter(leg => leg.turn === 'back')) : `<button type="button" class="button outlined" data-ways="${escapeHtml(journey.id)}">${icon('signpost')}${planned ? 'Dizer como vai ser a ida e a volta' : 'Dizer como foi a ida e a volta'}</button>`}</section>`;
   }
   /* ---- The window that changes it ---- */
   let dialog = null, journey = null, nodes = [], stay = false, done = null, busy = false, backSaid = false;
@@ -114,7 +124,7 @@ const Ways = (() => {
       if (action === 'drop') { nodes.splice(index, 1); if (node.turn === 'back') backSaid = true; else follow(); render(); }
       if (action === 'stay') { stay = target.checked; render(); }
       if (action === 'add') pick('Parada no caminho', index, place => { const before = nodes[index - 1].place; nodes.splice(index, 0, { kind: 'via', turn: node.turn, place, way: before ? guess(before, place, journey, 0) : node.way }); if (node.turn === 'back') backSaid = true; else follow(); });
-      if (action === 'place') pick(node.kind === 'start' ? 'De onde você saiu' : 'Para onde você voltou', index, place => { const both = node.kind === 'start' && (!nodes.at(-1).place || flat(nodes.at(-1).place, node.place || place) < NEAR); node.place = place; if (both) nodes.at(-1).place = place; if (!home()) setHome(place); if (node.kind === 'start' && !said(journey)) { journey = { ...journey, ways: { start: place } }; read(); } else if (node.kind === 'end') backSaid = true; });
+      if (action === 'place') pick(node.kind === 'start' ? 'De onde você saiu' : 'Para onde você voltou', index, place => { const both = node.kind === 'start' && (!nodes.at(-1).place || flat(nodes.at(-1).place, node.place || place) < NEAR); node.place = place; if (both) nodes.at(-1).place = place; if (!home()) { own = placeOf(place); Cache.write('home', own); } if (node.kind === 'start' && !said(journey)) { journey = { ...journey, ways: { start: place } }; read(); } else if (node.kind === 'end') backSaid = true; });
       if (action === 'save' && !busy) {
         busy = true; target.disabled = true; target.textContent = 'Salvando…';
         const saved = await Journeys.setWays(journey.id, write()); busy = false;
@@ -131,6 +141,6 @@ const Ways = (() => {
     backSaid = Boolean(journey.ways?.back || journey.ways?.end); read(); render(); dialog.showModal();
   }
   if (typeof document !== 'undefined') document.addEventListener('click', event => { const target = event.target.closest('[data-ways]'); if (target) edit(target.dataset.ways); });
-  return { KINDS, BY, NEAR, km, flat, known, stopsOf, chain, said, baseOf, icons, home, setHome, findHome, markup, edit };
+  return { KINDS, BY, NEAR, km, flat, known, stopsOf, chain, said, baseOf, icons, home, homeAt, live, findHome, markup, edit };
 })();
 if (typeof module !== 'undefined') module.exports = { Ways };

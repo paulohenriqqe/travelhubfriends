@@ -18,7 +18,7 @@ const Journeys = (() => {
     // The names of a friend's moment are theirs, not mine.
     addToList('companions',...names(done.filter(owns),'travelers'));
     renderHome();renderMapLayer();render();if(state.activeView==='trip')renderTrip();if(state.activeView==='calendar')Calendar.render();Pages.loaded();
-    if(persist)Cache.write('moments',records);Social.renderImport();Social.redraw();Retro.redraw();
+    if(persist)Cache.write('moments',records);Social.renderImport();Social.renderPending();Social.redraw();Retro.redraw();
   }
   const cityNames=createCityNames(CITIES_PT);
   /* A stop saved without its position takes the one of the city list, never a guess inside the state. */

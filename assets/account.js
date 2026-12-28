@@ -11,7 +11,7 @@ const Account = (() => {
   /* An invite waits on this device for a month: until then it does not matter in which tab, or on which day, the account is made. */
   const waiting = () => attempt(() => { const saved = JSON.parse(localStorage.getItem(INVITE)); return saved && Date.now() - saved.at < 30 * 86400000 ? saved.code : ''; }) || '';
   const keep = code => attempt(() => code ? localStorage.setItem(INVITE, JSON.stringify({ code, at: Date.now() })) : localStorage.removeItem(INVITE));
-  let invited = null, helping = false;
+  let invited = null, helping = false, born = false;
 
   /* Where the session lives. "Manter conectado" keeps it on this device for 60 days, counted again each time the app opens;
      without it, it ends with the browser tab. The password is never kept here: that is the work of the browser. */
@@ -37,6 +37,7 @@ const Account = (() => {
     email_not_confirmed: 'Falta confirmar o e-mail.', email_address_not_authorized: 'O cadastro está pedindo confirmação por e-mail. Quem criou o app precisa desligar "Confirm email" no Supabase.',
     invite_not_found: 'Este convite não existe ou não vale mais. Peça outro.', invite_used: 'Este convite já foi usado por outra conta. Peça outro.', own_invite: 'Este convite é para outra pessoa: mande o link para ela.',
     not_allowed: 'Isso não existe mais ou só quem criou o momento pode mudar.', stale_version: 'Este momento foi alterado em outro aparelho. Atualize a página antes de salvar.', too_big: 'Este momento ficou grande demais para salvar.',
+    bad_home: 'Confira as cidades e as datas.',
     bad_moment: 'Algum momento está sem nome ou com as datas trocadas.',
     bad_name: 'Este nome não vale: escreva um só, sem vírgula.', both_linked: 'As duas pessoas já têm conta. Desligue uma delas antes de juntar.',
     42501: 'Você não tem permissão para isso.', PGRST205: 'O banco está desatualizado. Rode o schema.sql no Supabase.', PGRST202: 'O banco está desatualizado. Rode o schema.sql no Supabase.', 23514: 'Algum campo tem um valor que não é aceito.'
@@ -112,6 +113,7 @@ const Account = (() => {
         offerPassword(person.email, secret, nameOf(person)); mode = 'entrar'; enter(person); showToast('Senha nova salva.', 'success');
       } else {
         keeping = stay.checked; seen(); helping = Boolean(form.elements.helper?.checked);
+        born = mode === 'criar';
         const data = mode === 'criar' ? await run(client.auth.signUp({ email: who, password: secret, options: { data: { display_name: name.value.trim() }, emailRedirectTo: home() } })) : await run(client.auth.signInWithPassword({ email: who, password: secret }));
         offerPassword(who, secret, name?.value.trim() || nameOf(data.user));
         if (!data.session) message.textContent = 'Conta criada. Confirme pelo link que mandamos no seu e-mail e depois entre.';
@@ -141,7 +143,11 @@ const Account = (() => {
   }
   async function acceptInvite() {
     const code = waiting();
-    if (!code) return;
+    if (!code) {
+      // A new account starts by saying where its trips leave from.
+      if ((born || Date.now() - Date.parse(user.created_at) < 864e5) && !Cache.read('homes-asked')) { await Promise.all([Journeys.load(true), Social.company()]); if (Homes.unknown()) Homes.begin(() => switchView('dashboard')); }
+      return;
+    }
     try { await join(code); } catch (error) { if (offline(error)) return; keep(''); showToast(explain(error), 'error'); }
   }
   /* The link of one moment opens it; the one of a person brings several, to accept or refuse. */

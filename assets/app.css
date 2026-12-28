@@ -1401,3 +1401,25 @@ body[data-from="retro"] #j-return { display: inline-flex; }
   .ask-buttons .button { flex: 1; }
   .ask-head .button { width: 100%; }
 }
+
+/* ---- Where one leaves from, today first and the older ones below ---- */
+.homes { display: grid; gap: 18px; max-width: 560px; margin: 0 auto; padding: 18px 0 40px; }
+.homes h2 { font-size: 34px; }
+.together { white-space: nowrap; }
+.homes > .note { margin-bottom: -12px; }
+.bases { display: grid; list-style: none; }
+.base { position: relative; display: grid; gap: 6px; padding: 0 0 24px 32px; }
+.base::before { content: ''; position: absolute; top: 3px; left: 0; width: 18px; height: 18px; border: 4px solid var(--blue-2); border-radius: 50%; background: var(--white); }
+.base.today::before { border-color: var(--orange); }
+.base:not(:last-child)::after { content: ''; position: absolute; top: 24px; bottom: 0; left: 8px; width: 2px; background: var(--line); }
+.base > small { color: var(--muted); font-weight: 700; }
+.base-city { display: flex; align-items: center; gap: 6px; }
+.base-city .field-box { flex: 1; text-align: left; }
+.base .is-empty { color: var(--muted); }
+.base-since { display: grid; grid-template-columns: minmax(0, 1fr) 118px; align-items: center; gap: 6px 8px; margin-top: 4px; }
+.base-since span { grid-column: 1 / -1; color: var(--muted); }
+.base-ask { display: grid; gap: 14px; padding: 18px; border-radius: var(--round); background: var(--sky); }
+.base-ask p { color: var(--navy); font-size: 18px; }
+.base-ask div { display: flex; flex-wrap: wrap; gap: 10px; }
+.base-ask .button { flex: 1 1 180px; }
+@media (max-width: 768px) { .homes h2 { font-size: 28px; } }
