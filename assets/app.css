@@ -1132,7 +1132,7 @@ input:focus-visible + .knob { outline: 2px solid var(--blue-2); outline-offset: 
 .poster button[style="--size:1.00"] { flex-basis: 100%; color: #ffc49b; }
 .poster small { margin-left: 5px; color: #b9d3e6; font: 700 14px/1 'DM Sans', sans-serif; vertical-align: super; }
 @media (hover: hover) { .poster button:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; } }
-.bubbles-box { overflow-x: auto; margin-top: 16px; }
+.bubbles-box { position: relative; overflow-x: auto; margin-top: 16px; }
 .bubbles { width: 100%; border-collapse: collapse; }
 .bubbles th { color: var(--navy); font-weight: 700; text-align: left; }
 .bubbles thead th { padding-bottom: 6px; color: var(--muted); font-weight: 400; text-align: center; }
@@ -1164,7 +1164,7 @@ input:focus-visible + .knob { outline: 2px solid var(--blue-2); outline-offset: 
 .ring .ring-number { fill: var(--navy); font: 400 78px/1 var(--serif); dominant-baseline: auto; }
 .ring .ring-word { font-size: 15px; }
 .tag-tiles { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
-.tag-tiles button { display: grid; flex: 1 1 128px; grid-template-columns: auto 1fr; align-items: center; gap: 0 10px; min-height: 108px; padding: 14px 18px; border-radius: 20px; background: var(--sky); }
+.tag-tiles button { display: grid; flex: 1 1 150px; align-content: start; grid-template-columns: auto 1fr; align-items: center; gap: 0 10px; min-height: 108px; padding: 14px 18px; border-radius: 20px; background: var(--sky); }
 .tag-tiles svg { width: 26px; height: 26px; color: var(--blue-2); }
 .tag-tiles b { color: var(--navy); font: 400 42px/1 var(--serif); }
 .tag-tiles span { grid-column: 1 / -1; color: var(--navy); font-weight: 700; }
