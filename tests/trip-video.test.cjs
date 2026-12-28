@@ -35,3 +35,12 @@ test('in the video of all the years a ship still leaves from its port',()=>{
  const santos=at('Santos','SP',-23.96,-46.33),p=TripVideo.plan([m('c','MSC','2025-12-07','',[maceio],{ways:{start:home,in:{[maceio.id]:{way:'ship',via:[{...santos,way:'car'}]}},back:{way:'car',via:[{...santos,way:'ship'}]},end:home}})],home,{brief:true});
  assert.deepEqual(told(p),['car>Santos','ship>Maceió','Maceió','ship>Santos','car>Mogi Guaçu']);
 });
+test('the way back runs over the way there, and a city written with two positions is one point',()=>{
+ const other=[m('a','Show','2025-05-01','',[rio]),m('b','Praia','2025-06-01','',[{...rio,lat:rio.lat+.05,lng:rio.lng-.04}],{ways:{start:home,in:{[rio.id]:{way:'bus',via:[]}},back:{way:'plane',via:[]},end:home}})],rides=TripVideo.plan(other,home).steps.filter(s=>s.kind==='go');
+ TripVideo.roads(rides,()=>false);assert.equal(rides.length,4);const [go,back,bus,plane]=rides;assert.equal(go.road,back.road);assert.equal(bus.road,go.road);assert.notEqual(plane.road,go.road);assert.deepEqual(back.line,go.line.slice().reverse());assert.deepEqual([bus.to.lat,bus.to.lng],[rio.lat,rio.lng]);
+ for(const p of go.line)assert.ok(Math.abs(Math.hypot(...p)-1)<1e-9);
+ const near=(p,q)=>assert.ok(Math.hypot(...p.map((v,i)=>v-q[i]))<1e-9);near(go.line[0],Globe.point(go.from));near(back.line[0],Globe.point(back.from));near(back.line[48],Globe.point(back.to));
+});
+test('a place behind the Earth is not seen, and one on this side is',()=>{
+ const eye=Globe.lens({lat:0,lng:0,high:3},1080,1920);assert.ok(eye.project(Globe.point({lat:10,lng:60})).seen);assert.ok(!eye.project(Globe.point({lat:0,lng:85})).seen);assert.ok(!eye.project(Globe.point({lat:0,lng:180})).seen);assert.ok(eye.project(Globe.point({lat:0,lng:78}).map(v=>v*1.09)).seen);
+});
