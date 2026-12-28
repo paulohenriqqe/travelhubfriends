@@ -47,19 +47,28 @@ const Retro = (() => {
     const line = (tag, index) => `<tr${index > 7 ? ' class="extra"' : ''}><th scope="row">${esc(tag.name)}</th>${columns.map(of => cell(tag, of)).join('')}</tr>`;
     return part('O que mais teve', '', `<div class="bubbles-box"><table class="bubbles"><thead><tr><th><span class="sr-only">Tag</span></th>${columns.map(of => `<th scope="col">${of}</th>`).join('')}</tr></thead><tbody>${tags.map(line).join('')}</tbody></table></div>${tags.length > 8 ? `<button type="button" class="link" data-retro="more">Ver as ${tags.length} tags${icon('chevron-down')}</button>` : ''}`, 'Quantos momentos com cada tag, ano a ano.');
   }
-  /* 27 squares per year: the UFs of that year for the first time, after the ones already known. The years ahead come too. */
+  /* 27 squares per year, always in the order the UFs were first seen: the new ones, the ones seen again that year and, in grey, the known ones left for another year. The years ahead come too. */
   function growth() {
-    const known = [...firsts(place => place.uf).values()].map(item => ({ uf: item.place.uf, year: item.year, kind: 'been' })), next = new Map();
-    Journeys.records().filter(journey => journey.status === 'planejada' && journey.startDate).sort((a, b) => a.startDate.localeCompare(b.startDate)).forEach(journey => placesOf(journey).forEach(({ uf }) => { if (uf && !next.has(uf) && !known.some(item => item.uf === uf)) next.set(uf, { uf, year: yearOf(journey), kind: 'next' }); }));
-    const all = [...known, ...next.values()], columns = [...new Set([...years(), ...all.map(item => item.year)])].sort();
-    if (!all.length || columns.length < 2) return '';
-    const words = { been: 'primeira vez', next: 'primeira vez, ainda vem', old: 'já conhecia' };
-    const cell = (item, of) => { const kind = item.year === of ? item.kind : item.kind === 'been' ? 'old' : 'old soon'; return `<i class="${kind}" data-tip="${esc(`${stateName(item.uf)}, ${words[kind] || 'já vou conhecer antes'}`)}">${item.uf}</i>`; };
+    const visits = new Map(), order = new Map(), soon = journey => journey.status === 'planejada';
+    Journeys.records().filter(journey => journey.startDate && ['concluida', 'planejada'].includes(journey.status)).sort((a, b) => soon(a) - soon(b) || a.startDate.localeCompare(b.startDate)).forEach(journey => new Set(placesOf(journey).map(place => place.uf).filter(Boolean)).forEach(uf => {
+      const of = yearOf(journey), id = `${of}|${uf}`;
+      if (!order.has(uf)) order.set(uf, of);
+      if (!visits.has(id)) visits.set(id, []); visits.get(id).push(journey);
+    }));
+    const columns = [...new Set([...visits.keys()].map(id => id.slice(0, 4)))].sort(), shown = new Set();
+    if (columns.length < 2) return '';
+    const words = { been: 'Primeira vez', again: 'Voltei', idle: 'Não fui neste ano', next: 'Primeira vez que vem aí', back: 'Vou voltar' };
+    const cell = (uf, of) => {
+      const all = visits.get(`${of}|${uf}`) || [], done = all.filter(journey => !soon(journey)), list = done.length ? done : all, first = order.get(uf) === of;
+      const kind = !all.length ? 'idle' : done.length ? first ? 'been' : 'again' : first ? 'next' : 'back';
+      shown.add(kind);
+      return `<i class="${kind}" data-tip="${esc(`${stateName(uf)}${all.length ? `, ${words[kind].toLowerCase()}: ${andList(list.map(journey => journey.name))}` : years().includes(of) ? ', não fui neste ano' : ', nada marcado neste ano'}`)}">${uf}${list.length > 1 ? `<small>${list.length}×</small>` : ''}</i>`;
+    };
     const rows = columns.map(of => {
-      const seen = all.filter(item => item.year <= of).sort((a, b) => a.year.localeCompare(b.year) || (a.kind > b.kind) - (a.kind < b.kind)), name = years().includes(of) ? `<button type="button" class="lane-year" data-retro="year" data-value="${of}">${of}</button>` : `<span class="lane-year">${of}</span>`;
-      return `<div class="grow">${name}<div class="grow-cells" role="img" aria-label="${seen.length} de 27 UFs">${seen.map(item => cell(item, of)).join('')}${'<i></i>'.repeat(27 - seen.length)}</div><span class="lane-side"><b>${Reach.percent(seen.length, 27)}</b>do Brasil</span></div>`;
+      const known = [...order].filter(([, year]) => year <= of).sort((a, b) => a[1].localeCompare(b[1])).map(([uf]) => uf), name = years().includes(of) ? `<button type="button" class="lane-year" data-retro="year" data-value="${of}">${of}</button>` : `<span class="lane-year">${of}</span>`;
+      return `<div class="grow">${name}<div class="grow-cells" role="group" aria-label="${known.length} de 27 UFs">${known.map(uf => cell(uf, of)).join('')}${'<i></i>'.repeat(27 - known.length)}</div><span class="lane-side"><b>${Reach.percent(known.length, 27)}</b>do Brasil</span></div>`;
     }).join('');
-    return part('Novas UFs a cada ano', '', `<div class="grows">${rows}</div><p class="retro-legend"><span><i class="been"></i>Primeira vez</span><span><i class="old"></i>Já conhecia</span>${next.size ? '<span><i class="next"></i>Primeira vez que vem aí</span>' : ''}</p>`);
+    return part('Minhas UFs, ano a ano', '', `<div class="grows">${rows}</div><p class="retro-legend">${Object.entries(words).filter(([kind]) => shown.has(kind)).map(([kind, text]) => `<span><i class="${kind}">${kind === 'idle' ? 'UF' : ''}</i>${text}</span>`).join('')}</p>`);
   }
   function overview() {
     const list = lived();

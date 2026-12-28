@@ -1124,8 +1124,8 @@ input:focus-visible + .knob { outline: 2px solid var(--blue-2); outline-offset: 
 @media (hover: hover) { .bubbles td button:hover i { background: var(--mist); } }
 .bubbles:not(.all) .extra { display: none; }
 .grow-cells { display: grid; grid-template-columns: repeat(27, minmax(0, 1fr)); gap: 3px; }
-.grow-cells i { height: 34px; border-radius: 6px; font-size: 12px; }
-.grow-cells .old { background: #a9cfe6; }
+.grow-cells i { align-content: center; height: 42px; border-radius: 6px; font-size: 13px; line-height: 1.15; }
+.grow-cells small { font-size: 11px; font-weight: 400; }
 .retro-hero { display: grid; grid-template-columns: minmax(0, 1fr) 360px; align-items: center; gap: 30px; padding-top: 18px; }
 .retro-number { display: block; color: var(--navy); font: 400 clamp(110px, 17vw, 230px) / .86 var(--serif); letter-spacing: -.03em; }
 .retro-say { max-width: 22em; padding-top: 24px; font-size: 21px; }
@@ -1238,13 +1238,15 @@ input:focus-visible + .knob { outline: 2px solid var(--blue-2); outline-offset: 
   .welcome .cover-map { top: 42%; }
 }
 /* ---- UFs of each year ---- */
-.grow-cells .old, .retro-legend .old { color: var(--navy); }
-.retro-legend .old { background: #a9cfe6; }
+.grow-cells .again, .retro-legend .again { background: #a9cfe6; color: var(--navy); font-weight: 700; }
+.grow-cells .idle, .retro-legend .idle { color: #596978; }
 .grow-cells .next { background: var(--orange); color: #3a1602; font-weight: 700; }
-.grow-cells .old.soon { background: var(--peach); color: var(--rust); }
+.grow-cells .back, .retro-legend .back { background: #ffd2b3; color: #7a2b08; font-weight: 700; }
+.grow-cells i:empty { background: #f5f7f9; }
+.retro-legend .idle { width: 24px; height: 18px; font-size: 11px; }
 @media (max-width: 768px) {
   .grow-cells { display: flex; flex-wrap: wrap; gap: 4px; }
-  .grow-cells i { width: 32px; height: 28px; border-radius: 7px; font-size: 12px; }
+  .grow-cells i { width: 34px; height: 38px; border-radius: 7px; }
   .grow-cells i:empty { display: none; }
   .retro-legend { flex-wrap: wrap; gap: 6px 18px; }
 }
