@@ -31,3 +31,7 @@ test('without a word, a moment starts where the nearest one did; after the last 
  assert.equal(TripVideo.plan([list[0]],home).home.city,'Campinas');
  const plan=TravelHubModel.normalize(m('p','P','2027-01-01','',[rio],{status:'planejada',unlisted:true}));assert.equal(plan.unlisted,true);assert.equal('unlisted' in TravelHubModel.normalize({...plan,status:'concluida'}),false);
 });
+test('in the video of all the years a ship still leaves from its port',()=>{
+ const santos=at('Santos','SP',-23.96,-46.33),p=TripVideo.plan([m('c','MSC','2025-12-07','',[maceio],{ways:{start:home,in:{[maceio.id]:{way:'ship',via:[{...santos,way:'car'}]}},back:{way:'car',via:[{...santos,way:'ship'}]},end:home}})],home,{brief:true});
+ assert.deepEqual(told(p),['car>Santos','ship>Maceió','Maceió','ship>Santos','car>Mogi Guaçu']);
+});
