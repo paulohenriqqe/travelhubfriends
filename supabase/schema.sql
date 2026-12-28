@@ -175,6 +175,11 @@ create index if not exists trip_members_user on public.trip_members (user_id);
 create index if not exists items_trip_date   on public.itinerary_items (trip_id, item_date, item_time);
 create index if not exists items_created_by  on public.itinerary_items (created_by);
 create index if not exists trips_created_by  on public.trips (created_by);
+create index if not exists notices_trip      on public.notices (trip_id);
+create index if not exists notices_actor     on public.notices (actor_id);
+create index if not exists pending_from      on public.pending (from_id);
+create index if not exists pending_person    on public.pending (person_id);
+create index if not exists hidden_user       on public.profile_hidden (user_id);
 
 -- ---------------------------------------------------------------------
 -- 2. FUNÇÕES INTERNAS
@@ -370,6 +375,7 @@ create trigger members_forget_invites after delete on public.trip_members
 create or replace function private.notify_item()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
+  if (select count(*) from public.itinerary_items where trip_id = new.trip_id) > 1000 then raise exception 'too_many'; end if;
   perform private.notify(user_id, 'roteiro', new.trip_id) from public.trip_members where trip_id = new.trip_id;
   return new;
 end $$;
@@ -409,6 +415,8 @@ begin
   select * into saved from public.trips where id = p_id for update;
   if not found then
     if p_expected <> 0 then raise exception 'not_allowed'; end if;
+    -- O cadastro é aberto na internet: o limite protege o plano grátis de quem quisesse encher o banco.
+    if (select count(*) from public.trips where created_by = me) >= 3000 then raise exception 'too_many'; end if;
     insert into public.trips (id, name, start_date, end_date, journey, invite_code, created_by, last_request)
     values (p_id, btrim(p_journey ->> 'name'), nullif(p_journey ->> 'startDate', '')::date, nullif(p_journey ->> 'endDate', '')::date,
             p_journey, private.new_invite_code(), me, p_request)
