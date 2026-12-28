@@ -3,8 +3,8 @@ global.document={createElement:()=>({getContext:()=>({})}),addEventListener(){}}
 const search=require('../assets/city-search.js');Object.assign(global,search,{isBrazilCountry:name=>search.countryIso(name)==='BR'});
 const {Capitals}=require('../assets/capitals.js'),CITIES=require('../assets/cities-pt.js');
 test('27 capitals, each near the city of the search with the same name',()=>{
- assert.deepEqual(Object.keys(Capitals.ALL).sort(),Object.keys(Capitals.PLACES).sort());assert.equal(Object.keys(Capitals.ALL).length,27);
- let checked=0;for(const [uf,name] of Object.entries(Capitals.ALL)){const row=CITIES.find(item=>item[0]==='BR'&&item[2]===uf&&search.cityKey(item[1])===search.cityKey(name));if(!row)continue;checked++;assert.ok(Math.abs(row[3]-Capitals.PLACES[uf][0])<.3&&Math.abs(row[4]-Capitals.PLACES[uf][1])<.3,name);}
+ assert.equal(Object.keys(Capitals.ALL).length,27);
+ let checked=0;for(const [uf,[name,lat,lng]] of Object.entries(Capitals.ALL)){const row=CITIES.find(item=>item[0]==='BR'&&item[2]===uf&&search.cityKey(item[1])===search.cityKey(name));if(!row)continue;checked++;assert.ok(Math.abs(row[3]-lat)<.3&&Math.abs(row[4]-lng)<.3,name);}
  assert.ok(checked>20,`${checked}`);
 });
 test('only the capital of its own UF counts, in the order of the first visit',()=>{
