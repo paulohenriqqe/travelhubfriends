@@ -42,8 +42,12 @@ Quando o `supabase/schema.sql` mudar, abra o **SQL Editor** do Supabase, cole o 
 | `assets/journey-source.js` | Ler e gravar os momentos no Supabase |
 | `assets/social.js` | Pessoas, convites, roteiro, custos e cópias |
 | `assets/reach.js` | Quanto do Brasil (27 UFs) e do mundo (195 países) |
-| `assets/capitals.js` | As capitais acesas no mapa à noite |
-| `assets/trip-video.js` | O vídeo dos momentos, gravado no próprio navegador |
+| `assets/capitals.js` | As cidades visitadas acesas no mapa à noite |
+| `assets/ways.js` | Como foi a ida, as paradas e a volta de cada momento |
+| `assets/videos.js` | A janela que faz os vídeos, gravados no próprio navegador |
+| `assets/trip-video.js` | O vídeo dos momentos, no globo |
+| `assets/show-video.js` | O vídeo dos shows |
+| `assets/globe.js` | O globo com imagens de satélite da NASA (Blue Marble, domínio público) |
 | `assets/retro.js` | Retrospectiva: os anos e cada ano |
 | `assets/` (o resto) | As telas do TravelHub |
 | `sw.js`, `manifest.json`, `icons/` | Instalar e abrir sem internet |
