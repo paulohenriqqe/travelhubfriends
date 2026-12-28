@@ -20,3 +20,9 @@ test('every file of the page is kept for offline use',()=>{
  const page=fs.readFileSync(path.join(root,'index.html'),'utf8'),worker=fs.readFileSync(path.join(root,'sw.js'),'utf8');
  for(const [,file] of page.matchAll(/(?:src|href)="((?:assets|icons)\/[^"]+|config\.js|manifest\.json)"/g))assert.ok(worker.includes(`'${file}'`),file);
 });
+test('a cost of one part is only of who was there, without losing a cent',()=>{
+ const people=[{user:'a',name:'Ana'},{user:null,name:'Caio'},{user:null,name:'Duda'}];
+ const sum=Money.split([{estimated_cost:'100',is_shared:true,city:'Roma'},{estimated_cost:'10.01',is_shared:true,city:'Nice'}],people,item=>item.city==='Roma'?people:people.slice(0,2));
+ assert.deepEqual(sum.people.map(person=>person.total),[3834,3834,3333].map((value,index)=>[3835,3833,3333][index]));
+ assert.equal(sum.people.reduce((all,person)=>all+person.total,0),11001);
+});
