@@ -72,7 +72,7 @@ const Retro = (() => {
     }).join('');
     return part('Minhas UFs, ano a ano', '', `<div class="grows">${rows}</div><p class="retro-legend">${Object.entries(words).filter(([kind]) => shown.has(kind)).map(([kind, text]) => `<span><i class="${kind}">${kind === 'idle' ? 'UF' : ''}</i>${text}</span>`).join('')}</p>`);
   }
-  function capitals() { const sky = Capitals.markup(Journeys.records()); return sky && part('Constelação das capitais', '', sky, 'As estrelas acesas são as capitais que você já visitou, ligadas na ordem em que você chegou em cada uma. Quanto maior, mais vezes.'); }
+  function capitals() { const night = Capitals.markup(Journeys.records()); return night && part('Capitais acesas', '', night, 'O Brasil à noite, com um ponto para cada cidade. Cada capital que você visitou acende e ilumina em volta. Quanto mais vezes, mais longe a luz vai.'); }
   function overview() {
     const list = lived();
     return `${timeline()}${lineUp(list, 'Seu line-up')}${tagGrid(list)}${growth()}${capitals()}`;
@@ -122,19 +122,19 @@ const Retro = (() => {
     if (!root()) return;
     if (year && Journeys.ready() && !years().includes(year)) year = '';
     const some = Journeys.ready() && lived().length;
-    root().innerHTML = `<div class="retro"><div class="retro-head"><h2>Retrospectiva</h2>${some ? chips() : ''}</div>${some ? year ? oneYear() : overview() : `<p class="empty">${Journeys.ready() ? 'Conclua um momento para a sua retrospectiva começar.' : 'Carregando…'}</p>`}</div>`;
+    root().innerHTML = `<div class="retro"><div class="retro-head"><h2>Retrospectiva</h2>${some ? `${chips()}<button type="button" class="button outlined retro-video" data-retro="video">${icon('clapperboard')}Gerar vídeo</button>` : ''}</div>${some ? year ? oneYear() : overview() : `<p class="empty">${Journeys.ready() ? 'Conclua um momento para a sua retrospectiva começar.' : 'Carregando…'}</p>`}</div>`;
     refreshIcons(); Capitals.paint(Journeys.records());
   }
   document.addEventListener('click', event => {
     const target = event.target.closest('[data-retro]'), { retro: action, value } = target?.dataset || {};
     if (action === 'year') api.open(value);
-    if (action === 'capital') Journeys.show({ status: target.dataset.status, place: { uf: target.dataset.uf, city: value, name: value } });
+    if (action === 'video') TripVideo.open(year ? lived().filter(journey => yearOf(journey) === year) : lived(), year || undefined);
     if (action === 'uf') Journeys.show({ status: target.dataset.status, year: target.dataset.year, place: { uf: value, name: stateName(value) } });
     if (action === 'artist') Journeys.show({ query: value, year });
     if (action === 'tag') Journeys.show({ tag: value, year: target.dataset.year });
     if (action === 'more') { every = true; root().querySelector('.bubbles').classList.add('all'); target.remove(); }
   });
-  document.addEventListener('keydown', event => { if (event.key === 'Enter' && event.target.matches?.('.ring path, .sky g')) event.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+  document.addEventListener('keydown', event => { if (event.key === 'Enter' && event.target.matches?.('.ring path')) event.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
   const api = {
     open(value = '') { year = value; render(); switchView('retro'); },
     current: () => year, latest: () => years().at(-1) || '',

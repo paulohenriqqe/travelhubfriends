@@ -93,8 +93,8 @@ const Journeys = (() => {
       if (year && journey.startDate.slice(0, 4) !== year) return false;
       if (country && !journey.locations.some(stop => stop.country === country)) return false;
       if (tag && !journey.tags.includes(tag)) return false;
-      // A UF, or one city of it: comes from a click on the retrospective.
-      if (place && !journey.locations.some(stop => isBrazilCountry(stop.country) && stop.region === place.uf && (!place.city || cityKey(stop.city) === cityKey(place.city)))) return false;
+      // A UF: comes from a click on the retrospective.
+      if (place && !journey.locations.some(stop => isBrazilCountry(stop.country) && stop.region === place.uf)) return false;
       if (!terms.length) return true;
       const words = tripWords([journey.name, ...journey.locations.flatMap(stop => [stop.city, stop.region, stop.country]), ...journey.tags, ...journey.artists, ...journey.travelers, ...Social.names(journey)].join(' '));
       return terms.every(term => words.some(word => word.includes(term)));

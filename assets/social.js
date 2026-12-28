@@ -704,7 +704,7 @@ const Social = (() => {
   const watch = () => { company(); setInterval(() => { if (!document.hidden && navigator.onLine) company(); }, 90000); };
   return {
     peopleCards(journeys, max) { const list = connections(journeys).slice(0, max); return list.length ? `<div class="people-cards few">${list.map(connectionCard).join('')}</div>` : ''; },
-    owns, hereMarkup, open, watch, company, redraw, tidy, viewId: view => view === 'profile' ? section : shownPerson, titleOf: () => connections().find(item => item.key === shownPerson)?.name || 'Pessoa', speller, participants, participantsMarkup, drawAvatar, renderImport, drawPlan, loadPlan,
+    owns, city: () => profiles.get(Account.me())?.city || '', hereMarkup, open, watch, company, redraw, tidy, viewId: view => view === 'profile' ? section : shownPerson, titleOf: () => connections().find(item => item.key === shownPerson)?.name || 'Pessoa', speller, participants, participantsMarkup, drawAvatar, renderImport, drawPlan, loadPlan,
     names: journey => (journey.share?.members || []).map(member => member.name),
     refresh() { company(); if (state.activeView === 'trip' && Journeys.current()) loadPlan(Journeys.current()); }
   };

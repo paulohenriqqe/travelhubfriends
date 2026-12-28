@@ -1,62 +1,117 @@
-/* The capitals of Brazil as a night sky: each one a star in its place. The visited ones are lit, bigger with more visits,
-   and joined in the order they were first seen; the ones ahead are orange. */
+/* The capitals already visited, as lights: Brazil at night, seen from above. Every city of the country is a faint dot;
+   each capital that was visited lights up its own surroundings, farther with more visits. Nothing to click: it is only to look at. */
 const Capitals = (() => {
-  const REGIONS = {
-    Norte: { AC: 'Rio Branco', AP: 'Macapá', AM: 'Manaus', PA: 'Belém', RO: 'Porto Velho', RR: 'Boa Vista', TO: 'Palmas' },
-    Nordeste: { AL: 'Maceió', BA: 'Salvador', CE: 'Fortaleza', MA: 'São Luís', PB: 'João Pessoa', PE: 'Recife', PI: 'Teresina', RN: 'Natal', SE: 'Aracaju' },
-    'Centro-Oeste': { DF: 'Brasília', GO: 'Goiânia', MT: 'Cuiabá', MS: 'Campo Grande' },
-    Sudeste: { ES: 'Vitória', MG: 'Belo Horizonte', RJ: 'Rio de Janeiro', SP: 'São Paulo' },
-    Sul: { PR: 'Curitiba', RS: 'Porto Alegre', SC: 'Florianópolis' }
-  };
-  const PLACES = { AC: [-9.97, -67.81], AP: [.03, -51.07], AM: [-3.1, -60.02], PA: [-1.46, -48.49], RO: [-8.76, -63.9], RR: [2.82, -60.67], TO: [-10.18, -48.33], AL: [-9.65, -35.73], BA: [-12.97, -38.5], CE: [-3.73, -38.53], MA: [-2.53, -44.3], PB: [-7.12, -34.86], PE: [-8.05, -34.88], PI: [-5.09, -42.8], RN: [-5.79, -35.21], SE: [-10.91, -37.07], DF: [-15.79, -47.88], GO: [-16.68, -49.25], MT: [-15.6, -56.1], MS: [-20.45, -54.62], ES: [-20.32, -40.34], MG: [-19.92, -43.94], RJ: [-22.91, -43.17], SP: [-23.55, -46.63], PR: [-25.43, -49.27], RS: [-30.03, -51.23], SC: [-27.6, -48.55] };
-  const ALL = Object.values(REGIONS).reduce((list, region) => ({ ...list, ...region }), {});
-  let watcher = null;
+  const ALL = { AC: ['Rio Branco', -9.97, -67.81], AP: ['Macapá', .03, -51.07], AM: ['Manaus', -3.1, -60.02], PA: ['Belém', -1.46, -48.49], RO: ['Porto Velho', -8.76, -63.9], RR: ['Boa Vista', 2.82, -60.67], TO: ['Palmas', -10.18, -48.33],
+    AL: ['Maceió', -9.65, -35.73], BA: ['Salvador', -12.97, -38.5], CE: ['Fortaleza', -3.73, -38.53], MA: ['São Luís', -2.53, -44.3], PB: ['João Pessoa', -7.12, -34.86], PE: ['Recife', -8.05, -34.88], PI: ['Teresina', -5.09, -42.8], RN: ['Natal', -5.79, -35.21], SE: ['Aracaju', -10.91, -37.07],
+    DF: ['Brasília', -15.79, -47.88], GO: ['Goiânia', -16.68, -49.25], MT: ['Cuiabá', -15.6, -56.1], MS: ['Campo Grande', -20.45, -54.62], ES: ['Vitória', -20.32, -40.34], MG: ['Belo Horizonte', -19.92, -43.94], RJ: ['Rio de Janeiro', -22.91, -43.17], SP: ['São Paulo', -23.55, -46.63],
+    PR: ['Curitiba', -25.43, -49.27], RS: ['Porto Alegre', -30.03, -51.23], SC: ['Florianópolis', -27.6, -48.55] };
+  // These have the sea on their right: the name goes there.
+  const COAST = ['RN', 'PB', 'PE', 'AL', 'SE', 'BA', 'ES', 'RJ', 'SC', 'RS'];
+  const BOX = { west: -74, east: -34.8, north: 5.4, south: -33.8 }, squeeze = Math.cos(14 * Math.PI / 180);
+  let watcher = null, seen = false;
   /* Each capital with its moments, in the order they were first seen; the lived ones first. */
   function count(journeys) {
     const found = new Map(), ahead = journey => journey.status === 'planejada';
     journeys.filter(journey => journey.startDate && ['concluida', 'planejada'].includes(journey.status)).sort((a, b) => ahead(a) - ahead(b) || a.startDate.localeCompare(b.startDate)).forEach(journey => journey.locations.forEach(stop => {
-      const uf = isBrazilCountry(stop.country) && cityKey(ALL[stop.region]) === cityKey(stop.city) && ALL[stop.region] ? stop.region : '';
-      if (!uf) return;
-      if (!found.has(uf)) found.set(uf, { uf, name: ALL[uf], next: ahead(journey), moments: [] });
+      const uf = stop.region;
+      if (!isBrazilCountry(stop.country) || !ALL[uf] || cityKey(ALL[uf][0]) !== cityKey(stop.city)) return;
+      if (!found.has(uf)) found.set(uf, { uf, name: ALL[uf][0], next: ahead(journey), moments: [] });
       const item = found.get(uf);
       if (ahead(journey) === item.next && !item.moments.includes(journey)) item.moments.push(journey);
     }));
     return found;
   }
-  function about(uf, item) {
-    if (!item) return `${ALL[uf]}, ainda não`;
-    return `${item.name}, ${item.next ? 'vem aí em' : 'em'} ${andList([...new Set(item.moments.map(journey => journey.startDate.slice(0, 4)))])}`;
-  }
-  const opens = item => `data-retro="capital" data-value="${escapeHtml(item.name)}" data-uf="${item.uf}" data-status="${item.next ? 'planejada' : 'concluida'}" data-tip="${escapeHtml(about(item.uf, item))}"`;
   function markup(journeys) {
-    const found = count(journeys), lit = [...found.values()].filter(item => !item.next).length;
-    if (!found.size) return '';
-    const region = ([name, ufs]) => { const here = [...found.values()].filter(item => ufs[item.uf]), been = here.filter(item => !item.next).length; return `<li><span>${name}</span><b>${been} de ${Object.keys(ufs).length}</b>${here.length ? `<p>${here.map(item => `<button type="button" class="${item.next ? 'next' : ''}" ${opens(item)}>${escapeHtml(item.name)}</button>`).join('')}</p>` : ''}</li>`; };
-    return `<div class="sky"><div class="sky-side"><p class="sky-count"><b>${lit}</b> de 27 capitais</p><ul>${Object.entries(REGIONS).map(region).join('')}</ul></div><div class="sky-map" role="group" aria-label="Capitais do Brasil"></div></div>`;
+    const found = [...count(journeys).values()], lit = found.filter(item => !item.next), next = found.find(item => item.next);
+    if (!found.length) return '';
+    return `<div class="night"><div class="night-side"><p class="night-count"><b>${lit.length}</b>de 27 capitais acesas</p>${next ? `<p class="night-next">A próxima luz é <span>${escapeHtml(next.name)},</span> <span>em ${next.moments[0].startDate.slice(0, 4)}</span></p>` : ''}</div>
+      <canvas class="night-map" role="img" aria-label="Capitais visitadas: ${escapeHtml(andList(lit.map(item => item.name)) || 'nenhuma ainda')}"></canvas></div>`;
   }
-  const pen = document.createElement('canvas').getContext('2d');
-  function draw(node, journeys, shapes) {
-    const size = node.clientWidth, found = count(journeys), pad = size < 420 ? 14 : 24;
-    if (!size) return;
-    const squeeze = Math.cos(14 * Math.PI / 180), scale = (size - pad * 2) / 39.3, x = lng => pad + (lng + 74) * squeeze * scale + (39.3 - 39.3 * squeeze) * scale / 2, y = lat => pad + (5.4 - lat) * scale;
-    const at = uf => ({ x: x(PLACES[uf][1]), y: y(PLACES[uf][0]) }), path = points => { let d = ''; for (let i = 0; i < points.length; i += 2) d += `${i ? 'L' : 'M'}${x(points[i]).toFixed(1)} ${y(points[i + 1]).toFixed(1)}`; return `${d}Z`; };
-    const land = shapes.filter(shape => shape.place.startsWith('BR-')).flatMap(shape => shape.rings.map(ring => path(ring.points))).join('');
-    const stars = [...found.values()].map(item => ({ ...item, ...at(item.uf), r: item.next ? 9 : Math.min(3.5 + item.moments.length * .9, 8) })), line = (list, kind) => list.length > 1 ? `<polyline class="${kind}" points="${list.map(star => `${star.x.toFixed(1)},${star.y.toFixed(1)}`).join(' ')}"/>` : '';
-    const lit = stars.filter(star => !star.next), next = stars.filter(star => star.next), type = size < 420 ? 12 : 14;
-    pen.font = `600 ${type}px 'DM Sans', sans-serif`;
-    // The names go where they fit beside their stars; the list beside the map has them all.
-    const spots = Cover.placeNames(stars.map(star => ({ x: star.x, y: star.y, r: star.r, w: pen.measureText(star.name).width, h: type + 2 })), size, size, 2);
-    const dark = Object.keys(ALL).filter(uf => !found.has(uf)).map(uf => { const { x: cx, y: cy } = at(uf); return `<g data-tip="${ALL[uf]}, ainda não"><circle class="hit" cx="${cx}" cy="${cy}" r="10"/><circle class="dark" cx="${cx}" cy="${cy}" r="2.4"/></g>`; }).join('');
-    const star = item => { const shape = item.next ? `<path class="next" transform="translate(${item.x - 9} ${item.y - 9}) scale(.75)" d="M12 1Q13.9 10.1 23 12 13.9 13.9 12 23 10.1 13.9 1 12 10.1 10.1 12 1Z"/>` : `<circle class="glow" cx="${item.x}" cy="${item.y}" r="${item.r * 2.4}"/><circle class="lit" cx="${item.x}" cy="${item.y}" r="${item.r}"/>`; return `<g tabindex="0" role="button" ${opens(item)} aria-label="${escapeHtml(about(item.uf, item))}"><circle class="hit" cx="${item.x}" cy="${item.y}" r="12"/>${shape}</g>`; };
-    node.innerHTML = `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}"><path class="land" d="${land}"/>${line(lit, 'trail')}${line([...lit.slice(-1), ...next], 'trail next')}${dark}${stars.map(star).join('')}${stars.map((item, index) => spots[index] ? `<text class="${item.next ? 'next' : ''}" font-size="${type}" x="${spots[index].left.toFixed(1)}" y="${(spots[index].top + type).toFixed(1)}">${escapeHtml(item.name)}</text>` : '').join('')}</svg>`;
+  /* The names of the coast stand in a column over the sea, pushed apart when their cities are too close; the others look for a free side. */
+  function names(stars, pen, type) {
+    const line = type * 1.32, side = stars.filter(star => COAST.includes(star.uf)).sort((a, b) => a.y - b.y), rows = side.map(star => star.y);
+    for (let turn = 0; turn < 40; turn++) for (let i = 1; i < rows.length; i++) { const lack = line - (rows[i] - rows[i - 1]); if (lack > 0) { rows[i] += lack / 2; rows[i - 1] -= lack / 2; } }
+    const list = side.map((star, i) => ({ star, x: star.x + type * .95 + Math.min(Math.abs(rows[i] - star.y), type * 1.4) * .8, y: rows[i], w: pen.measureText(star.name).width }));
+    const taken = [...stars.map(star => [star.x - 6, star.y - 6, star.x + 6, star.y + 6]), ...list.map(({ x, y, w }) => [x, y - line / 2, x + w, y + line / 2])];
+    stars.filter(star => !COAST.includes(star.uf)).forEach(star => {
+      const w = pen.measureText(star.name).width, spots = [[star.x - w / 2, star.y - type * 1.15], [star.x - w - type * .8, star.y], [star.x + type * .8, star.y], [star.x - w / 2, star.y + type * 1.2]];
+      const spot = spots.find(([x, y]) => x > 0 && !taken.some(([a, b, c, d]) => x < c && x + w > a && y - line / 2 < d && y + line / 2 > b)) || spots[0];
+      list.push({ star, x: spot[0], y: spot[1], w }); taken.push([spot[0], spot[1] - line / 2, spot[0] + w, spot[1] + line / 2]);
+    });
+    return list;
   }
-  /* Drawn when its place is on the page, and again when the page changes its width. */
+  /* Everything that does not change is drawn once; the lights go over it. */
+  function scene(node, journeys, shapes, cities) {
+    const width = node.clientWidth, height = node.clientHeight, ratio = Math.min(devicePixelRatio || 1, 2), type = width < 460 ? 12.5 : 15;
+    node.width = width * ratio; node.height = height * ratio;
+    const pen = node.getContext('2d'), font = `600 ${type}px 'DM Sans', sans-serif`;
+    pen.font = font;
+    const found = [...count(journeys).values()], margin = 14, room = Math.max(40, ...found.filter(item => COAST.includes(item.uf) && ALL[item.uf][2] > -40).map(item => pen.measureText(item.name).width)) + type * 2.4;
+    const scale = Math.min((width - margin - room) / ((BOX.east - BOX.west) * squeeze), (height - margin * 2) / (BOX.north - BOX.south));
+    const left = Math.max(margin, (width - room - (BOX.east - BOX.west) * squeeze * scale) / 2), top = (height - (BOX.north - BOX.south) * scale) / 2;
+    const x = lng => left + (lng - BOX.west) * squeeze * scale, y = lat => top + (BOX.north - lat) * scale;
+    const land = new Path2D(), dots = cities.map(city => [x(city.lng), y(city.lat)]);
+    shapes.filter(shape => shape.place.startsWith('BR-')).forEach(shape => shape.rings.forEach(({ points }) => { for (let i = 0; i < points.length; i += 2) land[i ? 'lineTo' : 'moveTo'](x(points[i]), y(points[i + 1])); land.closePath(); }));
+    const stars = found.map(item => ({ ...item, x: x(ALL[item.uf][2]), y: y(ALL[item.uf][1]), reach: scale * (1.5 + Math.min(item.moments.length, 8) * .42) }));
+    const labels = names(stars, pen, type), ground = Object.assign(document.createElement('canvas'), { width: node.width, height: node.height }), under = ground.getContext('2d');
+    under.scale(ratio, ratio);
+    under.fillStyle = '#103955'; under.fill(land); under.strokeStyle = '#1b4a69'; under.lineWidth = .8; under.lineJoin = 'round'; under.stroke(land);
+    const dot = width < 460 ? .8 : 1.1;
+    under.fillStyle = 'rgba(150, 192, 220, .38)'; dots.forEach(([a, b]) => under.fillRect(a - dot / 2, b - dot / 2, dot, dot));
+    const lights = stars.map(star => ({ star, near: star.next ? [] : dots.map(([a, b]) => [a, b, Math.hypot(a - star.x, b - star.y) / star.reach]).filter(([, , far]) => far < 1) }));
+    // "power" says how lit each capital is, from 0 to 1.
+    return power => {
+      pen.setTransform(ratio, 0, 0, ratio, 0, 0); pen.clearRect(0, 0, width, height); pen.drawImage(ground, 0, 0, width, height);
+      pen.globalCompositeOperation = 'lighter';
+      lights.forEach(({ star, near }, index) => {
+        const on = power(index);
+        if (star.next || !on) return;
+        const glow = pen.createRadialGradient(star.x, star.y, 0, star.x, star.y, star.reach * (.6 + on * .4));
+        [[0, .62], [.18, .36], [.5, .13], [1, 0]].forEach(([at, alpha]) => glow.addColorStop(at, `rgba(255, 183, 82, ${alpha * on})`));
+        pen.save(); pen.clip(land); pen.fillStyle = glow; pen.fillRect(star.x - star.reach, star.y - star.reach, star.reach * 2, star.reach * 2); pen.restore();
+        near.forEach(([a, b, far]) => { pen.fillStyle = `rgba(255, 214, 140, ${(1 - far) ** .7 * on})`; const size = dot * (1.7 - far * .5); pen.fillRect(a - size / 2, b - size / 2, size, size); });
+      });
+      pen.globalCompositeOperation = 'source-over';
+      lights.forEach(({ star }, index) => {
+        const on = power(index);
+        if (star.next) { pen.globalAlpha = on; pen.strokeStyle = '#ff9a55'; pen.lineWidth = 1.6; pen.beginPath(); pen.arc(star.x, star.y, type * .42, 0, 7); pen.stroke(); pen.fillStyle = '#ff9a55'; pen.beginPath(); pen.arc(star.x, star.y, 1.8, 0, 7); pen.fill(); pen.globalAlpha = 1; return; }
+        const size = (width < 460 ? 5 : 7) * on, halo = pen.createRadialGradient(star.x, star.y, 0, star.x, star.y, size * 1.6);
+        halo.addColorStop(0, '#fffaf0'); halo.addColorStop(.34, '#fff1cf'); halo.addColorStop(1, 'rgba(255, 205, 120, 0)');
+        pen.fillStyle = halo; pen.beginPath(); pen.arc(star.x, star.y, size * 1.6, 0, 7); pen.fill();
+      });
+      pen.font = font; pen.textBaseline = 'middle'; pen.lineJoin = 'round';
+      labels.forEach(({ star, x: at, y: row }) => {
+        pen.globalAlpha = power(stars.indexOf(star));
+        if (Math.abs(row - star.y) > 3 && COAST.includes(star.uf)) { pen.strokeStyle = 'rgba(255, 241, 207, .55)'; pen.lineWidth = 1; pen.beginPath(); pen.moveTo(star.x + 5, star.y + Math.sign(row - star.y) * 2); pen.lineTo(at - 3, row); pen.stroke(); }
+        pen.strokeStyle = 'rgba(8, 36, 58, .75)'; pen.lineWidth = 3; pen.strokeText(star.name, at, row); pen.fillStyle = star.next ? '#ffb27d' : '#fff'; pen.fillText(star.name, at, row);
+      });
+      pen.globalAlpha = 1;
+    };
+  }
+  /* The lights come on one by one, in the order of the first visits, the first time the map is on the screen. */
+  function play(draw, node) {
+    const start = performance.now(), step = now => { if (!node.isConnected) return; const time = (now - start) / 1000; let done = true; draw(index => { const on = Math.min(1, Math.max(0, (time - .25 - index * .32) / .7)); if (on < 1) done = false; return 1 - (1 - on) ** 3; }); if (!done) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
   function paint(journeys) {
-    const node = document.querySelector('.sky-map');
+    const node = document.querySelector('.night-map');
     watcher?.disconnect();
     if (!node) return;
-    Cover.load().then(shapes => { if (!node.isConnected) return; watcher = new ResizeObserver(() => draw(node, journeys, shapes)); watcher.observe(node); });
+    Promise.all([Cover.load(), loadCountryCities('BR'), document.fonts?.load("600 15px 'DM Sans'")]).then(([shapes, places]) => {
+      if (!node.isConnected) return;
+      const cities = (places?.states || []).flatMap(uf => uf.cities).filter(city => Number.isFinite(city.lat) && Number.isFinite(city.lng) && city.lng < -34);
+      let draw = null;
+      watcher = new ResizeObserver(() => {
+        if (!node.clientWidth) return;
+        draw = scene(node, journeys, shapes, cities);
+        if (seen || matchMedia('(prefers-reduced-motion: reduce)').matches) { draw(() => 1); return; }
+        draw(() => 0);
+        const eye = new IntersectionObserver(([entry]) => { if (!entry.isIntersecting) return; eye.disconnect(); if (seen) return; seen = true; play(draw, node); }, { threshold: .45 });
+        eye.observe(node);
+      });
+      watcher.observe(node);
+    });
   }
-  return { ALL, PLACES, REGIONS, count, markup, paint };
+  return { ALL, count, markup, paint };
 })();
 if (typeof module !== 'undefined') module.exports = { Capitals };

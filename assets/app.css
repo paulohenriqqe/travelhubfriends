@@ -1264,34 +1264,50 @@ input:focus-visible + .knob { outline: 2px solid var(--blue-2); outline-offset: 
 .steps { display: grid; gap: 18px; padding: 8px 0; }
 .steps li { display: flex; align-items: center; gap: 14px; }
 .steps small { display: block; color: var(--muted); }
-/* ---- The capitals as a night sky ---- */
-.sky { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 620px); align-items: center; gap: 24px; margin-top: 20px; padding: 28px 28px 28px 44px; border-radius: 26px; background: var(--navy); color: #dcebf5; }
-.sky-count { font-size: 20px; }
-.sky-count b { display: block; color: var(--white); font: 400 96px/.95 var(--serif); }
-.sky ul { display: grid; gap: 14px; padding-top: 30px; }
-.sky li { display: grid; align-content: start; grid-template-columns: 1fr auto; gap: 6px 12px; max-width: 300px; }
-.sky li b { grid-row: 1; grid-column: 2; font-weight: 400; color: #b9d3e6; font-variant-numeric: tabular-nums; }
-.sky li p { display: flex; flex-wrap: wrap; grid-column: 1 / -1; gap: 0 14px; }
-.sky li button { padding: 3px 0; border: 0; background: none; color: #fff6dc; font: 600 16px/1.4 'DM Sans', sans-serif; text-align: left; }
-.sky li button:hover { text-decoration: underline; text-underline-offset: 4px; }
-.sky li .next { color: #ffb27d; }
-.sky-map { width: 100%; aspect-ratio: 1; }
-.sky-map svg { display: block; overflow: visible; }
-.sky-map .land { fill: #14405f; stroke: #14405f; stroke-width: 1.5; stroke-linejoin: round; }
-.sky-map .trail { fill: none; stroke: #a9cfe6; stroke-width: 1.2; opacity: .75; }
-.sky-map .trail.next { stroke: var(--orange); stroke-dasharray: 3 5; opacity: 1; }
-.sky-map .hit { fill: transparent; }
-.sky-map .dark { fill: #6f93af; }
-.sky-map .glow { fill: #ffe9b0; opacity: .2; }
-.sky-map .lit { fill: #fff6dc; }
-.sky-map path.next { fill: var(--orange); }
-.sky-map text { fill: var(--white); font-family: 'DM Sans', sans-serif; font-weight: 600; paint-order: stroke; stroke: var(--navy); stroke-width: 3; stroke-linejoin: round; pointer-events: none; }
-.sky-map text.next { fill: #ffc49b; }
-.sky-map g[role] { cursor: pointer; }
-.sky-map g:focus-visible { outline: 0; }
-.sky-map g:hover .glow, .sky-map g:focus-visible .glow { opacity: .5; }
-@media (max-width: 1000px) { .sky { grid-template-columns: minmax(0, 1fr); padding: 28px 24px; } .sky ul { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); } }
-@media (max-width: 768px) { .sky { gap: 16px; padding: 24px 14px 18px; border-radius: 20px; } .sky-side { padding: 0 8px; } .sky-count b { display: inline; font-size: 64px; } .sky ul { padding-top: 16px; } }
+/* ---- The capitals as lights at night ---- */
+.night { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); align-items: center; gap: 12px; margin-top: 20px; padding: 26px 26px 26px 44px; border-radius: 26px; background: #08243a; color: #dcebf5; }
+.night-count { font-size: 20px; }
+.night-count b { display: block; color: #fff1cf; font: 400 128px/.9 var(--serif); }
+.night-next { padding-top: 22px; color: #ffb27d; font-size: 18px; }
+.night-map { display: block; width: 100%; height: 640px; }
+@media (max-width: 1000px) { .night { grid-template-columns: minmax(0, 1fr); padding: 26px 24px; } .night-map { height: min(640px, 92vw); } .night-next span { white-space: nowrap; } }
+@media (max-width: 768px) { .night { padding: 24px 14px 14px; border-radius: 20px; } .night-side { padding: 0 8px; } .night-count b { display: inline; margin-right: 10px; font-size: 72px; } .night-next { padding-top: 6px; } .night-map { height: 74vw; } }
+/* ---- The video of the moments ---- */
+.retro-video { min-height: 44px; }
+.video-box { width: min(980px, calc(100% - 32px)); max-width: none; height: min(820px, calc(100dvh - 32px)); max-height: none; margin: auto; padding: 0; overflow: hidden; border: 0; border-radius: 24px; background: var(--white); }
+.video-box[open] { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+.video-stage { height: 100%; aspect-ratio: 9 / 16; min-height: 0; background: #c9e8f2; }
+.video-stage canvas, .video-stage video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.video-side { display: flex; flex-direction: column; gap: 14px; min-height: 0; padding: 22px 26px 24px; }
+.video-side header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.video-side h2 { font-size: 28px; }
+.video-home { flex: none; padding: 8px 14px; border: 1px solid var(--line); border-radius: 14px; }
+.video-ways { flex: 1; min-height: 0; margin-right: -12px; padding-right: 12px; overflow-y: auto; }
+.video-ways li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.video-ways .row-text { min-width: 0; }
+.video-ways small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.video-way { display: flex; flex: none; }
+.video-way button { display: grid; place-items: center; width: 40px; height: 44px; border-radius: 10px; color: #6a7a89; }
+.video-way button:hover { background: var(--sky); }
+.video-way [aria-pressed="true"] { background: var(--navy); color: var(--white); }
+.video-way svg { width: 20px; height: 20px; }
+.video-side footer { display: grid; gap: 8px; }
+.video-side footer .link { justify-content: center; }
+.video-side footer p { color: var(--muted); text-align: center; }
+.video-wait { display: grid; flex: 1; align-content: center; gap: 14px; font-size: 18px; }
+.video-left { color: var(--muted); font-size: var(--text); font-variant-numeric: tabular-nums; }
+.video-side a.button { text-decoration: none; }
+@media (max-width: 768px) {
+  .video-box { width: 100%; height: 100dvh; border-radius: 0; }
+  .video-box[open] { grid-template: 44dvh minmax(0, 1fr) / minmax(0, 1fr); }
+  .video-box:has(.video-wait)[open] { grid-template-rows: minmax(0, 1fr) auto; }
+  .video-stage { position: relative; width: 100%; aspect-ratio: auto; background: var(--navy); }
+  .video-stage canvas, .video-stage video { position: absolute; inset: 0; }
+  .video-side { padding: 14px 16px calc(16px + env(safe-area-inset-bottom)); }
+  .video-side h2 { font-size: 22px; }
+  .video-way button { width: 36px; }
+  .retro-video { width: 100%; }
+}
 /* ---- From the retrospective to the list and back ---- */
 .grow-cells button { display: grid; place-items: center; width: 100%; padding: 0; border: 0; font: 700 13px/1.15 'DM Sans', sans-serif; }
 .grow-cells button:hover { box-shadow: 0 0 0 2px var(--white), 0 0 0 4px var(--navy); }

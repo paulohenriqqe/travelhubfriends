@@ -21,7 +21,7 @@ const Cover = (() => {
     return items.map(({ x, y, r, w, h }, own) => {
       if (!w) return null;
       // On the place itself first, when it has no dot.
-      const gap = r + 4, spots = [...(r ? [] : [[x - w / 2, y - h / 2]]), [x - w / 2, y - gap - h], [x + gap, y - h / 2], [x - gap - w, y - h / 2], [x - w / 2, y + gap], [x - w / 5, y + gap]];
+      const gap = r + 4, spots = [...(r ? [] : [[x - w / 2, y - h / 2]]), [x - w / 2, y - gap - h], [x + gap, y - h / 2], [x - gap - w, y - h / 2], [x - w / 2, y + gap]];
       const spot = spots.find(([left, top]) => left > edge && top > edge && left + w < width - edge && top + h < height - edge
         && !taken.some(([a, b, c, d], index) => index !== own && left < c + 2 && left + w > a - 2 && top < d + 2 && top + h > b - 2));
       if (!spot) return null;
