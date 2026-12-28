@@ -1,6 +1,6 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-global.document={addEventListener(){}};
-const {Money}=require('../assets/social.js'),root=path.join(__dirname,'..');
+global.document={addEventListener(){}};global.TravelHubModel=require('../assets/journey-model.js');
+const {Money}=require('../assets/plan.js'),root=path.join(__dirname,'..');
 test('values are read as people write them',()=>{
  for(const [text,value] of [['1.250,50',1250.5],['1250,5',1250.5],['1250.50',1250.5],['1.250',1250],['R$ 80',80],['',0],['abc',null],['-5',null]])assert.equal(Money.read(text),value,text);
 });
