@@ -125,6 +125,13 @@ create table if not exists public.helpers (
 );
 create index if not exists helpers_helper on public.helpers (helper_id);
 
+-- Onde a pessoa morou em cada época, a de hoje primeiro: é de onde as viagens dela partem. Só ela lê.
+create table if not exists public.homes (
+  user_id    uuid primary key references public.profiles (id) on delete cascade,
+  places     jsonb not null check (jsonb_typeof(places) = 'array' and octet_length(places::text) <= 8000),
+  updated_at timestamptz not null default now()
+);
+
 -- Momentos para os quais alguém com conta foi chamado e ainda não respondeu. Só entra em trip_members quem aceita.
 -- Quem recusa fica marcado, para não ser chamado de novo sem alguém pedir.
 create table if not exists public.pending (
@@ -827,6 +834,35 @@ begin
   else delete from public.profile_hidden where owner_id = auth.uid() and user_id = p_user; end if;
 end $$;
 
+-- Guarda onde morei. "since" é ano-mês ou só o ano, do mais novo para o mais antigo; o mais antigo não tem. A cidade de hoje vai para o perfil.
+create or replace function public.save_homes(p_places jsonb)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  me uuid := auth.uid();
+  one jsonb;
+  before text := '9999';
+  place integer := 0;
+  total integer;
+begin
+  if me is null then raise exception 'login_required'; end if;
+  if jsonb_typeof(p_places) is distinct from 'array' or jsonb_array_length(p_places) not between 1 and 20 then raise exception 'bad_home'; end if;
+  total := jsonb_array_length(p_places);
+  for one in select value from jsonb_array_elements(p_places) loop
+    place := place + 1;
+    if char_length(btrim(coalesce(one ->> 'city', ''))) not between 1 and 60 or char_length(coalesce(one ->> 'region', '')) > 60 or char_length(coalesce(one ->> 'country', '')) not between 1 and 60
+      or jsonb_typeof(one -> 'lat') is distinct from 'number' or jsonb_typeof(one -> 'lng') is distinct from 'number'
+      or (one ->> 'lat')::numeric not between -90 and 90 or (one ->> 'lng')::numeric not between -180 and 180 then raise exception 'bad_home'; end if;
+    if place = total then
+      if coalesce(one ->> 'since', '') <> '' then raise exception 'bad_home'; end if;
+    elsif coalesce(one ->> 'since', '') !~ '^[12][0-9]{3}(-(0[1-9]|1[0-2]))?$' or one ->> 'since' >= before then raise exception 'bad_home';
+    end if;
+    before := one ->> 'since';
+  end loop;
+  insert into public.homes (user_id, places) values (me, p_places) on conflict (user_id) do update set places = excluded.places, updated_at = now();
+  one := p_places -> 0;
+  update public.profiles set city = left((one ->> 'city') || ', ' || case when one ->> 'country' = 'Brasil' and coalesce(one ->> 'region', '') <> '' then one ->> 'region' else one ->> 'country' end, 80) where id = me;
+end $$;
+
 -- Marca todos os meus avisos como lidos.
 create or replace function public.read_notices()
 returns void language sql security definer set search_path = '' as $$
@@ -872,7 +908,7 @@ grant usage on schema public to authenticated;
 grant select (id, name, start_date, end_date, journey, version, created_by, created_at) on public.trips to authenticated;
 -- Cidade e privacidade só saem pela função company(), que confere quem pergunta.
 grant select (id, display_name, avatar, created_at) on public.profiles to authenticated;
-grant select on public.trip_members, public.itinerary_items, public.people, public.trip_people, public.notices, public.helpers, public.pending to authenticated;
+grant select on public.trip_members, public.itinerary_items, public.people, public.trip_people, public.notices, public.helpers, public.pending, public.homes to authenticated;
 grant update (display_name, avatar, city, is_private) on public.profiles to authenticated;
 grant delete on public.trips, public.trip_members, public.itinerary_items, public.pending to authenticated;
 grant insert (trip_id, title, category, item_date, item_time, city, address, lat, lng, estimated_cost, is_shared, url, notes)
@@ -890,7 +926,7 @@ grant execute on function public.save_moment(uuid, jsonb, integer, text), public
   public.rename_person(uuid, text), public.read_notices(), public.company(), public.profile_moments(uuid), public.hide_profile(uuid, boolean),
   public.change_label(text, text[], text), public.person_link(uuid, uuid[], boolean), public.accept_invite(text),
   public.prepare_moments(uuid, jsonb), public.prepared_moments(), public.drop_prepared(uuid[]), public.keep_prepared(uuid[]), public.allow_helper(uuid, boolean),
-  public.pending_moments(), public.answer_pending(uuid[], uuid[]) to authenticated;
+  public.pending_moments(), public.answer_pending(uuid[], uuid[]), public.save_homes(jsonb) to authenticated;
 grant usage on schema public to anon;
 grant execute on function public.peek_invite(text) to anon, authenticated;
 
@@ -910,6 +946,7 @@ alter table public.person_invites  enable row level security; -- idem
 alter table public.prepared        enable row level security; -- idem
 alter table public.helpers         enable row level security;
 alter table public.pending         enable row level security;
+alter table public.homes           enable row level security;
 
 -- Perfis: o meu e o de quem viaja comigo.
 drop policy if exists "ver perfis do grupo" on public.profiles;
@@ -947,6 +984,11 @@ create policy "participantes veem os nomes" on public.trip_people for select to 
 drop policy if exists "ver as minhas autorizacoes" on public.helpers;
 create policy "ver as minhas autorizacoes" on public.helpers for select to authenticated
   using ((select auth.uid()) in (owner_id, helper_id));
+
+-- Onde morei: só eu.
+drop policy if exists "ver onde morei" on public.homes;
+create policy "ver onde morei" on public.homes for select to authenticated
+  using (user_id = (select auth.uid()));
 
 -- Pendentes: quem foi chamado e quem já está no momento veem; quem criou ou chamou desiste do chamado.
 drop policy if exists "ver pendentes" on public.pending;
