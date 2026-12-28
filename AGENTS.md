@@ -18,6 +18,9 @@ The screens come from TravelHub (`app_travelhub`) and follow the same rules. Wha
 - Photos are cut to 320px on the device and kept in `profiles.avatar`. Stamps (`Cover.stamp`) are one per UF or country, with the date of the first time.
 - One name per person, also in the stops: `TravelHubModel.normalize` splits joined names and `Social.tidy` saves the old ones again. Names are corrected and joined by `rename_person`.
 - Who goes to each city: everyone, unless the stop has `onlySome` and its own `travelers` (empty is only who made the moment). `TravelHubModel.normalize` drops the list when it says nothing. Somebody added in a city goes only there; added in Acompanhantes, everywhere. A shared cost is split by who is in its city (`sharers`). This never changes who sees the moment: it is always seen whole.
+- Tags and artists are organised in `#perfil/tags`: change the name, delete, or put another in the place, in all of the owner's moments at once (`change_label`). The tag `Conexão` is a mark of the route and never appears there.
+- Faces (`face`): photo or two letters, in one of five colours that is always the same for the same person. In Conexões they stand without boxes, with room between them.
+- A `select` keeps its native behaviour; its open list is drawn by CSS (`appearance: base-select`) only with a mouse. Phones open their own list.
 - Any new rule of who sees what goes in the database (RLS or a function), not only on the screen.
 - `Panel` in `assets/social.js` is the window for forms and people; `Sheet` is for choices from a list.
 - The street map is only in the plan of a moment. Address search only by a tap on "Achar no mapa", at most one per second.
