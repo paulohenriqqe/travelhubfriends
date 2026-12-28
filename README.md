@@ -44,7 +44,8 @@ Quando o `supabase/schema.sql` mudar, abra o **SQL Editor** do Supabase, cole o 
 | `assets/reach.js` | Quanto do Brasil (27 UFs) e do mundo (195 países) |
 | `assets/capitals.js` | As cidades visitadas acesas no mapa à noite |
 | `assets/ways.js` | Como foi a ida, as paradas e a volta de cada momento |
-| `assets/videos.js` | A janela que faz os vídeos, gravados no próprio navegador |
+| `assets/videos.js` | A janela que faz os vídeos, quadro a quadro, no próprio navegador |
+| `assets/mp4.js` | Junta os quadros num arquivo MP4 |
 | `assets/trip-video.js` | O vídeo dos momentos, no globo |
 | `assets/show-video.js` | O vídeo dos shows |
 | `assets/globe.js` | O globo com imagens de satélite da NASA (Blue Marble, domínio público) |
