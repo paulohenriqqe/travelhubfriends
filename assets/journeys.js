@@ -195,7 +195,7 @@ const Journeys = (() => {
     const lead=closing?(late?'Já aconteceu?':'Já terminou?'):planned && count?`<b>${count[0]}</b> ${count[1]}`:mark.tag?mark.tag[0].toUpperCase()+mark.tag.slice(1):facts.length<2 && count?`<b>${count[0]}</b> ${count[1]}`:'';
     $('view-trip').innerHTML=`<div class="trip ${j.status}">
       <button type="button" class="round trip-back" onclick="Pages.back()" aria-label="Voltar">${icon('arrow-left')}</button>${mine?`<button type="button" class="round trip-edit" data-journey-action="edit" data-id="${esc(j.id)}" aria-label="Editar momento">${icon('pencil')}</button>`:''}
-      <header class="trip-head"><span class="moment-icon">${icon(tripIcon(j))}</span><h2>${esc(j.name)}</h2>${where?`<p>${esc(where)}</p>`:''}</header>
+      <header class="trip-head"><span class="moment-icon">${icon(tripIcon(j))}</span><h2>${esc(j.name)}</h2>${where?`<p>${esc(where)}</p>`:''}${j.secret?`<p class="secret-tag">${icon('lock')}Em sigilo</p>`:''}</header>
       ${facts.length>1?`<div class="trip-facts">${facts.join('')}</div>`:''}
       <aside class="trip-box">${lead?`<p class="trip-lead${closing?' ask':''}">${lead}</p>`:''}<div class="trip-dates">${!j.startDate || (j.endDate && j.endDate!==j.startDate)?`${date('Ida',j.startDate)}${date('Volta',j.endDate)}`:date('Dia',j.startDate)}</div>
         ${closing?button('Concluir momento','complete',j.id,'button'):''}${mine?`<button type="button" class="button${closing?' outlined':''} trip-change" data-journey-action="edit" data-id="${esc(j.id)}">${icon('pencil')}Editar momento</button>`:''}</aside>
@@ -245,7 +245,7 @@ const Journeys = (() => {
     $('j-editor-mode').innerHTML=existing?'':`<input type="hidden" id="j-create-status"><div class="segmented" role="group" aria-label="Situação"><button type="button" data-journey-action="set-status" data-id="planejada">${icon('plane-takeoff')}Vai acontecer</button><button type="button" data-journey-action="set-status" data-id="concluida">${icon('circle-check')}Já aconteceu</button></div>`;
     if(!existing)setStatus(form.status);
     $('save-plan-btn').innerHTML=`${icon('check')}${status==='concluida' && existing?.status==='planejada'?'Concluir momento':'Salvar momento'}`;
-    $('j-editor-notes').value=form.itinerary.notes || '';
+    $('j-editor-notes').value=form.itinerary.notes || '';$('j-secret').checked=form.secret===true;
     updatePeriodSummary();renderPeople();
     refreshIcons();
     switchView('journey-editor');
@@ -336,6 +336,7 @@ const Journeys = (() => {
       return result;
     });
     j.itinerary=M.clone(state.currentPlanDraftItinerary || j.itinerary);j.itinerary.notes=$('j-editor-notes').value;
+    if($('j-secret').checked)j.secret=true;else delete j.secret;
     return j;
   }
   function editorDirty() {
@@ -406,7 +407,7 @@ const Journeys = (() => {
           <div class="city-blocks" id="plan-city-blocks"></div>
           <button type="button" class="add-city-btn" id="plan-add-city-btn"><i data-lucide="map-pin-plus"></i>Adicionar cidades</button>
         </div>
-        <div id="journey-editor-side" class="panel">${heading('info','Detalhes')}<div id="j-people" class="rows"></div><label class="j-notes journey-field-notes">Anotações<textarea id="j-editor-notes" class="control" rows="3"></textarea></label></div>
+        <div id="journey-editor-side" class="panel">${heading('info','Detalhes')}<div id="j-people" class="rows"></div><label class="j-notes journey-field-notes">Anotações<textarea id="j-editor-notes" class="control" rows="3"></textarea></label><label class="check-line"><input type="checkbox" id="j-secret"><span class="knob" aria-hidden="true"></span><span class="row-text"><strong>Em sigilo</strong><small>Só vê quem você convidar para este momento</small></span></label></div>
       </div>
       <div id="journey-editor-footer" class="journey-editor-footer">
         <div id="plan-message"></div>

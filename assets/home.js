@@ -66,14 +66,15 @@ function flagOf(journey) {
   const { tag, tone = 'soon' } = Journeys.tag(journey), [day, of] = tag === 'agora' ? countOf(journey) || [] : [];
   return tag ? `<span class="flag ${tone}">${escapeHtml(day && of !== 'é o dia' ? `${day} ${of}` : day ? 'é hoje' : tag)}</span>` : '';
 }
+const secretMark = journey => journey.secret ? `<span class="secret-mark" title="Em sigilo">${icon('lock')}<span class="sr-only">Em sigilo</span></span>` : '';
 /* A moment as a card. In the Home (map) its cities on the map come first; elsewhere only its icon and its name, large. */
 function momentCard(journey, { year = false, map = false } = {}) {
   const when = !journey.startDate ? '' : year ? formatDateRange(journey.startDate, journey.endDate) : shortPeriod(journey.startDate, journey.endDate);
   const days = journey.startDate && journey.status !== 'planejada' ? TravelHubModel.travelDays(journey) : 0, where = journey.locations.length ? placeText(journey) : 'Destino a definir';
   const open = `data-journey-action="detail" data-id="${escapeHtml(journey.id)}"`, line = text => text ? `<small>${escapeHtml(text)}</small>` : '';
-  if (!map) return `<button type="button" class="ticket ${journey.status}" ${open}><span class="moment-icon">${icon(tripIcon(journey))}</span>${flagOf(journey)}<strong>${escapeHtml(journey.name)}</strong><span class="ticket-text">${line(where)}${line([when, days > 1 ? `${days} dias` : ''].filter(Boolean).join(', '))}</span></button>`;
+  if (!map) return `<button type="button" class="ticket ${journey.status}" ${open}><span class="moment-icon">${icon(tripIcon(journey))}</span>${flagOf(journey)}<strong>${secretMark(journey)}${escapeHtml(journey.name)}</strong><span class="ticket-text">${line(where)}${line([when, days > 1 ? `${days} dias` : ''].filter(Boolean).join(', '))}</span></button>`;
   const drawn = journey.locations.some(stop => stop.lat !== null && stop.lng !== null);
-  return `<button type="button" class="card ${journey.status}" ${open}><span class="card-picture">${drawn ? `<span class="cover-map" data-cover="${escapeHtml(journey.id)}" aria-hidden="true"></span>` : ''}${flagOf(journey)}<span class="card-icon${drawn ? '' : ' alone'}">${icon(tripIcon(journey))}</span></span><span class="card-text"><strong>${escapeHtml(journey.name)}</strong>${line(where)}${line(when)}</span></button>`;
+  return `<button type="button" class="card ${journey.status}" ${open}><span class="card-picture">${drawn ? `<span class="cover-map" data-cover="${escapeHtml(journey.id)}" aria-hidden="true"></span>` : ''}${flagOf(journey)}<span class="card-icon${drawn ? '' : ' alone'}">${icon(tripIcon(journey))}</span></span><span class="card-text"><strong>${secretMark(journey)}${escapeHtml(journey.name)}</strong>${line(where)}${line(when)}</span></button>`;
 }
 const heading = (iconName, text, link = '') => `<div class="panel-head"><h2>${icon(iconName)}${escapeHtml(text)}</h2>${link}</div>`;
 

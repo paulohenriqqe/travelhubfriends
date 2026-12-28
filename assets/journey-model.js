@@ -94,6 +94,7 @@ var TravelHubModel = (() => {
       return l;
     });
     if (j.status === 'concluida' && (!j.startDate || !j.locations.length)) throw new Error('Para concluir, informe a data inicial e pelo menos uma cidade.');
+    if (j.secret !== true) delete j.secret;
     j.itinerary = j.itinerary || {days: [], slots: {}, notes: ''};
     return j;
   }

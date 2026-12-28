@@ -33,11 +33,11 @@ async function loadJourneyData(only) {
   ]);
   return { journeys: trips.map(row => journeyFromRow(row, members, tagged.filter(item => item.people), Account.me())) };
 }
-/* Who I share moments with (name, photo and city) and what they did since I last looked. */
+/* Who I share moments with (name, photo and, when they let me see it, city) and what they did since I last looked. */
 async function loadCompany() {
   const db = Account.db();
   const [profiles, notices] = await Promise.all([
-    allRows(() => db.from('profiles').select('id, display_name, avatar, city').order('id')),
+    Account.run(db.rpc('company')),
     allRows(() => db.from('notices').select('id, kind, trip_id, actor_id, actor_name, amount, created_at, read_at').order('created_at', { ascending: false }).order('id'))
   ]);
   return { profiles, notices };
