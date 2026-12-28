@@ -185,7 +185,7 @@ function buildPlaces() {
     add("cities", `${countryKey(stop.country)}|${cityKey(stop.region)}|${cityKey(stop.city)}`, placeLabel(stop));
   }));
   // A whole trip in one country has all its days there, even when nobody said the days of each city.
-  places.countries.forEach(item => { item.days = [...item.stays, ...item.passes].reduce((sum, journey) => sum + (journey.locations.every(stop => countryKey(stop.country) === item.key) ? TravelHubModel.travelDays(journey) : journey.locations.filter(stop => countryKey(stop.country) === item.key).reduce((days, stop) => days + (TravelHubModel.destinationDays(journey, stop) || 0), 0)), 0); });
+  places.countries.forEach(item => { item.days = [...new Set([...item.stays, ...item.passes])].reduce((sum, journey) => sum + (journey.locations.every(stop => countryKey(stop.country) === item.key) ? TravelHubModel.travelDays(journey) : journey.locations.filter(stop => countryKey(stop.country) === item.key).reduce((days, stop) => days + (TravelHubModel.destinationDays(journey, stop) || 0), 0)), 0); });
   Object.values(places).forEach(level => level.forEach(item => {
     item.connection = !item.stays.size && item.passes.size > 0;
     item.trips = [...(item.stays.size ? item.stays : item.passes)]; item.plans = [...item.plans];
