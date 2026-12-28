@@ -8,13 +8,13 @@
 <meta property="og:title" content="TravelHub Friends">
 <meta property="og:description" content="Os momentos de vocês, no mesmo mapa.">
 <meta property="og:image" content="https://paulohenriqqe.github.io/travelhubfriends/icons/icon-512.png">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha512-Zcn6bjR/8RZbLEpLIeOwNtzREBAJnUKESxces60Mpoj+2okopSAcSUIUOseddDm0cxnGQzxIR7vJgsLZbdLE3w==" crossorigin="anonymous">
 <script defer src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha512-BwHfrr4c9kmRkLw6iXFdzcdWV/PGkVgiIyIWLLlTSXzWQzxuSg4DiQUCpauz/EWjgk5TYQqX/kvn9pG1NpYfqg==" crossorigin="anonymous"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha256-TsO36HseQcOxHmL/OloGa7jzXMGKnwbql+A+1YlSt4I=" crossorigin="anonymous"></script>
 <meta name="theme-color" content="#ffffff">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -25,7 +25,7 @@
 <main id="login" class="login"></main>
 <div class="app-shell">
   <nav class="nav" aria-label="Principal">
-    <button type="button" class="brand" onclick="switchView('dashboard')" title="Ir para o início"><img src="icons/icon-192.png" alt="">TravelHub Friends</button>
+    <button type="button" class="brand" data-go="dashboard" title="Ir para o início"><img src="icons/icon-192.png" alt="">TravelHub Friends</button>
     <button type="button" class="nav-item active" data-view="dashboard"><i data-lucide="house"></i><span>Início</span></button>
     <button type="button" class="nav-item" data-view="journeys"><i data-lucide="tickets"></i><span>Momentos</span></button>
     <button type="button" class="nav-item" data-view="map"><i data-lucide="map"></i><span>Mapa</span></button>
@@ -36,9 +36,9 @@
 
   <main class="main">
     <header class="topbar">
-      <h1><button type="button" onclick="switchView('dashboard')" title="Ir para o início"><span class="page-icon" id="page-icon" aria-hidden="true"><img src="icons/icon-192.png" alt=""></span><span id="page-title"><span class="on-computer">Início</span><span class="on-phone">TravelHub Friends</span></span></button></h1>
+      <h1><button type="button" data-go="dashboard" title="Ir para o início"><span class="page-icon" id="page-icon" aria-hidden="true"><img src="icons/icon-192.png" alt=""></span><span id="page-title"><span class="on-computer">Início</span><span class="on-phone">TravelHub Friends</span></span></button></h1>
       <button type="button" class="sync" id="sync-pill" data-journey-action="refresh"><span id="sync-text" role="status">Carregando</span><i data-lucide="refresh-cw" aria-hidden="true"></i></button>
-      <button type="button" class="button topbar-new" onclick="Journeys.open()" aria-label="Novo momento"><i data-lucide="plus"></i>Novo momento</button>
+      <button type="button" class="button topbar-new" data-go="editor" aria-label="Novo momento"><i data-lucide="plus"></i>Novo momento</button>
       <button type="button" class="icon-button bell" id="notices-button" data-social="notices" aria-label="Avisos" title="Avisos"><i data-lucide="bell"></i><b></b></button>
       <button type="button" class="account" id="account-button" data-social="profile" data-id="" aria-label="Perfil" title="Perfil"></button>
     </header>
