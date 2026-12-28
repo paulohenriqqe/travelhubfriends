@@ -10,8 +10,9 @@ O TravelHub para usar em grupo: os mesmos momentos, mapa e calendário, com logi
 - Os momentos ficam no Supabase. Cada pessoa só vê os momentos de que participa.
 - **Nome fixo e conta:** os acompanhantes de um momento são nomes fixos. Ao convidar um deles, quem abre o link passa a ser aquela pessoa, e aparecem o nome fixo e a conta.
 - Entrar por um convite abre **só aquele momento**. Os outros em que o nome aparece só são liberados quando você toca em *Mostrar*.
-- **Perfil, conexões e avisos:** o botão redondo abre o seu perfil, com carimbos e as pessoas dos seus momentos; o sino mostra o que os outros fizeram. Os avisos aparecem dentro do app, não chegam como notificação no celular.
+- **Perfil, conexões e avisos:** o botão redondo abre o seu perfil, com quanto do Brasil e do mundo você já fez e as pessoas dos seus momentos; o sino mostra o que os outros fizeram. Os avisos aparecem dentro do app, não chegam como notificação no celular.
 - **Só em parte da viagem:** ao editar o momento, toque numa cidade e em *Quem vai*. Os custos daquela cidade são divididos só entre quem está nela. Quem tem conta continua vendo o momento inteiro.
+- **Retrospectiva:** todos os anos lado a lado (dias, artistas, tags e UFs novas) e, dentro de cada ano, só o que teve naquele ano.
 - **Tags e artistas:** em *Perfil > Tags* dá para mudar o nome, apagar ou trocar por outra em todos os seus momentos de uma vez.
 - **Privacidade:** a conta nasce privada: cada pessoa vê só os momentos em que está. Quem abrir a conta mostra um resumo (nome, datas e cidades) só para quem está ligado a ela. Um momento **em sigilo** nunca aparece nesse resumo nem no *Mostrar todos*.
 - **Nomes repetidos:** na página da pessoa, *Corrigir nome* muda em todos os momentos e junta duas pessoas que são a mesma.
@@ -40,6 +41,8 @@ Quando o `supabase/schema.sql` mudar, abra o **SQL Editor** do Supabase, cole o 
 | `assets/account.js` | Login, convites abertos por link e início do app |
 | `assets/journey-source.js` | Ler e gravar os momentos no Supabase |
 | `assets/social.js` | Pessoas, convites, roteiro, custos e cópias |
+| `assets/reach.js` | Quanto do Brasil (27 UFs) e do mundo (195 países) |
+| `assets/retro.js` | Retrospectiva: os anos e cada ano |
 | `assets/` (o resto) | As telas do TravelHub |
 | `sw.js`, `manifest.json`, `icons/` | Instalar e abrir sem internet |
 | `supabase/schema.sql` | Tabelas, permissões e segurança (RLS) |

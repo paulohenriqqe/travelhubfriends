@@ -9,7 +9,7 @@ const APP = [
   'assets/account.js', 'assets/app.js', 'assets/calendar.js', 'assets/cities-pt.js',
   'assets/city-search.js', 'assets/cover.js', 'assets/holidays.js', 'assets/home.js', 'assets/icons.js',
   'assets/journey-model.js', 'assets/journey-period.js', 'assets/journey-route.js', 'assets/journey-source.js', 'assets/journeys.js',
-  'assets/map-look.js', 'assets/pages.js', 'assets/pickers.js', 'assets/route-editor.js', 'assets/social.js',
+  'assets/map-look.js', 'assets/pages.js', 'assets/pickers.js', 'assets/reach.js', 'assets/retro.js', 'assets/route-editor.js', 'assets/social.js',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 // Mapas do TravelHub, no mesmo endereço: guardados para o Mapa abrir sem internet.
 const SHARED = ['cover.json', 'world-countries.geojson', 'brazil-states.geojson'].map(name => `../app_travelhub/assets/geo/${name}`);
