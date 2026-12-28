@@ -23,7 +23,7 @@ const Journeys = (() => {
     populateListsFromTrips(state.trips);
     state.loaded.trips=true;state.loaded.plans=true;state.errors.trips='';state.errors.plans='';
     renderAll(); render();if(state.activeView==='trip')renderTrip();if(state.activeView==='calendar')Calendar.render();Pages.loaded();
-    if(persist)Cache.write('moments',records);Social.renderImport();Social.redraw();
+    if(persist)Cache.write('moments',records);Social.renderImport();Social.redraw();Retro.redraw();
   }
   const cityNames=createCityNames(CITIES_PT);
   /* A stop saved without its position takes the one of the city list, never a guess inside the state. */
@@ -76,8 +76,8 @@ const Journeys = (() => {
     return {tag:(j.endDate || j.startDate)<now?(owns(j)?'falta concluir':'já passou'):'agora'};
   }
   function show(filters={}) {
-    filter=filters.status || '';year=filters.year || '';country='';tagFilter='';query='';order=filters.order || 'recent';
-    $('j-search').value='';$('j-sort').value=order;facetRecords=null;
+    filter=filters.status || '';year=filters.year || '';country='';tagFilter=filters.tag || '';query=filters.query || '';order=filters.order || 'recent';
+    $('j-search').value=query;$('j-sort').value=order;facetRecords=null;
     render();switchView('journeys');
   }
   function tripWords(value) {

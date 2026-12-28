@@ -1,7 +1,7 @@
 /* Every screen is a page: the browser's back button and the phone's back gesture work, and #mapa, #momentos and #momento/id open directly (the old #viagens and #viagem/id too). */
 const Pages = (() => {
-  const names = { dashboard: '', journeys: 'momentos', map: 'mapa', calendar: 'calendario', trip: 'momento', 'journey-editor': 'editar', profile: 'perfil', person: 'pessoa', notices: 'avisos' };
-  const looks = { dashboard: ['Início', 'house'], journeys: ['Momentos', 'camera'], map: ['Mapa', 'map'], calendar: ['Calendário', 'calendar-days'], trip: ['Momento', 'route'], profile: ['Perfil', 'circle-user-round'], person: ['Pessoa', 'users'], notices: ['Avisos', 'bell'] };
+  const names = { dashboard: '', journeys: 'momentos', map: 'mapa', calendar: 'calendario', trip: 'momento', 'journey-editor': 'editar', profile: 'perfil', person: 'pessoa', notices: 'avisos', retro: 'retrospectiva' };
+  const looks = { dashboard: ['Início', 'house'], journeys: ['Momentos', 'camera'], map: ['Mapa', 'map'], calendar: ['Calendário', 'calendar-days'], trip: ['Momento', 'route'], profile: ['Perfil', 'circle-user-round'], person: ['Pessoa', 'users'], notices: ['Avisos', 'bell'], retro: ['Retrospectiva', 'sparkles'] };
   const trail = [{ view: 'dashboard', id: '', scroll: 0 }];
   let at = 0, moving = false, ignore = 0, wanted = '';
   const scroller = () => document.querySelector('.content');
@@ -36,6 +36,7 @@ const Pages = (() => {
     try {
       if (page.view === 'trip' && Journeys.find(page.id)) Journeys.detail(page.id);
       else if (['profile', 'person', 'notices'].includes(page.view)) Social.open(page.view, page.id);
+      else if (page.view === 'retro') Retro.open(page.id);
       else switchView(page.view in looks && page.view !== 'trip' ? page.view : 'journeys');
     } finally { moving = false; }
     scroller().scrollTop = page.scroll;
@@ -65,6 +66,7 @@ const Pages = (() => {
     if (name === 'perfil') Social.open('profile', id);
     if (name === 'pessoa' && id) Social.open('person', decodeURIComponent(id));
     if (name === 'avisos') Social.open('notices');
+    if (name === 'retrospectiva') Retro.open(id);
     if (['momento', 'viagem'].includes(name) && id) { wanted = decodeURIComponent(id); loaded(); }
   }
   /* A trip opened by its address waits for the data. */

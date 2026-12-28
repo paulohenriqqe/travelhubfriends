@@ -16,7 +16,9 @@ const TRIP_ICONS = [
   [/\b(hopi|carrero|disney|parque|parques)\b/, 'ferris-wheel'], [/\b(carnaval|reveillon|festa|bloco|ano novo)\b/, 'party-popper'],
   [/\baniversario\b/, 'cake'], [/\b(casamento|lua de mel)\b/, 'heart'], [/\b(trabalho|congresso|reuniao)\b/, 'briefcase'],
   [/\b(acampamento|camping)\b/, 'tent-tree'], [/\b(neve|esqui|ski)\b/, 'snowflake'], [/\b(trilha|serra|montanha|natureza|cachoeira|chapada)\b/, 'mountain'],
-  [/\b(praia|praias|litoral|ilha|mar)\b/, 'tree-palm']
+  [/\b(praia|praias|litoral|ilha|mar)\b/, 'tree-palm'],
+  [/\b(museu|museus|cultura|exposicao)\b/, 'landmark'], [/\b(igreja|igrejas|catedral)\b/, 'church'], [/\b(teatro|musical|musicais|peca)\b/, 'drama'],
+  [/\b(passeio|passeios)\b/, 'footprints'], [/\bfrio\b/, 'snowflake'], [/\bfamilia\b/, 'users'], [/\bferias\b/, 'sun']
 ];
 function tripIcon(journey) {
   const words = [journey.name, ...journey.tags].join(' ').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
