@@ -29,13 +29,13 @@ const Capitals = (() => {
       <canvas class="night-map" role="img" aria-label="Cidades visitadas no Brasil: ${escapeHtml(andList(lit.map(item => item.name)) || 'nenhuma ainda')}"></canvas></div>`;
   }
   /* The names of the coast stand in a column over the sea, pushed apart when their cities are too close; the others look for a free side. */
-  function names(stars, pen, type) {
-    const line = type * 1.32, side = stars.filter(star => COAST.includes(star.uf)).sort((a, b) => a.y - b.y), rows = side.map(star => star.y);
+  function names(all, pen, type) {
+    const stars = all.filter(star => star.uf), line = type * 1.32, side = stars.filter(star => COAST.includes(star.uf)).sort((a, b) => a.y - b.y), rows = side.map(star => star.y);
     for (let turn = 0; turn < 40; turn++) for (let i = 1; i < rows.length; i++) { const lack = line - (rows[i] - rows[i - 1]); if (lack > 0) { rows[i] += lack / 2; rows[i - 1] -= lack / 2; } }
     const list = side.map((star, i) => ({ star, x: star.x + type * .95 + Math.min(Math.abs(rows[i] - star.y), type * 1.4) * .8, y: rows[i], w: pen.measureText(star.name).width }));
-    const taken = [...stars.map(star => [star.x - 6, star.y - 6, star.x + 6, star.y + 6]), ...list.map(({ x, y, w }) => [x, y - line / 2, x + w, y + line / 2])];
+    const taken = [...all.map(star => [star.x - 6, star.y - 6, star.x + 6, star.y + 6]), ...list.map(({ x, y, w }) => [x, y - line / 2, x + w, y + line / 2])];
     stars.filter(star => !COAST.includes(star.uf)).forEach(star => {
-      const w = pen.measureText(star.name).width, spots = [[star.x - w / 2, star.y - type * 1.15], [star.x - w - type * .8, star.y], [star.x + type * .8, star.y], [star.x - w / 2, star.y + type * 1.2]];
+      const w = pen.measureText(star.name).width, spots = [[star.x - w / 2, star.y - type * 1.15], [star.x - w - type * .8, star.y], [star.x + type * .8, star.y], [star.x - w / 2, star.y + type * 1.2], [star.x - w - type * 1.6, star.y], [star.x - w - type * 1.6, star.y + type * .8]];
       const spot = spots.find(([x, y]) => x > 0 && !taken.some(([a, b, c, d]) => x < c && x + w > a && y - line / 2 < d && y + line / 2 > b)) || spots[0];
       list.push({ star, x: spot[0], y: spot[1], w }); taken.push([spot[0], spot[1] - line / 2, spot[0] + w, spot[1] + line / 2]);
     });
@@ -54,7 +54,7 @@ const Capitals = (() => {
     const land = new Path2D(), dots = cities.map(city => [x(city.lng), y(city.lat)]);
     shapes.filter(shape => shape.place.startsWith('BR-')).forEach(shape => shape.rings.forEach(({ points }) => { for (let i = 0; i < points.length; i += 2) land[i ? 'lineTo' : 'moveTo'](x(points[i]), y(points[i + 1])); land.closePath(); }));
     const stars = found.map(item => ({ ...item, x: x(item.lng), y: y(item.lat), reach: scale * (item.uf ? 1.35 : .55) }));
-    const labels = names(stars.filter(star => star.uf), pen, type), ground = Object.assign(document.createElement('canvas'), { width: node.width, height: node.height }), under = ground.getContext('2d');
+    const labels = names(stars, pen, type), ground = Object.assign(document.createElement('canvas'), { width: node.width, height: node.height }), under = ground.getContext('2d');
     under.scale(ratio, ratio);
     under.fillStyle = '#103955'; under.fill(land); under.strokeStyle = '#1b4a69'; under.lineWidth = .8; under.lineJoin = 'round'; under.stroke(land);
     const dot = width < 460 ? .8 : 1.1;

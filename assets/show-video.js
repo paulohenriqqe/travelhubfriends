@@ -64,7 +64,7 @@ const ShowVideo = (() => {
         const rows = []; let row = [], size = 0, y = 440;
         const sizeOf = artist => (artist.count >= 3 ? 124 : artist.count === 2 ? 92 : 58) * scale, close = () => { if (row.length) { y += size * 1.16; rows.push({ text: row.join('  •  '), y, size }); row = []; } };
         artists.forEach(artist => { const own = sizeOf(artist); pen.font = `${own > 64 ? 400 : 700} ${own}px ${own > 64 ? SERIF : SANS}`; if (own !== size || pen.measureText([...row, artist.name].join('  •  ')).width > 950) close(); size = own; row.push(artist.name); }); close();
-        if (y < 1270) { const rest = Math.min(120, (1270 - y) / 2); return layout.done = rows.map(one => ({ ...one, y: one.y + rest })); }
+        if (y < 1205) { const rest = Math.min(120, (1205 - y) / 2); return layout.done = rows.map(one => ({ ...one, y: one.y + rest })); }
         layout.done = null;
       }
       return layout.done = [];
