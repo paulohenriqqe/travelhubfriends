@@ -1,6 +1,6 @@
 /* Retrospectiva: all the years side by side and, inside, one year at a time. Only what has something to show is shown. */
 const Retro = (() => {
-  let year = '';
+  let year = '', every = false;
   const root = () => document.getElementById('view-retro'), esc = escapeHtml, key = TravelHubModel.key;
   const lived = () => Journeys.records().filter(journey => journey.status === 'concluida' && journey.startDate).sort((a, b) => a.startDate.localeCompare(b.startDate));
   const yearOf = journey => journey.startDate.slice(0, 4), daysOf = list => list.reduce((sum, journey) => sum + TravelHubModel.travelDays(journey), 0);
@@ -45,7 +45,7 @@ const Retro = (() => {
     if (!tags.length || columns.length < 2) return tags.length ? tagTiles(list, []) : '';
     const cell = (tag, of) => { const count = tag.list.filter(journey => yearOf(journey) === of).length; return `<td>${count ? `<button type="button" style="--dot:${Math.sqrt(count / max).toFixed(3)}" data-retro="tag" data-value="${esc(tag.name)}" data-year="${of}" data-tip="${esc(`${tag.name} em ${of}: ${andList(tag.list.filter(journey => yearOf(journey) === of).map(journey => journey.name))}`)}"><i></i><b>${count}</b></button>` : '<span aria-label="nenhum"></span>'}</td>`; };
     const line = (tag, index) => `<tr${index > 7 ? ' class="extra"' : ''}><th scope="row">${esc(tag.name)}</th>${columns.map(of => cell(tag, of)).join('')}</tr>`;
-    return part('O que mais teve', '', `<div class="bubbles-box"><table class="bubbles"><thead><tr><th><span class="sr-only">Tag</span></th>${columns.map(of => `<th scope="col">${of}</th>`).join('')}</tr></thead><tbody>${tags.map(line).join('')}</tbody></table></div>${tags.length > 8 ? `<button type="button" class="link" data-retro="more">Ver as ${tags.length} tags${icon('chevron-down')}</button>` : ''}`, 'Quantos momentos com cada tag, ano a ano.');
+    return part('O que mais teve', '', `<div class="bubbles-box"><table class="bubbles${every ? ' all' : ''}"><thead><tr><th><span class="sr-only">Tag</span></th>${columns.map(of => `<th scope="col">${of}</th>`).join('')}</tr></thead><tbody>${tags.map(line).join('')}</tbody></table></div>${tags.length > 8 && !every ? `<button type="button" class="link" data-retro="more">Ver as ${tags.length} tags${icon('chevron-down')}</button>` : ''}`, 'Quantos momentos com cada tag, ano a ano.');
   }
   /* 27 squares per year, always in the order the UFs were first seen: the new ones, the ones seen again that year and, in grey, the known ones left for another year. The years ahead come too. */
   function growth() {
@@ -62,7 +62,9 @@ const Retro = (() => {
       const all = visits.get(`${of}|${uf}`) || [], done = all.filter(journey => !soon(journey)), list = done.length ? done : all, first = order.get(uf) === of;
       const kind = !all.length ? 'idle' : done.length ? first ? 'been' : 'again' : first ? 'next' : 'back';
       shown.add(kind);
-      return `<i class="${kind}" data-tip="${esc(`${stateName(uf)}${all.length ? `, ${words[kind].toLowerCase()}: ${andList(list.map(journey => journey.name))}` : years().includes(of) ? ', não fui neste ano' : ', nada marcado neste ano'}`)}">${uf}${list.length > 1 ? `<small>${list.length}×</small>` : ''}</i>`;
+      if (kind === 'idle') return `<i class="idle" data-tip="${esc(stateName(uf))}, ${years().includes(of) ? 'não fui neste ano' : 'nada marcado neste ano'}">${uf}</i>`;
+      const tip = esc(`${stateName(uf)}, ${words[kind].toLowerCase()}`);
+      return `<button type="button" class="${kind}" data-retro="uf" data-value="${uf}" data-year="${of}" data-status="${done.length ? 'concluida' : 'planejada'}" data-tip="${tip}" aria-label="${tip}, ${plural(list.length, 'momento', 'momentos')}">${uf}${list.length > 1 ? `<small>${list.length}×</small>` : ''}</button>`;
     };
     const rows = columns.map(of => {
       const known = [...order].filter(([, year]) => year <= of).sort((a, b) => a[1].localeCompare(b[1])).map(([uf]) => uf), name = years().includes(of) ? `<button type="button" class="lane-year" data-retro="year" data-value="${of}">${of}</button>` : `<span class="lane-year">${of}</span>`;
@@ -70,9 +72,10 @@ const Retro = (() => {
     }).join('');
     return part('Minhas UFs, ano a ano', '', `<div class="grows">${rows}</div><p class="retro-legend">${Object.entries(words).filter(([kind]) => shown.has(kind)).map(([kind, text]) => `<span><i class="${kind}">${kind === 'idle' ? 'UF' : ''}</i>${text}</span>`).join('')}</p>`);
   }
+  function capitals() { const sky = Capitals.markup(Journeys.records()); return sky && part('Constelação das capitais', '', sky, 'As estrelas acesas são as capitais que você já visitou, ligadas na ordem em que você chegou em cada uma. Quanto maior, mais vezes.'); }
   function overview() {
     const list = lived();
-    return `${timeline()}${lineUp(list, 'Seu line-up')}${tagGrid(list)}${growth()}`;
+    return `${timeline()}${lineUp(list, 'Seu line-up')}${tagGrid(list)}${growth()}${capitals()}`;
   }
 
   /* ---- One year ---- */
@@ -120,16 +123,18 @@ const Retro = (() => {
     if (year && Journeys.ready() && !years().includes(year)) year = '';
     const some = Journeys.ready() && lived().length;
     root().innerHTML = `<div class="retro"><div class="retro-head"><h2>Retrospectiva</h2>${some ? chips() : ''}</div>${some ? year ? oneYear() : overview() : `<p class="empty">${Journeys.ready() ? 'Conclua um momento para a sua retrospectiva começar.' : 'Carregando…'}</p>`}</div>`;
-    refreshIcons();
+    refreshIcons(); Capitals.paint(Journeys.records());
   }
   document.addEventListener('click', event => {
     const target = event.target.closest('[data-retro]'), { retro: action, value } = target?.dataset || {};
     if (action === 'year') api.open(value);
+    if (action === 'capital') Journeys.show({ status: target.dataset.status, place: { uf: target.dataset.uf, city: value, name: value } });
+    if (action === 'uf') Journeys.show({ status: target.dataset.status, year: target.dataset.year, place: { uf: value, name: stateName(value) } });
     if (action === 'artist') Journeys.show({ query: value, year });
     if (action === 'tag') Journeys.show({ tag: value, year: target.dataset.year });
-    if (action === 'more') { root().querySelector('.bubbles').classList.add('all'); target.remove(); }
+    if (action === 'more') { every = true; root().querySelector('.bubbles').classList.add('all'); target.remove(); }
   });
-  document.addEventListener('keydown', event => { if (event.key === 'Enter' && event.target.matches?.('.ring path')) event.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+  document.addEventListener('keydown', event => { if (event.key === 'Enter' && event.target.matches?.('.ring path, .sky g')) event.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
   const api = {
     open(value = '') { year = value; render(); switchView('retro'); },
     current: () => year, latest: () => years().at(-1) || '',

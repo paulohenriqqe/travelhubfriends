@@ -8,6 +8,8 @@ const Pages = (() => {
   const same = (a, b) => a && a.view === b.view && a.id === b.id;
   const address = page => location.pathname + location.search + (page.id ? `#${names[page.view]}/${encodeURIComponent(page.id)}` : names[page.view] ? `#${names[page.view]}` : '');
   function leave() { if (!moving) trail[at].scroll = scroller().scrollTop; }
+  /* The page before this one: the list offers the way back to the retrospective it came from. */
+  function from() { document.body.dataset.from = trail[at - 1]?.view || ''; }
   /* Called after a page is on the screen. */
   function arrive(view, id = '') {
     document.body.dataset.page = view;
@@ -20,15 +22,15 @@ const Pages = (() => {
       refreshIcons();
     }
     document.querySelector('.nav-item[data-view="journeys"]').classList.toggle('active', view === 'journeys' || view === 'trip');
-    if (moving) return;
+    if (moving) { from(); return; }
     const page = { view, id, scroll: 0 };
     if (same(trail[at], page)) return;
     if (trail[at].view === 'journey-editor') {
       // The form is not a place to come back to.
-      if (same(trail[at - 1], page)) { at -= 1; ignore += 1; history.back(); scroller().scrollTop = trail[at].scroll; return; }
-      trail[at] = page; history.replaceState({ step: at }, '', address(page)); return;
+      if (same(trail[at - 1], page)) { at -= 1; ignore += 1; history.back(); scroller().scrollTop = trail[at].scroll; from(); return; }
+      trail[at] = page; history.replaceState({ step: at }, '', address(page)); from(); return;
     }
-    at += 1; trail.length = at; trail.push(page);
+    at += 1; trail.length = at; trail.push(page); from();
     history.pushState({ step: at }, '', address(page));
   }
   function show(view, id = '') {

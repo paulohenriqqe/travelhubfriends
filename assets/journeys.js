@@ -2,7 +2,7 @@
 const Journeys = (() => {
   let periodPicker;
   const M=TravelHubModel, labels={planejada:'Planejado',concluida:'Concluído',cancelada:'Cancelado'};
-  let records=[], facetRecords=null, filter='', query='', year='', country='', tagFilter='', order='recent', tripId='', editor=null, editorReturnView='dashboard', busy=false, error='', loaded=false, loading=false, deferredProject=false, revision=0;
+  let records=[], facetRecords=null, filter='', query='', year='', country='', tagFilter='', place=null, order='recent', tripId='', editor=null, editorReturnView='dashboard', busy=false, error='', loaded=false, loading=false, deferredProject=false, revision=0;
   const $=id=>document.getElementById(id), esc=value=>escapeHtml(value);
   const uuid=()=>crypto.randomUUID();
   const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
@@ -78,7 +78,7 @@ const Journeys = (() => {
     return {tag:(j.endDate || j.startDate)<now?(owns(j)?'falta concluir':'já passou'):'agora'};
   }
   function show(filters={}) {
-    filter=filters.status || '';year=filters.year || '';country='';tagFilter=filters.tag || '';query=filters.query || '';order=filters.order || 'recent';
+    filter=filters.status || '';year=filters.year || '';country='';tagFilter=filters.tag || '';query=filters.query || '';place=filters.place || null;order=filters.order || 'recent';
     $('j-search').value=query;$('j-sort').value=order;facetRecords=null;
     render();switchView('journeys');
   }
@@ -86,13 +86,15 @@ const Journeys = (() => {
     return String(value).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
   }
   function findVisibleJourneys(items, filters) {
-    const { status, query, year, country, tag, order } = filters;
+    const { status, query, year, country, tag, place, order } = filters;
     const terms = tripWords(query);
     return items.filter(journey => {
       if (status && journey.status !== status) return false;
       if (year && journey.startDate.slice(0, 4) !== year) return false;
       if (country && !journey.locations.some(stop => stop.country === country)) return false;
       if (tag && !journey.tags.includes(tag)) return false;
+      // A UF, or one city of it: comes from a click on the retrospective.
+      if (place && !journey.locations.some(stop => isBrazilCountry(stop.country) && stop.region === place.uf && (!place.city || cityKey(stop.city) === cityKey(place.city)))) return false;
       if (!terms.length) return true;
       const words = tripWords([journey.name, ...journey.locations.flatMap(stop => [stop.city, stop.region, stop.country]), ...journey.tags, ...journey.artists, ...journey.travelers, ...Social.names(journey)].join(' '));
       return terms.every(term => words.some(word => word.includes(term)));
@@ -139,10 +141,11 @@ const Journeys = (() => {
     });
     const advancedCount = [year, country, tagFilter].filter(Boolean).length;
     $('j-filter-count').textContent = advancedCount || '';
-    const visible = findVisibleJourneys(records, { status: filter, query, year, country, tag: tagFilter, order });
-    const narrowed = Boolean(query.trim() || advancedCount);
+    const visible = findVisibleJourneys(records, { status: filter, query, year, country, tag: tagFilter, place, order });
+    const narrowed = Boolean(query.trim() || advancedCount || place);
     $('j-count').textContent = narrowed && visible.length ? plural(visible.length, 'encontrado', 'encontrados') : '';
     $('j-clear').hidden = !narrowed || !visible.length;
+    $('j-place').innerHTML = [place && ['place', place.name, ''], year && ['year', year, 'on-phone']].filter(Boolean).map(([value, text, where]) => `<button type="button" class="picked ${where}" data-journey-action="unpick" data-value="${value}" aria-label="Tirar o filtro ${esc(text)}">${esc(text)}${icon('x')}</button>`).join('');
     $('j-error').hidden = !error;
     $('j-error').textContent = error;
     // What is ahead comes first, the nearest on top; what has been lived follows, year by year.
@@ -158,7 +161,7 @@ const Journeys = (() => {
   }
   function journeyListMarkup() {
     const pictures = {"":"list","planejada":"plane-takeoff","concluida":"circle-check","cancelada":"circle-x"};
-    return `<div class="trips-page"><div class="finder">
+    return `<div class="trips-page"><button type="button" id="j-return" class="link" onclick="Pages.back()">${icon('arrow-left')}Voltar para a Retrospectiva</button><div class="finder">
       <label class="finder-search"><i data-lucide="search" aria-hidden="true"></i><span class="label">Buscar</span><input id="j-search" type="search" placeholder="Nome, cidade ou pessoa" aria-label="Buscar momentos"></label>
       <button id="j-filter-toggle" type="button" class="icon-button" aria-expanded="false" aria-controls="j-filter-fields" aria-label="Filtros"><i data-lucide="sliders-horizontal" aria-hidden="true"></i><span id="j-filter-count"></span></button>
       <div id="j-filter-fields" class="filter-fields">
@@ -166,7 +169,7 @@ const Journeys = (() => {
         <label><span class="label">Ordem</span><select id="j-sort"><option value="recent">Mais recentes</option><option value="oldest">Mais antigos</option><option value="longest">Mais longos</option><option value="name">Nome de A a Z</option></select></label>
       </div></div>
       <div class="list-tools"><div id="journeys-status" class="chips" role="group" aria-label="Situação do momento">${Object.entries(statusNames).map(([value, label]) => `<button type="button" data-status="${value}" aria-pressed="false"><i data-lucide="${pictures[value]}" aria-hidden="true"></i><span>${label}</span><small></small></button>`).join('')}</div>
-      <div class="list-count"><p id="j-count" role="status"></p><button id="j-clear" type="button" class="link" data-journey-action="clear" hidden>Limpar filtros</button></div></div>
+      <div class="list-count"><p id="j-count" role="status"></p><span id="j-place"></span><button id="j-clear" type="button" class="link" data-journey-action="clear" hidden>Limpar filtros</button></div></div>
     <p id="j-error" class="error" role="alert" hidden></p><div id="journeys-list"></div></div>`;
   }
   const fact=(items,name,label)=>items.length?`<div class="row">${tile(icon(name))}<span class="row-text"><small>${label}</small><strong>${esc(items.join(', '))}</strong></span></div>`:'';
@@ -466,8 +469,9 @@ const Journeys = (() => {
       if(action==='set-status'){setStatus(id);return;}
       if(action==='pick-names' && editor){pickNames(id);return;}
       if(action==='detail')detail(id);if(action==='edit')open(id);if(action==='complete')open(id,'concluida');if(action==='cancel')change(id,'cancelada');if(action==='reopen')change(id,'planejada');if(action==='refresh'){load();Social.company();}
+      if(action==='unpick'){if(target.dataset.value==='year'){year='';$('j-year').value='';}else place=null;render();}
       if(action==='clear'){
-        query='';year='';country='';tagFilter='';
+        query='';year='';country='';tagFilter='';place=null;
         ['j-search','j-year','j-country','j-tag'].forEach(id=>{$(id).value='';});
         $('j-search').focus();render();
       }
