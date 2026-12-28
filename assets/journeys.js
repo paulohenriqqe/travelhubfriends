@@ -476,7 +476,7 @@ const Journeys = (() => {
     window.addEventListener('beforeunload',e=>{if(editorDirty() || busy){e.preventDefault();e.returnValue='';}});
     render();refreshIcons();
   }
-  return {install,load,current:()=>tripId,failed:()=>!loaded && Boolean(error),ready:()=>loaded,render,open,detail,find,late,show,tag,today,records:()=>records,isEditing:()=>!!editor,closeEditor};
+  return {install,load,current:()=>tripId,failed:()=>!loaded && Boolean(error),ready:()=>loaded,render,renderTrip,open,detail,find,late,show,tag,today,records:()=>records,isEditing:()=>!!editor,closeEditor};
 })();
 
 Account.start();

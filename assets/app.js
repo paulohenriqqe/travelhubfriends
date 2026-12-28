@@ -44,6 +44,9 @@ async function loadCountries() {
     state.countries = countries.map(country => ({ iso2: country.iso2, name: country.name, displayName: countryName(country.iso2) }));
     state.ibgeUFs = countries.find(country => country.iso2 === "BR").states.map(uf => ({ sigla: uf.code, nome: uf.name }));
     RouteEditor.render();
+    // What was already on the screen gets the full names of the UFs.
+    Retro.redraw(); Social.redraw(); renderMapLayer(true);
+    if (state.activeView === "trip") Journeys.renderTrip();
   } catch (error) { console.warn(error.message); }
 }
 const countryCities = new Map();
