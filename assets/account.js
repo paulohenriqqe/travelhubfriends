@@ -144,13 +144,13 @@ const Account = (() => {
     if (!code) return;
     try { await join(code); } catch (error) { if (offline(error)) return; keep(''); showToast(explain(error), 'error'); }
   }
-  /* One moment opens by itself; several are shown together, so the person sees at once what there is. */
+  /* The link of one moment opens it; the one of a person brings several, to accept or refuse. */
   async function join(text) {
-    const { total, prepared, trip, from, owner } = await run(client.rpc('accept_invite', { p_code: clean(text) }));
+    const { trip, from, owner } = await run(client.rpc('accept_invite', { p_code: clean(text) }));
     if (helping && owner) await run(client.rpc('allow_helper', { p_user: owner, p_on: true })).catch(error => console.warn(error.message));
     keep(''); invited = null; helping = false;
     await Promise.all([Journeys.load(true), Social.company()]);
-    if (trip) { Journeys.detail(trip); showToast('Você entrou neste momento.', 'success'); } else Social.welcome(from, total, prepared);
+    if (trip) { Journeys.detail(trip); showToast('Você entrou neste momento.', 'success'); } else Social.welcome(from);
   }
   const remember = person => { if (keeping) attempt(() => localStorage.setItem('thf:last', JSON.stringify({ id: person.id, user_metadata: { display_name: nameOf(person) } }))); };
   const last = () => attempt(() => JSON.parse(localStorage.getItem('thf:last')));

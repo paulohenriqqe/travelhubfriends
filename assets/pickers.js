@@ -67,7 +67,7 @@ const Sheet = (() => {
   };
 })();
 
-const sheetRow = ({ pick, value = '', title, detail = '', side = '', icon = '', className = '', selected }) => `<button type="button" class="row ${className}" data-pick="${pick}" data-value="${escapeHtml(String(value))}"${selected === undefined ? '' : ` aria-pressed="${selected}"`}>${icon ? `<i data-lucide="${icon}" aria-hidden="true"></i>` : ''}<span class="row-text"><strong>${escapeHtml(title)}</strong>${detail ? `<small>${escapeHtml(detail)}</small>` : ''}</span>${side ? `<span class="row-side">${escapeHtml(side)}</span>` : ''}</button>`;
+const sheetRow = ({ pick, value = '', title, detail = '', side = '', icon = '', lead = '', className = '', selected }) => `<button type="button" class="row ${className}" data-pick="${pick}" data-value="${escapeHtml(String(value))}"${selected === undefined ? '' : ` aria-pressed="${selected}"`}>${icon ? `<i data-lucide="${icon}" aria-hidden="true"></i>` : ''}${lead}<span class="row-text"><strong>${escapeHtml(title)}</strong>${detail ? `<small>${escapeHtml(detail)}</small>` : ''}</span>${side ? `<span class="row-side">${escapeHtml(side)}</span>` : ''}</button>`;
 
 /* Cities of the whole world, by their Portuguese name, without choosing a country first. */
 const CityPicker = (() => {
@@ -158,7 +158,9 @@ const CityPicker = (() => {
 
 /* People, tags and artists: tick as many as needed, one name per line. */
 const NamePicker = (() => ({
-  open({ title, one, listKey, field, selected, first = [], onChange, closed }) {
+  open({ title, one, listKey, field, selected, first = [], journey = null, onChange, closed }) {
+    // A person with an account is called to the moment; a name without one is only written in it.
+    const who = name => { if (listKey !== 'companions') return {}; const user = Social.userOf(name, journey); return { lead: Social.face(name, user), detail: user === Account.me() ? 'Você' : journey?.share?.members.some(member => member.id === user) ? 'Já está no momento' : user ? 'Tem conta, recebe o convite' : '', className: user ? 'has-account' : '' }; };
     let chosen = TravelHubModel.list(selected);
     const has = name => chosen.some(item => cityKey(item) === cityKey(name));
     const counts = new Map();
@@ -173,7 +175,7 @@ const NamePicker = (() => ({
     const add = names => { names.forEach(name => { if (!has(name)) chosen.push(name); }); addToList(listKey, ...names); update(); };
     function render(query) {
       const fresh = missing(query);
-      Sheet.list(matches(query).map(({ name, count }) => `<div class="th-choice">${sheetRow({ pick: 'toggle', value: name, title: name, icon: has(name) ? 'check' : 'circle', side: count ? plural(count, 'momento', 'momentos') : '', selected: has(name) })}${!count && !has(name) ? `<button type="button" class="icon-button" data-pick="forget" data-value="${escapeHtml(name)}" aria-label="Remover ${escapeHtml(name)} das sugestões"><i data-lucide="trash"></i></button>` : ''}</div>`).join('')
+      Sheet.list(matches(query).map(({ name, count }) => `<div class="th-choice">${sheetRow({ pick: 'toggle', value: name, title: name, icon: has(name) ? 'check' : 'circle', side: count ? plural(count, 'momento', 'momentos') : '', selected: has(name), ...who(name) })}${!count && !has(name) ? `<button type="button" class="icon-button" data-pick="forget" data-value="${escapeHtml(name)}" aria-label="Remover ${escapeHtml(name)} das sugestões"><i data-lucide="trash"></i></button>` : ''}</div>`).join('')
         + (fresh.length ? sheetRow({ pick: 'create', title: `Criar ${fresh.map(name => `“${name}”`).join(' e ')}`, icon: 'plus', className: 'th-create' }) : '')
         || `<p class="empty">Digite para criar ${one}.</p>`);
     }

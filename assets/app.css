@@ -3,7 +3,7 @@
    blue = where you have been and what you can open, orange = where you are going and the main action.
    Titles in DM Serif Display, everything else in DM Sans. */
 :root {
-  --navy: #0a2f4c; --blue: #0a4a78; --blue-2: #0b5c91; --sky: #eef6fa; --mist: #7fb3d6; --orange: #f37321; --action: #cf4412; --action-dark: #b0390d; --peach: #ffe9dc; --rust: #a43a0c; --ink: #17293a; --muted: #55677a; --line: #e2e7eb; --field: #7d8fa1; --land: #e6ebef; --page: #fff; --red: #b3261e;
+  --navy: #0a2f4c; --live: #0a7f5f; --blue: #0a4a78; --blue-2: #0b5c91; --sky: #eef6fa; --mist: #7fb3d6; --orange: #f37321; --action: #cf4412; --action-dark: #b0390d; --peach: #ffe9dc; --rust: #a43a0c; --ink: #17293a; --muted: #55677a; --line: #e2e7eb; --field: #7d8fa1; --land: #e6ebef; --page: #fff; --red: #b3261e;
   --white: #fff; --sea: #c9e8f2; --shore: #d8f0f7; --shore-near: #e6f7fb; --ground: #f7f5ef; --around: #edebe3; --border: #d5d2c7;
   --serif: 'DM Serif Display', Georgia, 'Times New Roman', serif;
   --text: 16px; --small: 13px; --pad: 40px; --edge: max(var(--pad), (100vw - 1600px) / 2); --gap: 24px; --round: 20px;
@@ -810,7 +810,7 @@ a.button { text-decoration: none; }
 .tile.avatar { border-radius: 50%; background: var(--navy); color: var(--white); font-size: 16px; }
 .row .tile.avatar { background: var(--sky); color: var(--blue); }
 @media (hover: hover) { .account:hover .tile { background: var(--blue-2); } }
-#home-import:not(:empty), #home-prepared:not(:empty) { margin-bottom: var(--gap); }
+#home-import:not(:empty), #home-pending:not(:empty) { margin-bottom: var(--gap); }
 .link.quiet { color: var(--muted); font-weight: 400; }
 .row-side.seen { color: var(--muted); }
 .row-side > small { display: block; color: var(--muted); text-align: right; }
@@ -886,9 +886,6 @@ a.button { text-decoration: none; }
 .person-card { display: grid; justify-items: center; align-content: start; text-align: center; }
 .person-card strong { color: var(--navy); overflow-wrap: anywhere; }
 .person-card small { color: var(--muted); }
-.person-card > .connected { display: flex; align-items: center; gap: 5px; margin-top: auto; padding-top: 8px; font-size: var(--small); }
-.person-card .connected { color: var(--blue-2); overflow-wrap: anywhere; }
-.person-card .connected svg { flex: none; width: 15px; height: 15px; }
 @media (hover: hover) { .person-card:hover { border-color: var(--navy); } }
 .profile-form { display: grid; gap: 16px; max-width: 460px; margin-top: 16px; }
 .photo-pick { display: flex; align-items: center; gap: 20px; }
@@ -1003,11 +1000,11 @@ input:focus-visible + .knob { outline: 2px solid var(--blue-2); outline-offset: 
 
 /* ---- Faces with room between them ---- */
 .row .tile.avatar, .tile.avatar { font-size: 14px; letter-spacing: .01em; }
-.tile.avatar.tone-0 { background: #dcedf6; color: var(--blue); }
-.tile.avatar.tone-1 { background: var(--navy); color: var(--white); }
-.tile.avatar.tone-2 { background: #efe8d8; color: #5b4a24; }
-.tile.avatar.tone-3 { background: var(--sea); color: var(--navy); }
-.tile.avatar.tone-4 { background: var(--blue-2); color: var(--white); }
+/* Bright: has an account. Grey: only a name. */
+.tile.avatar.on { background: var(--live); color: var(--white); }
+.tile.avatar.on:has(img) { overflow: visible; }
+.tile.avatar.on img { border-radius: 50%; box-shadow: 0 0 0 2px var(--white), 0 0 0 4px var(--live); }
+.tile.avatar.off { background: #e4e8eb; color: #566673; }
 .tile.avatar.big { width: 92px; height: 92px; font-size: 30px; }
 .tile.avatar.huge { font-size: 44px; }
 .people-cards { grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 30px 24px; margin-top: 22px; }
@@ -1384,3 +1381,23 @@ body[data-from="retro"] #j-return { display: inline-flex; }
 .picked svg { width: 15px; height: 15px; }
 .picked.on-phone { display: none; }
 @media (max-width: 768px) { .grow-cells button { width: 34px; } .list-count { flex-wrap: wrap; gap: 8px 14px; } .picked.on-phone { display: inline-flex; } }
+
+/* ---- Names with and without an account, and the moments that wait for an answer ---- */
+.names { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0; }
+.name { padding: 4px 12px; border-radius: 15px; background: #e4e8eb; color: #485763; font-weight: 700; overflow-wrap: anywhere; }
+.name.on { background: var(--live); color: var(--white); }
+.has-account .row-text small { color: var(--live); font-weight: 700; }
+.notices .segmented { max-width: 360px; margin-top: 14px; }
+.count { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--action); color: var(--white); font-size: 13px; }
+.ask-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
+.ask-head h3 { flex: 1; min-width: 150px; }
+.ask { display: flex; align-items: center; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); }
+.ask > .row { flex: 1; width: auto; min-width: 0; border-top: 0; }
+.ask-buttons { display: flex; flex: none; gap: 8px; }
+.ask-buttons .button { min-height: 44px; padding: 0 14px; }
+@media (max-width: 640px) {
+  .notices .segmented { max-width: none; margin: 4px 0 18px; }
+  .ask { display: grid; gap: 4px; padding: 6px 0 14px; }
+  .ask-buttons .button { flex: 1; }
+  .ask-head .button { width: 100%; }
+}

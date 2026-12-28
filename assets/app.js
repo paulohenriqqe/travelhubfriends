@@ -117,7 +117,7 @@ function switchView(view) {
   document.querySelector(".content").scrollTop = 0;
   document.body.classList.toggle("journey-editor-open", view === "journey-editor");
   document.body.classList.toggle("trip-open", view === "trip");
-  Pages.arrive(view, view === "trip" ? Journeys.current() : ["profile", "person"].includes(view) ? Social.viewId(view) : view === "retro" ? Retro.current() : "");
+  Pages.arrive(view, view === "trip" ? Journeys.current() : ["profile", "person", "notices"].includes(view) ? Social.viewId(view) : view === "retro" ? Retro.current() : "");
   document.getElementById("account-button").classList.toggle("active", view === "profile" || view === "person");
   document.getElementById("notices-button").classList.toggle("active", view === "notices");
   Account.refresh(4000);

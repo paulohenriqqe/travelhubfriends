@@ -11,7 +11,7 @@ const Journeys = (() => {
   const notice=j=>M.situation(j,today());
   const owns=j=>Social.owns(j);
   // A trip that has not started yet has nothing to conclude, and only who made it concludes it.
-  const canFinish=j=>owns(j) && j.status==='planejada' && (!j.startDate || j.startDate<=today());
+  const canFinish=j=>j.status==='planejada' && (!j.startDate || j.startDate<=today());
   function project(persist=true) {
     const done=records.filter(j=>j.status==='concluida'),names=(list,field)=>list.flatMap(j=>M.parts(j).flatMap(part=>part[field] || []));
     addToList('tags',...names(done,'tags').filter(tag=>!M.isMark(tag)));addToList('artists',...names(done,'artists'));
@@ -197,18 +197,18 @@ const Journeys = (() => {
     const late=(j.endDate || j.startDate)<today(),closing=finish && j.startDate,date=(text,iso)=>`<div><small>${text}</small><b>${iso?formatDateShort(iso):'A definir'}</b></div>`;
     const lead=closing?(late?'Já aconteceu?':'Já terminou?'):planned && count?`<b>${count[0]}</b> ${count[1]}`:mark.tag?mark.tag[0].toUpperCase()+mark.tag.slice(1):facts.length<2 && count?`<b>${count[0]}</b> ${count[1]}`:'';
     $('view-trip').innerHTML=`<div class="trip ${j.status}">
-      <button type="button" class="round trip-back" onclick="Pages.back()" aria-label="Voltar">${icon('arrow-left')}</button>${mine?`<button type="button" class="round trip-edit" data-journey-action="edit" data-id="${esc(j.id)}" aria-label="Editar momento">${icon('pencil')}</button>`:''}
+      <button type="button" class="round trip-back" onclick="Pages.back()" aria-label="Voltar">${icon('arrow-left')}</button><button type="button" class="round trip-edit" data-journey-action="edit" data-id="${esc(j.id)}" aria-label="Editar momento">${icon('pencil')}</button>
       <header class="trip-head"><span class="moment-icon">${icon(tripIcon(j))}</span><h2>${esc(j.name)}</h2>${where?`<p>${esc(where)}</p>`:''}${j.secret?`<p class="secret-tag">${icon('lock')}Em sigilo</p>`:''}</header>
       ${facts.length>1?`<div class="trip-facts">${facts.join('')}</div>`:''}
       <aside class="trip-box">${lead?`<p class="trip-lead${closing?' ask':''}">${lead}</p>`:''}<div class="trip-dates">${!j.startDate || (j.endDate && j.endDate!==j.startDate)?`${date('Ida',j.startDate)}${date('Volta',j.endDate)}`:date('Dia',j.startDate)}</div>
-        ${closing?button('Concluir momento','complete',j.id,'button'):''}${mine?`<button type="button" class="button${closing?' outlined':''} trip-change" data-journey-action="edit" data-id="${esc(j.id)}">${icon('pencil')}Editar momento</button>`:''}</aside>
+        ${closing?button('Concluir momento','complete',j.id,'button'):''}<button type="button" class="button${closing?' outlined':''} trip-change" data-journey-action="edit" data-id="${esc(j.id)}">${icon('pencil')}Editar momento</button></aside>
       <div class="trip-body">
-      ${only?'':`<section class="part">${heading('route','Rota')}${j.locations.length?`<ol class="road">${j.locations.map(stop).join('')}</ol>`:`<p class="empty">Nenhuma cidade ainda.</p>${mine?button(`${icon('map-pin-plus')}Escolher cidades`,'edit',j.id):''}`}
-        ${mine && several && j.travelers.length && !j.locations.some(l=>l.onlySome)?button(`${icon('users')}Dizer quem vai em cada cidade`,'edit',j.id):''}
-        ${missing && mine?`<div class="notice"><span>Falta dizer os dias de cada cidade</span>${button('Definir','edit',j.id,'link')}</div>`:''}</section>`}
+      ${only?'':`<section class="part">${heading('route','Rota')}${j.locations.length?`<ol class="road">${j.locations.map(stop).join('')}</ol>`:`<p class="empty">Nenhuma cidade ainda.</p>${button(`${icon('map-pin-plus')}Escolher cidades`,'edit',j.id)}`}
+        ${several && j.travelers.length && !j.locations.some(l=>l.onlySome)?button(`${icon('users')}Dizer quem vai em cada cidade`,'edit',j.id):''}
+        ${missing?`<div class="notice"><span>Falta dizer os dias de cada cidade</span>${button('Definir','edit',j.id,'link')}</div>`:''}</section>`}
       ${Ways.markup(j)}${Social.participantsMarkup(j)}<section class="part" id="trip-plan"></section>${itineraryMarkup(j)}<div id="trip-costs"></div>
       ${people?`<section class="part">${heading('info','Detalhes')}<div class="rows">${people}</div></section>`:''}${historyMarkup(j)}
-        <div class="more-actions">${!mine?`<button type="button" class="link danger" data-social="exit" data-id="${esc(j.id)}">${icon('log-out')}Sair deste momento</button>`:`${planned?act(j.unlisted?'Mostrar na retrospectiva':'Não mostrar na retrospectiva','unlist',j.unlisted?'eye':'eye-off','link'):''}${planned?act('Cancelar momento','cancel','circle-x','link danger'):''}${j.status==='concluida'?act('Reabrir planejamento','reopen','rotate-ccw','link'):''}${j.status==='cancelada'?act('Retomar planejamento','reopen','rotate-ccw','link'):''}<button type="button" class="link danger" data-social="erase" data-id="${esc(j.id)}">${icon('trash')}Apagar momento</button>`}</div></div></div>`;
+        <div class="more-actions">${!mine?`${j.status==='concluida'?act('Reabrir planejamento','reopen','rotate-ccw','link'):''}<button type="button" class="link danger" data-social="exit" data-id="${esc(j.id)}">${icon('log-out')}Sair deste momento</button>`:`${planned?act(j.unlisted?'Mostrar na retrospectiva':'Não mostrar na retrospectiva','unlist',j.unlisted?'eye':'eye-off','link'):''}${planned?act('Cancelar momento','cancel','circle-x','link danger'):''}${j.status==='concluida'?act('Reabrir planejamento','reopen','rotate-ccw','link'):''}${j.status==='cancelada'?act('Retomar planejamento','reopen','rotate-ccw','link'):''}<button type="button" class="link danger" data-social="erase" data-id="${esc(j.id)}">${icon('trash')}Apagar momento</button>`}</div></div></div>`;
     refreshIcons();Social.drawPlan(j.id);
   }
   /* Morning, afternoon and night of each day, as TravelHub kept them. */
@@ -228,7 +228,6 @@ const Journeys = (() => {
     if(editor && !closeEditor())return;
     if(!loaded) {showToast('Aguarde os momentos carregarem antes de editar.','error');return;}
     const existing=find(id);
-    if(existing && !owns(existing)){showToast('Só quem criou o momento pode editar.','error');return;}
     const j=existing?M.clone(existing):{id:uuid(),name:'',status:status||'planejada',startDate:'',endDate:'',locations:[],tags:[],travelers:[],artists:[],itinerary:{days:[],slots:{},notes:''},version:0};
     if(status)j.status=status;
     const kept=readDraft(existing?.id,person?.id),keptName=kept?.journey.name || kept?.journey.locations.map(l=>l.city).join(' · ') || 'sem nome';
@@ -248,7 +247,7 @@ const Journeys = (() => {
     RouteEditor.load(form.locations.map(location=>({...location,stopId:location.id || uuid(),stopStart:location.startDate || '',stopEnd:location.endDate || '',
       stopDateOverride:location===lone && Boolean(lone.startDate) && !(lone.startDate===form.startDate && (lone.endDate || lone.startDate)===(form.endDate || form.startDate)),
       stopMetadata:{tags:location.tags,artists:location.artists,travelers:location.travelers,onlySome:location.onlySome}})),form.startDate);
-    $('j-secret').closest('label').hidden=Boolean(person);
+    $('j-secret').closest('label').hidden=Boolean(person) || Boolean(existing && !owns(existing));
     $('j-editor-title').textContent=person?`Momento para ${person.name}`:status==='concluida' && existing?.status==='planejada'?'Concluir momento':existing?'Editar momento':'Novo momento';
     $('j-editor-mode').innerHTML=existing?'':`<input type="hidden" id="j-create-status"><div class="segmented" role="group" aria-label="Situação"><button type="button" data-journey-action="set-status" data-id="planejada">${icon('plane-takeoff')}Vai acontecer</button><button type="button" data-journey-action="set-status" data-id="concluida">${icon('circle-check')}Já aconteceu</button></div>`;
     if(!existing)setStatus(form.status);
@@ -319,13 +318,13 @@ const Journeys = (() => {
     const root=$('j-people');if(!root)return;
     root.innerHTML=Object.entries(peopleFields).map(([key,meta])=>{
       const values=state[meta.state];
-      return `<button type="button" class="row pick" data-journey-action="pick-names" data-id="${key}" aria-haspopup="dialog">${tile(icon(meta.icon))}<span class="row-text"><small>${meta.label}</small><strong class="${values.length?'':'is-empty'}">${values.length?esc(values.join(', ')):meta.empty}</strong></span><i data-lucide="chevron-right" aria-hidden="true"></i></button>`;
+      return `<button type="button" class="row pick" data-journey-action="pick-names" data-id="${key}" aria-haspopup="dialog">${tile(icon(meta.icon))}<span class="row-text"><small>${meta.label}</small>${key==='companions' && values.length?`<span class="names">${values.map(name=>`<span class="name${Social.userOf(name,editor?.original)?' on':''}">${esc(name)}</span>`).join('')}</span>`:`<strong class="${values.length?'':'is-empty'}">${values.length?esc(values.join(', ')):meta.empty}</strong>`}</span><i data-lucide="chevron-right" aria-hidden="true"></i></button>`;
     }).join('');
     refreshIcons();
   }
   function pickNames(key) {
     const meta=peopleFields[key];
-    NamePicker.open({title:meta.title,one:meta.one,listKey:key,field:meta.field,selected:state[meta.state],
+    NamePicker.open({title:meta.title,one:meta.one,listKey:key,field:meta.field,journey:editor.original,selected:state[meta.state],
       onChange:values=>{
         // Who comes in or leaves here does it in every city.
         if(key==='companions'){const old=state[meta.state],inside=(list,name)=>list.some(other=>M.key(other)===M.key(name)),added=values.filter(name=>!inside(old,name));
@@ -337,7 +336,7 @@ const Journeys = (() => {
   function pickStopPeople(stop) {
     const had=[...state.formPlanCompanions],same=(a,b)=>M.key(a)===M.key(b),meta=stop.stopMetadata={...stop.stopMetadata};
     const before=JourneyRoute.stays(state.formPlanCities).filter(other=>other!==stop).map(other=>({other,meta:{...other.stopMetadata}}));
-    NamePicker.open({title:`Quem vai em ${stop.city}`,one:'uma pessoa',listKey:'companions',field:'travelers',first:had,selected:meta.onlySome?meta.travelers:had,
+    NamePicker.open({title:`Quem vai em ${stop.city}`,one:'uma pessoa',listKey:'companions',field:'travelers',journey:editor.original,first:had,selected:meta.onlySome?meta.travelers:had,
       onChange:values=>{
         const fresh=values.some(value=>!had.some(name=>same(name,value)));
         before.forEach(({other,meta:old})=>{other.stopMetadata=old.onlySome || !fresh?{...old}:{...old,onlySome:true,travelers:[...had]};});
@@ -391,8 +390,8 @@ const Journeys = (() => {
       message('');keepDraft();lock(true);
       slow=setTimeout(()=>message('Está demorando. Seus dados estão guardados neste aparelho.','info'),7000);
       if(editor.person){const {person}=editor;if(!Social.together(person.id,j)){lock(false);return;}await Social.prepare(person.id,[j]);lock(false);message('');clearDraft();editor=null;if(deferredProject){deferredProject=false;project();}Social.openPerson(person.id);showToast(Social.personNamed(person.name)?.direct?`Já está na conta de ${person.name}.`:`Pronto para ${person.name}.`,'success');return;}
-      const kept=keep(await saveJourney(editor.original,j,editor.requestId));
-      lock(false);message('');clearDraft();editor=null;deferredProject=false;project();detail(kept.id);showToast('Momento salvo.','success');
+      const editorWas=editor.original,kept=keep(await saveJourney(editorWas,j,editor.requestId));
+      lock(false);message('');clearDraft();editor=null;deferredProject=false;project();detail(kept.id);showToast(Social.calledIn(kept,editorWas),'success');Social.company();
     } catch(e) {message(Account.offline(e)?'Sem confirmação de que salvou. Seus dados continuam aqui: tente de novo.':Account.explain(e));}
     finally {clearTimeout(slow);if(busy)lock(false);}
   }
@@ -411,7 +410,7 @@ const Journeys = (() => {
     }catch{return null;}
   }
   async function change(id,status) {
-    const j=find(id);if(!j || busy || !owns(j))return;
+    const j=find(id);if(!j || busy)return;
     const text=status==='cancelada'?'Cancelar este momento? O cadastro será preservado.':'Reabrir o planejamento deste momento? O histórico será preservado.';
     if(!confirm(text))return;
     busy=true;
@@ -444,7 +443,7 @@ const Journeys = (() => {
           <div class="city-blocks" id="plan-city-blocks"></div>
           <button type="button" class="add-city-btn" id="plan-add-city-btn"><i data-lucide="map-pin-plus"></i>Adicionar cidades</button>
         </div>
-        <div id="journey-editor-side" class="panel">${heading('info','Detalhes')}<div id="j-people" class="rows"></div><label class="j-notes journey-field-notes">Anotações<textarea id="j-editor-notes" class="control" rows="3"></textarea></label><label class="check-line"><input type="checkbox" id="j-secret"><span class="knob" aria-hidden="true"></span><span class="row-text"><strong>Em sigilo</strong><small>Só vê quem você convidar para este momento</small></span></label></div>
+        <div id="journey-editor-side" class="panel">${heading('info','Detalhes')}<div id="j-people" class="rows"></div><label class="j-notes journey-field-notes">Anotações<textarea id="j-editor-notes" class="control" rows="3"></textarea></label><label class="check-line"><input type="checkbox" id="j-secret"><span class="knob" aria-hidden="true"></span><span class="row-text"><strong>Em sigilo</strong><small>Some do seu perfil, e ninguém é chamado sozinho</small></span></label></div>
       </div>
       <div id="journey-editor-footer" class="journey-editor-footer">
         <div id="plan-message"></div>
