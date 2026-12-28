@@ -107,6 +107,15 @@ create table if not exists public.person_invites (
   created_at timestamptz not null default now()
 );
 
+-- Momentos que alguém preparou para outra pessoa guardar na conta dela. Só viram momentos quando ela aceita.
+create table if not exists public.prepared (
+  id         uuid not null,
+  person_id  uuid not null references public.people (id) on delete cascade,
+  journey    jsonb not null check (jsonb_typeof(journey) = 'object' and octet_length(journey::text) <= 300000),
+  created_at timestamptz not null default now(),
+  primary key (person_id, id)
+);
+
 -- O jeito antigo: convite para um nome fixo, num momento. Fica para os links que já foram mandados.
 create table if not exists public.invites (
   code       text primary key,
@@ -121,7 +130,7 @@ create table if not exists public.invites (
 create table if not exists public.notices (
   id         uuid primary key default gen_random_uuid(),
   user_id    uuid not null references public.profiles (id) on delete cascade,
-  kind       text not null check (kind in ('entrou', 'saiu', 'mostrou', 'roteiro', 'mudou')),
+  kind       text not null constraint notices_kind_check check (kind in ('entrou', 'saiu', 'mostrou', 'roteiro', 'mudou', 'preparou', 'guardou')),
   trip_id    uuid references public.trips (id) on delete cascade,
   actor_id   uuid references public.profiles (id) on delete set null,
   actor_name text not null default '',
@@ -129,6 +138,8 @@ create table if not exists public.notices (
   created_at timestamptz not null default now(),
   read_at    timestamptz
 );
+alter table public.notices drop constraint if exists notices_kind_check;
+alter table public.notices add constraint notices_kind_check check (kind in ('entrou', 'saiu', 'mostrou', 'roteiro', 'mudou', 'preparou', 'guardou'));
 create index if not exists notices_user on public.notices (user_id, created_at desc);
 
 create index if not exists trip_members_user on public.trip_members (user_id);
@@ -248,6 +259,17 @@ returns setof uuid language sql stable security definer set search_path = '' as 
     and not exists (select 1 from public.person_invites i where i.person_id = p.id and t.id = any (i.skip));
 $$;
 
+-- Quem aceita um convite passa a ter quem convidou entre os seus nomes, já ligado: ao marcar, o momento aparece para ele.
+create or replace function private.know(p_owner uuid, p_user uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  label text := (select btrim(regexp_replace(display_name, '[,;\s]+', ' ', 'g')) from public.profiles where id = p_user);
+begin
+  if p_owner = p_user or coalesce(label, '') = '' or exists (select 1 from public.people where owner_id = p_owner and user_id = p_user) then return; end if;
+  insert into public.people (owner_id, name, user_id) values (p_owner, label, p_user)
+    on conflict (owner_id, lower(name)) do update set user_id = p_user where people.user_id is null;
+end $$;
+
 -- O código que veio no link, sem traços nem espaços.
 create or replace function private.clean_code(p_code text)
 returns text language sql immutable set search_path = '' as $$
@@ -322,7 +344,9 @@ declare
   me uuid := auth.uid();
   saved public.trips;
   closing boolean;
+  opening boolean := false;
   names text[];
+  fresh uuid[];
 begin
   if me is null then raise exception 'login_required'; end if;
   if jsonb_typeof(p_journey) is distinct from 'object' or octet_length(p_journey::text) > 300000 then raise exception 'too_big'; end if;
@@ -347,6 +371,7 @@ begin
     -- Entrou em sigilo: os convites já mandados param de funcionar.
     closing := (p_journey ->> 'secret') = 'true' and (saved.journey ->> 'secret') is distinct from 'true';
     if closing then delete from public.invites where trip_id = p_id; end if;
+    opening := (saved.journey ->> 'secret') = 'true';
     update public.trips set name = btrim(p_journey ->> 'name'), start_date = nullif(p_journey ->> 'startDate', '')::date,
       end_date = nullif(p_journey ->> 'endDate', '')::date, journey = p_journey, version = saved.version + 1, last_request = p_request,
       invite_code = case when closing then private.new_invite_code() else invite_code end
@@ -365,11 +390,24 @@ begin
   insert into public.people (owner_id, name) select distinct on (lower(n)) me, n from unnest(names) n on conflict do nothing;
   delete from public.trip_people tp using public.people p
     where tp.trip_id = p_id and p.id = tp.person_id and lower(p.name) not in (select lower(n) from unnest(names) n);
-  insert into public.trip_people (trip_id, person_id)
-    select p_id, p.id from public.people p where p.owner_id = me and lower(p.name) in (select lower(n) from unnest(names) n)
-    on conflict do nothing;
+  with added as (
+    insert into public.trip_people (trip_id, person_id)
+      select p_id, p.id from public.people p where p.owner_id = me and lower(p.name) in (select lower(n) from unnest(names) n)
+      on conflict do nothing returning person_id)
+  select coalesce(array_agg(person_id), '{}') into fresh from added;
+  -- Quem já tem conta vê sozinho o momento em que acabou de ser marcado, ou que saiu do sigilo. Quem foi tirado não volta ao salvar.
+  if (p_journey ->> 'secret') is distinct from 'true' and (p_journey ->> 'status') is distinct from 'cancelada' then
+    with added as (
+      insert into public.trip_members (trip_id, user_id)
+        select p_id, p.user_id from public.trip_people tp join public.people p on p.id = tp.person_id
+        where tp.trip_id = p_id and p.owner_id = me and p.user_id is not null and (opening or p.id = any (fresh))
+        on conflict do nothing returning user_id)
+    select coalesce(array_agg(user_id), '{}') into fresh from added;
+    perform private.notify(user_id, 'mostrou', p_id) from unnest(fresh) as user_id;
+  end if;
   -- Nome sem conta que não está em mais nenhum momento sai da lista.
-  delete from public.people p where p.owner_id = me and p.user_id is null and not exists (select 1 from public.trip_people tp where tp.person_id = p.id);
+  delete from public.people p where p.owner_id = me and p.user_id is null and not exists (select 1 from public.trip_people tp where tp.person_id = p.id)
+    and not exists (select 1 from public.prepared r where r.person_id = p.id);
   return saved.version;
 end $$;
 
@@ -408,6 +446,7 @@ begin
     if person.user_id is null and not exists (select 1 from public.people where owner_id = person.owner_id and user_id = me) then
       update public.people set user_id = me where id = person.id;
     end if;
+    perform private.know(me, person.owner_id);
   else
     select id into found_id from public.trips where invite_code = clean;
     if found_id is null then raise exception 'invite_not_found'; end if;
@@ -426,6 +465,70 @@ begin
   insert into public.person_invites (person_id, code) values (p_person, private.new_invite_code()) on conflict do nothing;
   update public.person_invites set skip = coalesce(p_skip, skip), code = case when p_renew then private.new_invite_code() else code end where person_id = p_person;
   return (select jsonb_build_object('code', code, 'skip', skip) from public.person_invites where person_id = p_person);
+end $$;
+
+-- Prepara momentos para uma pessoa da minha lista. O mesmo id de novo corrige o que ainda não foi guardado.
+create or replace function public.prepare_moments(p_person uuid, p_moments jsonb)
+returns integer language plpgsql security definer set search_path = '' as $$
+declare
+  friend uuid;
+  one jsonb;
+  total integer := 0;
+begin
+  select user_id into friend from public.people where id = p_person and owner_id = auth.uid() for update;
+  if not found then raise exception 'not_allowed'; end if;
+  if jsonb_typeof(p_moments) is distinct from 'array' or jsonb_array_length(p_moments) not between 1 and 200 then raise exception 'too_big'; end if;
+  for one in select value from jsonb_array_elements(p_moments) loop
+    if char_length(btrim(coalesce(one ->> 'name', ''))) not between 1 and 200 or nullif(one ->> 'endDate', '')::date < nullif(one ->> 'startDate', '')::date then raise exception 'bad_moment'; end if;
+    insert into public.prepared (id, person_id, journey) values ((one ->> 'id')::uuid, p_person, one)
+      on conflict (person_id, id) do update set journey = excluded.journey;
+    total := total + 1;
+  end loop;
+  if (select count(*) from public.prepared where person_id = p_person) > 500 then raise exception 'too_big'; end if;
+  perform private.notify(friend, 'preparou', null, total);
+  return total;
+end $$;
+
+-- O que preparei e ainda não foi guardado, e o que prepararam para mim.
+create or replace function public.prepared_moments()
+returns table (id uuid, person_id uuid, from_id uuid, journey jsonb) language sql stable security definer set search_path = '' as $$
+  select r.id, r.person_id, p.owner_id, r.journey from public.prepared r join public.people p on p.id = r.person_id
+  where auth.uid() in (p.owner_id, p.user_id) order by r.created_at, r.id;
+$$;
+
+-- Tira da lista: quem preparou desiste, ou quem recebeu não quer.
+create or replace function public.drop_prepared(p_ids uuid[])
+returns integer language plpgsql security definer set search_path = '' as $$
+declare
+  total integer;
+begin
+  delete from public.prepared r using public.people p where p.id = r.person_id and r.id = any (p_ids) and auth.uid() in (p.owner_id, p.user_id);
+  get diagnostics total = row_count;
+  return total;
+end $$;
+
+-- Guarda na minha conta o que prepararam para mim. Sou eu quem cria cada momento: quem preparou não passa a ver nem a mexer.
+create or replace function public.keep_prepared(p_ids uuid[] default null)
+returns integer language plpgsql security definer set search_path = '' as $$
+declare
+  me uuid := auth.uid();
+  one record;
+  fresh uuid;
+  kept integer := 0;
+begin
+  if me is null then raise exception 'login_required'; end if;
+  for one in select r.id, r.person_id, r.journey, p.owner_id from public.prepared r join public.people p on p.id = r.person_id
+             where p.user_id = me and (p_ids is null or r.id = any (p_ids)) order by r.created_at, r.id for update of r loop
+    begin
+      fresh := gen_random_uuid();
+      perform public.save_moment(fresh, one.journey || jsonb_build_object('id', fresh), 0, 'preparado-' || one.id);
+      delete from public.prepared where person_id = one.person_id and id = one.id;
+      perform private.notify(one.owner_id, 'guardou', null);
+      kept := kept + 1;
+    exception when others then null; -- um momento com defeito fica na lista e não atrapalha os outros
+    end;
+  end loop;
+  return kept;
 end $$;
 
 -- O que o convite traz, para mostrar antes do cadastro. É a única função aberta a quem não tem conta, e só responde a quem tem o link.
@@ -450,6 +553,7 @@ begin
   if person.user_id is not null and person.user_id is distinct from auth.uid() then return jsonb_build_object('used', true); end if;
   owner := coalesce(person.owner_id, (select created_by from public.trips where id = shown[1]));
   return jsonb_build_object('name', coalesce(person.name, ''), 'total', coalesce(cardinality(shown), 0),
+    'prepared', case when exists (select 1 from public.person_invites i where i.code = clean) then (select count(*) from public.prepared where person_id = person.id) else 0 end,
     'from', (select display_name from public.profiles where id = owner), 'avatar', (select avatar from public.profiles where id = owner),
     'since', (select min(start_date) from public.trips where id = any (shown)),
     'moments', (select coalesce(jsonb_agg(jsonb_build_object('name', t.name, 'startDate', coalesce(t.start_date::text, ''), 'endDate', coalesce(t.end_date::text, ''), 'cities',
@@ -465,6 +569,7 @@ declare
   me uuid := auth.uid();
   person public.people;
   shown uuid[];
+  kept integer := 0;
 begin
   if me is null then raise exception 'login_required'; end if;
   select p.* into person from public.people p join public.person_invites i on i.person_id = p.id where i.code = private.clean_code(p_code) for update of p;
@@ -479,9 +584,12 @@ begin
   if person.user_id is null then
     if not exists (select 1 from public.people where owner_id = person.owner_id and user_id = me) then update public.people set user_id = me where id = person.id; end if;
     insert into public.trip_members (trip_id, user_id) select id, me from unnest(shown) id on conflict do nothing;
+    perform private.know(me, person.owner_id);
     perform private.notify(person.owner_id, 'entrou', case when cardinality(shown) = 1 then shown[1] end, greatest(cardinality(shown), 1));
+    -- O que quem convidou deixou pronto, e a tela do convite anunciou, já entra junto.
+    kept := public.keep_prepared((select coalesce(array_agg(id), '{}') from public.prepared where person_id = person.id));
   end if;
-  return jsonb_build_object('total', cardinality(shown), 'trip', case when cardinality(shown) = 1 then shown[1] end, 'from', (select display_name from public.profiles where id = person.owner_id));
+  return jsonb_build_object('total', cardinality(shown), 'prepared', kept, 'trip', case when cardinality(shown) = 1 and kept = 0 then shown[1] end, 'from', (select display_name from public.profiles where id = person.owner_id));
 end $$;
 
 -- O código geral de um momento, só para quem criou.
@@ -540,6 +648,7 @@ begin
   insert into public.trip_people (trip_id, person_id) select trip_id, other.id from public.trip_people where person_id = p_person on conflict do nothing;
   -- O link já mandado para um dos dois nomes continua valendo.
   update public.person_invites set person_id = other.id where person_id = p_person and not exists (select 1 from public.person_invites where person_id = other.id);
+  update public.prepared r set person_id = other.id where person_id = p_person and not exists (select 1 from public.prepared o where o.person_id = other.id and o.id = r.id);
   delete from public.people where id = p_person;
   update public.people set name = clean, user_id = coalesce(other.user_id, person.user_id) where id = other.id;
   return other.id;
@@ -616,7 +725,7 @@ begin
   select user_id into friend from public.people where id = p_person and owner_id = auth.uid() for update;
   if friend is null then raise exception 'not_allowed'; end if;
   delete from public.trip_members m where m.user_id = friend and m.role <> 'dono' and private.is_owner(m.trip_id);
-  update public.people set user_id = null where id = p_person;
+  update public.people set user_id = null where id = p_person or (owner_id = friend and user_id = auth.uid());
   delete from public.person_invites where person_id = p_person; -- o link antigo não traz a pessoa de volta
 end $$;
 
@@ -660,7 +769,8 @@ revoke all on all functions in schema public from public, anon, authenticated;
 grant execute on function public.save_moment(uuid, jsonb, integer, text), public.invite_person(uuid, uuid), public.join_trip(text),
   public.share_with_person(uuid, uuid), public.unlink_person(uuid), public.renew_invite(uuid), public.trip_code(uuid),
   public.rename_person(uuid, text), public.read_notices(), public.company(), public.profile_moments(uuid), public.hide_profile(uuid, boolean),
-  public.change_label(text, text[], text), public.person_link(uuid, uuid[], boolean), public.accept_invite(text) to authenticated;
+  public.change_label(text, text[], text), public.person_link(uuid, uuid[], boolean), public.accept_invite(text),
+  public.prepare_moments(uuid, jsonb), public.prepared_moments(), public.drop_prepared(uuid[]), public.keep_prepared(uuid[]) to authenticated;
 grant usage on schema public to anon;
 grant execute on function public.peek_invite(text) to anon, authenticated;
 
@@ -677,6 +787,7 @@ alter table public.notices         enable row level security;
 alter table public.profile_hidden  enable row level security; -- sem regra: só as funções enxergam
 alter table public.invites         enable row level security; -- sem regra de leitura: só as funções enxergam
 alter table public.person_invites  enable row level security; -- idem
+alter table public.prepared        enable row level security; -- idem
 
 -- Perfis: o meu e o de quem viaja comigo.
 drop policy if exists "ver perfis do grupo" on public.profiles;
@@ -731,6 +842,9 @@ create policy "participantes apagam do roteiro" on public.itinerary_items for de
 
 -- Sobras de versões anteriores.
 drop function if exists private.is_member(uuid), private.shares_trip_with(uuid), private.sees_person(uuid), private.swap_name(jsonb, text, text);
+
+-- Quem já estava ligado antes de private.know existir.
+do $$ begin perform private.know(user_id, owner_id) from public.people where user_id is not null; end $$;
 
 -- Avisa a API que as tabelas mudaram.
 notify pgrst, 'reload schema';
