@@ -104,6 +104,9 @@ const Globe = (() => {
       async load(pieces, tell = () => {}) {
         const all = [WORLD, ...pieces], total = new Set(all.flatMap(piece => listOf(piece).map(String))).size, seen = new Set(); let missing = 0;
         await Promise.all(all.map(async piece => { piece.images = await Promise.all(listOf(piece).map(async one => { const image = await tile(...one), id = String(one); if (!seen.has(id)) { seen.add(id); if (!image) missing += 1; tell(seen.size / total); } return image; })); }));
+        // The pictures are put together before the recording, as many as the memory of a common device takes; the others on the way.
+        let room = matchMedia('(max-width: 768px)').matches ? 36e6 : 75e6;
+        for (const piece of pieces) { const size = (piece.x1 - piece.x0) * (piece.y1 - piece.y0) * TILE * TILE; if (piece.board || size > room) continue; room -= size; piece.board = join(piece); await new Promise(resolve => setTimeout(resolve)); }
         if (!ready.has('world')) { send(0, join(WORLD)); ready.set('world', true); }
         return missing < total * .2;
       },
@@ -111,7 +114,7 @@ const Globe = (() => {
       draw(view, near) {
         const eye = lens(view, width, height), wanted = near.filter((piece, i) => piece?.images && near.indexOf(piece) === i).slice(-PIECES);
         slots.forEach((slot, i) => { if (slot && !wanted.includes(slot)) slots[i] = null; });
-        wanted.forEach(piece => { if (slots.includes(piece)) return; const free = slots.indexOf(null); slots[free] = piece; send(free + 1, join(piece)); });
+        wanted.forEach(piece => { if (slots.includes(piece)) return; const free = slots.indexOf(null); slots[free] = piece; send(free + 1, piece.board || join(piece)); });
         gl.uniform3fv(uniform('C'), eye.from); gl.uniform3fv(uniform('F'), eye.ahead); gl.uniform3fv(uniform('E'), eye.east); gl.uniform3fv(uniform('U'), eye.up);
         // The finer ones go over the coarser ones.
         [...slots.keys()].sort((a, b) => (slots[a]?.z || 0) - (slots[b]?.z || 0)).forEach((slot, i) => { const piece = slots[slot]; gl.uniform1i(uniform(`t${i}`), slot + 1); gl.uniform1f(uniform(`on${i}`), piece ? 1 : 0); if (piece) { const n = 2 ** piece.z; gl.uniform4f(uniform(`b${i}`), piece.x0 / n, piece.y0 / n, piece.x1 / n, piece.y1 / n); } });

@@ -21,7 +21,7 @@ const TripVideo = (() => {
     });
     const met = new Set(), pair = leg => [leg.from, leg.to].map(({ lat, lng }) => `${lat.toFixed(1)},${lng.toFixed(1)}`).sort().join('|');
     const weigh = step => { if (step.kind === 'stay') return .75; const again = met.has(pair(step)); met.add(pair(step)); return (.95 + .33 * Math.log2(1 + Ways.flat(step.from, step.to) / 150)) * (again ? .72 : 1) * (step.turn === 'back' && brief ? .7 : 1); };
-    const weights = steps.map(weigh), total = weights.reduce((sum, weight) => sum + weight, 0), pace = Math.min(1.15, 62 / total);
+    const weights = steps.map(weigh), total = weights.reduce((sum, weight) => sum + weight, 0), pace = Math.min(1.15, 66 / total);
     let time = 3.2, far = 0;
     steps.forEach((step, index) => { step.start = time; step.time = weights[index] * pace; time += step.time; step.before = far; step.km = step.from ? Ways.km(step.from, step.to, step.way) : 0; far += step.km; });
     const stops = list.flatMap(Ways.stopsOf), brazil = stops.filter(stop => isBrazilCountry(stop.country)), rides = way => steps.filter(step => step.way === way).length;
@@ -102,7 +102,8 @@ const TripVideo = (() => {
     const all = rides.length ? Globe.frame(rides.flatMap(step => [step.line[0], step.line[24], step.line[48]]), W, H, 1.6) : { ...start, high: 2.4 }, last = { ...all, high: Math.max(3.9, all.high) }, wide = [{ ...first, high: 2.2 }, { ...all, high: 2.2 }].map(pieceFor);
     let camera = null, before = 0;
     function look(time) {
-      const step = steps.findLast(one => time + .45 >= one.start), goal = time >= script.end + .2 ? last : step?.view || first;
+      // It leaves a little before the vehicle, but not in the middle of a short stretch.
+      const step = steps.findLast((one, i) => time + Math.min(.45, (steps[i - 1]?.time ?? 2) * .25) >= one.start), goal = time >= script.end + .2 ? last : step?.view || first;
       if (!camera || time < before) camera = { lat: start.lat - 6, lng: start.lng - 46, high: 5 };
       if (time < 2.1) { const t = soft(clip(time / 2.1)); camera = { lat: start.lat - 6 * (1 - t), lng: start.lng - 46 * (1 - t), high: 5 - 1.4 * t }; before = time; return; }
       const gap = Math.min(time - before, .1), pull = 1 - Math.exp(-gap * (time >= script.end ? 1.9 : 3.1)); before = time;
