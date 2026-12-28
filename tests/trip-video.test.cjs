@@ -25,3 +25,9 @@ test('the camera sees the two ends of a stretch in the middle of the picture',()
 test('the poster of the shows counts who was seen more often',()=>{
  const p=ShowVideo.plan([m('a','X','2025-01-01','',[rio],{artists:['Anitta','Dua Lipa']}),m('b','Y','2024-01-01','',[rio],{artists:['Anitta']}),m('c','Z','2024-01-01','',[rio])]);assert.equal(p.list.length,2);assert.deepEqual(p.artists.map(a=>[a.name,a.count]),[['Anitta',2],['Dua Lipa',1]]);assert.equal(p.steps[0].journey.id,'b');
 });
+test('without a word, a moment starts where the nearest one did; after the last one, from the chosen city',()=>{
+ const said=(id,date,start)=>m(id,id,date,'',[bh],{ways:{start,in:{[bh.id]:{way:'bus',via:[]}},end:start}}),list=[said('a','2023-05-01',camp),said('b','2026-05-01',home)];
+ const base=(date)=>Ways.baseOf(m('x','X',date,'',[rio]),list,salvador).city;assert.deepEqual([base('2023-10-11'),base('2026-01-01'),base('2027-01-01')],['Campinas','Mogi Guaçu','Salvador']);
+ assert.equal(TripVideo.plan([list[0]],home).home.city,'Campinas');
+ const plan=TravelHubModel.normalize(m('p','P','2027-01-01','',[rio],{status:'planejada',unlisted:true}));assert.equal(plan.unlisted,true);assert.equal('unlisted' in TravelHubModel.normalize({...plan,status:'concluida'}),false);
+});
