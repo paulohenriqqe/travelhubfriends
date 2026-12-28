@@ -1253,3 +1253,12 @@ input:focus-visible + .knob { outline: 2px solid var(--blue-2); outline-offset: 
   .topbar h1 { font-size: 15px; white-space: nowrap; }
   .card-plan { grid-template-columns: 1fr; gap: 10px; }
 }
+/* ---- The site as an app ---- */
+.install { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding: 10px 6px 10px 12px; border-radius: var(--round); background: var(--sky); }
+.install img { width: 40px; height: 40px; border-radius: 24%; }
+.install .row-text { flex: 1; }
+.install small { display: block; color: var(--muted); }
+.install .button { min-height: 44px; background: var(--white); }
+.steps { display: grid; gap: 18px; padding: 8px 0; }
+.steps li { display: flex; align-items: center; gap: 14px; }
+.steps small { display: block; color: var(--muted); }

@@ -62,7 +62,7 @@ const Account = (() => {
       ${['entrar', 'criar'].includes(mode) ? `<div class="segmented" role="group" aria-label="Entrar ou criar conta">${tab('entrar', 'Entrar')}${tab('criar', 'Criar conta')}</div>` : ''}
       <form id="login-form" method="post" novalidate>${shown.map(name => fields[name]).join('')}
         <p class="error" role="alert"></p><button class="button">${FORMS[mode][0]}</button></form>
-      ${mode === 'entrar' ? '<button type="button" class="link" data-login="esqueci">Esqueci a senha</button>' : ''}${mode === 'esqueci' ? '<button type="button" class="link" data-login="entrar">Voltar para entrar</button>' : ''}
+      ${mode === 'entrar' ? '<button type="button" class="link" data-login="esqueci">Esqueci a senha</button>' : ''}${Install.phone && !Install.installed() && !waiting() && mode !== 'nova' ? `<button type="button" class="link" data-install="open">${icon('smartphone')}Instalar no celular</button>` : ''}${mode === 'esqueci' ? '<button type="button" class="link" data-login="entrar">Voltar para entrar</button>' : ''}
       ${GOOGLE_LOGIN && ['entrar', 'criar'].includes(mode) ? '<button type="button" class="button outlined" data-login="google">Continuar com o Google</button>' : ''}</div>`;
     notice = '';
     refreshIcons();

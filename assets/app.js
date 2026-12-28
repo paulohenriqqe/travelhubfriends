@@ -65,6 +65,7 @@ function initializeTravelHub() {
   document.querySelectorAll("[data-view]").forEach(button => button.addEventListener("click", () => button.dataset.view === "retro" ? Retro.open() : switchView(button.dataset.view)));
   document.querySelectorAll("[data-mode]").forEach(button => button.addEventListener("click", () => { setMapLevel(button.dataset.mode); renderMapLayer(); }));
   Social.drawAvatar();
+  Install.draw();
   Journeys.install();
   loadCountries();
   Journeys.load();
