@@ -125,6 +125,8 @@ const Retro = (() => {
     const some = Journeys.ready() && lived().length;
     root().innerHTML = `<div class="retro"><div class="retro-head"><h2>Retrospectiva</h2>${some ? `${chips()}<button type="button" class="button outlined retro-video" data-retro="video">${icon('clapperboard')}Gerar vídeo</button>` : ''}</div>${some ? year ? oneYear() : overview() : `<p class="empty">${Journeys.ready() ? 'Conclua um momento para a sua retrospectiva começar.' : 'Carregando…'}</p>`}</div>`;
     refreshIcons(); Capitals.paint(listed());
+    // The year chosen is always in sight, even when the years do not fit.
+    requestAnimationFrame(() => { const strip = root().querySelector('.retro-years'), picked = strip?.querySelector('.active'); if (picked) strip.scrollLeft = picked.offsetLeft - (strip.clientWidth - picked.offsetWidth) / 2; });
   }
   document.addEventListener('click', event => {
     const target = event.target.closest('[data-retro]'), { retro: action, value } = target?.dataset || {};

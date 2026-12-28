@@ -143,6 +143,23 @@ var TravelHubModel = (() => {
   }
   /* A moment and each of its stops: both have tags, artists and people. */
   const parts = j => [j, ...(j.locations || [])];
-  return {clone, key, accents, parts, date, days, number, list, situation, normalize, snapshot, save, travelDays, destinationDays, stays, isMark};
+  /* The same text always gives the same id: what is brought or fed twice is one moment. */
+  async function idOf(text) {
+    const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map(byte => byte.toString(16).padStart(2, '0')).join('');
+    return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-8${hash.slice(13, 16)}-a${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
+  }
+  /* Two people changed the same moment at once: from where both started, each field takes the side that changed it.
+     "clash" are the fields that both changed, in different ways; in them mine is the one that stays. */
+  function merge(base, mine, theirs) {
+    const flat = value => JSON.stringify(value, (key, part) => part && typeof part === 'object' && !Array.isArray(part) ? Object.fromEntries(Object.entries(part).filter(([, inner]) => inner != null && inner !== '').sort(([a], [b]) => a < b ? -1 : 1)) : part) || '';
+    const moment = clone(theirs), clash = [];
+    for (const field of ['name', 'status', 'startDate', 'endDate', 'locations', 'tags', 'travelers', 'artists', 'itinerary', 'secret']) {
+      if (flat(mine[field]) === flat(base[field]) || flat(mine[field]) === flat(theirs[field])) continue;
+      if (flat(theirs[field]) !== flat(base[field])) clash.push(field);
+      if (mine[field] === undefined) delete moment[field]; else moment[field] = clone(mine[field]);
+    }
+    return { moment, clash };
+  }
+  return {idOf, merge, clone, key, accents, parts, date, days, number, list, situation, normalize, snapshot, save, travelDays, destinationDays, stays, isMark};
 })();
 if (typeof module !== 'undefined') module.exports = TravelHubModel;

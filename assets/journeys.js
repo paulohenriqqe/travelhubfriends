@@ -155,13 +155,13 @@ const Journeys = (() => {
     const note = items => { const days = items.reduce((sum, journey) => sum + (journey.startDate ? M.travelDays(journey) : 0), 0); return `<span class="note">${plural(items.length, 'momento', 'momentos')}${days ? `, ${daysText(days)}` : ''}</span>`; };
     const group = (title, items, picture, full) => `<section class="shelf">${title ? heading(picture, title, note(items)) : ''}<div class="tickets">${items.map(journey => momentCard(journey, { year: full === 'ahead' ? farAhead(journey) : full })).join('')}</div></section>`;
     const nothing = !loaded ? '<p>Carregando momentos…</p>' : narrowed ? `<p>Nada encontrado.</p>${button('Limpar busca e filtros', 'clear')}`
-      : `<p>${filter ? `Nenhum momento ${labels[filter].toLowerCase()}.` : 'Nenhum momento ainda.'}</p>${filter === 'cancelada' ? '' : `<button type="button" class="button outlined" onclick="Journeys.open()">${icon('plus')}Novo momento</button>`}`;
+      : `<p>${filter ? `Nenhum momento ${labels[filter].toLowerCase()}.` : 'Nenhum momento ainda.'}</p>${filter === 'cancelada' ? '' : `<button type="button" class="button outlined" data-go="editor">${icon('plus')}Novo momento</button>`}`;
     $('journeys-list').innerHTML = (ahead.length ? group('Vem aí', ahead, 'calendar-clock', 'ahead') : '') + [...byYear].map(([title, items]) => group(title, items, 'calendar', !title)).join('') || (!loaded && error ? '' : `<div class="empty-panel">${icon(narrowed ? 'search' : 'tickets')}${nothing}</div>`);
     refreshIcons();
   }
   function journeyListMarkup() {
     const pictures = {"":"list","planejada":"plane-takeoff","concluida":"circle-check","cancelada":"circle-x"};
-    return `<div class="trips-page"><button type="button" id="j-return" class="link" onclick="Pages.back()">${icon('arrow-left')}Voltar para a Retrospectiva</button><div class="finder">
+    return `<div class="trips-page"><button type="button" id="j-return" class="link" data-go="back">${icon('arrow-left')}Voltar para a Retrospectiva</button><div class="finder">
       <label class="finder-search"><i data-lucide="search" aria-hidden="true"></i><span class="label">Buscar</span><input id="j-search" type="search" placeholder="Nome, cidade ou pessoa" aria-label="Buscar momentos"></label>
       <button id="j-filter-toggle" type="button" class="icon-button" aria-expanded="false" aria-controls="j-filter-fields" aria-label="Filtros"><i data-lucide="sliders-horizontal" aria-hidden="true"></i><span id="j-filter-count"></span></button>
       <div id="j-filter-fields" class="filter-fields">
@@ -197,7 +197,7 @@ const Journeys = (() => {
     const late=(j.endDate || j.startDate)<today(),closing=finish && j.startDate,date=(text,iso)=>`<div><small>${text}</small><b>${iso?formatDateShort(iso):'A definir'}</b></div>`;
     const lead=closing?(late?'Já aconteceu?':'Já terminou?'):planned && count?`<b>${count[0]}</b> ${count[1]}`:mark.tag?mark.tag[0].toUpperCase()+mark.tag.slice(1):facts.length<2 && count?`<b>${count[0]}</b> ${count[1]}`:'';
     $('view-trip').innerHTML=`<div class="trip ${j.status}">
-      <button type="button" class="round trip-back" onclick="Pages.back()" aria-label="Voltar">${icon('arrow-left')}</button><button type="button" class="round trip-edit" data-journey-action="edit" data-id="${esc(j.id)}" aria-label="Editar momento">${icon('pencil')}</button>
+      <button type="button" class="round trip-back" data-go="back" aria-label="Voltar">${icon('arrow-left')}</button><button type="button" class="round trip-edit" data-journey-action="edit" data-id="${esc(j.id)}" aria-label="Editar momento">${icon('pencil')}</button>
       <header class="trip-head"><span class="moment-icon">${icon(tripIcon(j))}</span><h2>${esc(j.name)}</h2>${where?`<p>${esc(where)}</p>`:''}${j.secret?`<p class="secret-tag">${icon('lock')}Em sigilo</p>`:''}</header>
       ${facts.length>1?`<div class="trip-facts">${facts.join('')}</div>`:''}
       <aside class="trip-box">${lead?`<p class="trip-lead${closing?' ask':''}">${lead}</p>`:''}<div class="trip-dates">${!j.startDate || (j.endDate && j.endDate!==j.startDate)?`${date('Ida',j.startDate)}${date('Volta',j.endDate)}`:date('Dia',j.startDate)}</div>
@@ -254,6 +254,8 @@ const Journeys = (() => {
     $('save-plan-btn').innerHTML=`${icon('check')}${status==='concluida' && existing?.status==='planejada'?'Concluir momento':'Salvar momento'}`;
     $('j-editor-notes').value=form.itinerary.notes || '';$('j-secret').checked=form.secret===true;
     updatePeriodSummary();renderPeople();
+    // What the form says before any change, to know later what was changed here.
+    try{editor.base=resume || !existing?editor.original:M.normalize(draft(true));}catch{editor.base=editor.original;}
     refreshIcons();
     switchView('journey-editor');
     $('j-editor-body').scrollTop=0;
@@ -390,10 +392,22 @@ const Journeys = (() => {
       message('');keepDraft();lock(true);
       slow=setTimeout(()=>message('Está demorando. Seus dados estão guardados neste aparelho.','info'),7000);
       if(editor.person){const {person}=editor;if(!Social.together(person.id,j)){lock(false);return;}await Social.prepare(person.id,[j]);lock(false);message('');clearDraft();editor=null;if(deferredProject){deferredProject=false;project();}Social.openPerson(person.id);showToast(Social.personNamed(person.name)?.direct?`Já está na conta de ${person.name}.`:`Pronto para ${person.name}.`,'success');return;}
-      const editorWas=editor.original,kept=keep(await saveJourney(editorWas,j,editor.requestId));
+      const editorWas=editor.original;let answer;
+      try{answer=await saveJourney(editorWas,j,editor.requestId);}
+      catch(e){if(e?.message!=='stale_version' || !editorWas)throw e;answer=await saveOver(j);if(!answer)return;}
+      const kept=keep(answer);
       lock(false);message('');clearDraft();editor=null;deferredProject=false;project();detail(kept.id);showToast(Social.calledIn(kept,editorWas),'success');Social.company();
     } catch(e) {message(Account.offline(e)?'Sem confirmação de que salvou. Seus dados continuam aqui: tente de novo.':Account.explain(e));}
     finally {clearTimeout(slow);if(busy)lock(false);}
+  }
+  /* Somebody saved this moment while I was writing: what each one changed stays. Only the same thing changed twice is asked. */
+  const FIELDS={name:'o nome',status:'a situação',startDate:'as datas',endDate:'as datas',locations:'as cidades',tags:'as tags',travelers:'quem foi',artists:'os artistas',itinerary:'as anotações',secret:'o sigilo'};
+  async function saveOver(j) {
+    const [fresh]=await loadJourneyData(editor.original.id);
+    if(!fresh)throw new Error('not_allowed');
+    const theirs=received(fresh),{moment,clash}=M.merge(editor.base,j,theirs);
+    if(clash.length && !confirm(`Enquanto você editava, outra pessoa também mudou ${andList([...new Set(clash.map(field=>FIELDS[field]))])}. Salvar do seu jeito?`)){message('Nada foi salvo. Suas mudanças continuam aqui.');return null;}
+    return saveJourney(theirs,M.normalize(moment),uuid());
   }
   /* The form survives a closed tab, a call or a lost connection. */
   function keepDraft() {

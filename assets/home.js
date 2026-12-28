@@ -98,7 +98,7 @@ function renderHomeSign() {
   if (!Journeys.ready()) { root.innerHTML = `<div class="cards strip" aria-hidden="true">${'<span class="card"><span class="card-picture"></span><span class="card-text"></span></span>'.repeat(3)}</div>`; return; }
   const late = Journeys.late(), upcoming = Journeys.records().filter(journey => journey.status === 'planejada' && !late.includes(journey) && ((journey.endDate || journey.startDate || '9') >= Journeys.today())).sort((a, b) => (a.startDate || '9').localeCompare(b.startDate || '9') || byName(a, b));
   const pending = late.length ? `<button type="button" class="tag soon" ${late.length === 1 ? `data-journey-action="complete" data-id="${escapeHtml(late[0].id)}" title="${escapeHtml(late[0].name)}" aria-label="Concluir ${escapeHtml(late[0].name)}"` : 'data-home="planned"'}>${late.length} para concluir</button>` : '';
-  const plan = kind => `<button type="button" class="button ${kind}" onclick="Journeys.open()">${icon('plus')}Planejar momento</button>`;
+  const plan = kind => `<button type="button" class="button ${kind}" data-go="editor">${icon('plus')}Planejar momento</button>`;
   const show = (title, link, cards, rest = '') => { root.innerHTML = `<div class="strip-head"><h2>${title}</h2>${pending}${link}</div><div class="cards strip">${cards}</div>${rest}`; };
   const panel = (text, kind = '') => `<div class="card-plan ${kind}"><p>${text}</p>${plan('outlined')}</div>`, card = journey => momentCard(journey, { year: journey.status === 'concluida' || farAhead(journey), map: true });
   const past = Journeys.records().filter(journey => journey.status === 'concluida').sort(newestFirst);
@@ -106,7 +106,7 @@ function renderHomeSign() {
     show('Vem aí', upcoming.length > 3 ? `<button type="button" class="link on-computer" data-home="planned">Ver os ${upcoming.length}${icon('arrow-right')}</button>` : '', upcoming.slice(0, 3).map(card).join('') + (upcoming.length < 3 ? panel('E depois?', upcoming.length === 1 ? 'wide' : 'on-computer') : ''),
       upcoming.length > 2 ? `<button type="button" class="strip-more" data-home="planned">Ver mais ${plural(upcoming.length - 2, 'momento', 'momentos')}${icon('arrow-right')}</button>` : '');
   } else if (past.length) show('Últimos momentos', `<button type="button" class="link" data-home="done">Ver todos${icon('arrow-right')}</button>`, past.slice(0, 2).map(card).join('') + panel('Para onde agora?', past.length === 1 ? 'wide' : ''));
-  else root.innerHTML = `<div class="welcome"><span class="cover-map" data-cover-brazil aria-hidden="true"></span><div><h2>Seu mapa começa aqui</h2><p>Cada momento pinta um lugar.</p>${plan('')}<button type="button" class="button outlined" data-social="code">Tenho um convite</button></div></div>`;
+  else root.innerHTML = `<div class="welcome"><span class="cover-map" data-cover-brazil aria-hidden="true"></span><div><h2>Seu mapa começa aqui</h2><p>Cada momento pinta um lugar.</p>${plan('')}<button type="button" class="button outlined" data-social="code">Recebi um convite</button></div></div>`;
   refreshIcons();
   Cover.paint();
 }
@@ -165,7 +165,7 @@ document.addEventListener('click', event => {
 function renderCoverageSidebar(places) {
   const level = state.mapDetail, chosen = places[level].get(state.mapPlace), root = document.getElementById('map-rank'), nameOf = label => level === 'states' ? stateName(label) : label;
   if (chosen) {
-    root.innerHTML = `<button type="button" class="link back-link" onclick="clearPlace()">${icon('arrow-left')}Todos os lugares</button>${heading('map-pin', nameOf(chosen.label))}<div class="rows">${[...chosen.plans, ...chosen.trips].map(journey => journeyRow(journey, { year: true })).join('')}</div>`;
+    root.innerHTML = `<button type="button" class="link back-link" data-go="places">${icon('arrow-left')}Todos os lugares</button>${heading('map-pin', nameOf(chosen.label))}<div class="rows">${[...chosen.plans, ...chosen.trips].map(journey => journeyRow(journey, { year: true })).join('')}</div>`;
     refreshIcons();
     return;
   }
@@ -173,6 +173,6 @@ function renderCoverageSidebar(places) {
   const [name, title, total] = levels[level], max = mostTrips(places[level]);
   const list = [...places[level].values()].sort((a, b) => b.trips.length - a.trips.length || a.connection - b.connection || b.plans.length - a.plans.length || a.label.localeCompare(b.label, 'pt-BR'));
   const visited = list.filter(item => item.trips.length).length;
-  root.innerHTML = `${heading(name, title(visited))}${total ? `<div class="progress" aria-hidden="true"><i style="width:${visited / total * 100}%"></i></div>` : ''}<div class="ranks">${list.map(item => rankRow({ label: nameOf(item.label), value: item.trips.length, max, text: item.connection ? 'só conexão' : item.trips.length ? [plural(item.trips.length, 'momento', 'momentos'), item.days ? daysText(item.days) : ''].filter(Boolean).join(', ') : '', planned: item.plans.length, mark: placeTile(level, item.label, item.trips.length ? '' : 'soon'), attrs: `data-place="${escapeHtml(item.key)}" onclick="choosePlace(this.dataset.place)"` })).join('') || `<p class="empty">${Journeys.failed() ? 'Seus momentos não carregaram.' : 'Nenhum momento registrado.'}</p>`}</div>`;
+  root.innerHTML = `${heading(name, title(visited))}${total ? `<div class="progress" aria-hidden="true"><i style="width:${visited / total * 100}%"></i></div>` : ''}<div class="ranks">${list.map(item => rankRow({ label: nameOf(item.label), value: item.trips.length, max, text: item.connection ? 'só conexão' : item.trips.length ? [plural(item.trips.length, 'momento', 'momentos'), item.days ? daysText(item.days) : ''].filter(Boolean).join(', ') : '', planned: item.plans.length, mark: placeTile(level, item.label, item.trips.length ? '' : 'soon'), attrs: `data-place="${escapeHtml(item.key)}"` })).join('') || `<p class="empty">${Journeys.failed() ? 'Seus momentos não carregaram.' : 'Nenhum momento registrado.'}</p>`}</div>`;
   refreshIcons();
 }

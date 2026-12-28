@@ -67,6 +67,11 @@ function initializeTravelHub() {
   Object.assign(state.lists, Cache.read("lists"));
   document.querySelectorAll("[data-view]").forEach(button => button.addEventListener("click", () => button.dataset.view === "retro" ? Retro.open() : switchView(button.dataset.view)));
   document.querySelectorAll("[data-mode]").forEach(button => button.addEventListener("click", () => { setMapLevel(button.dataset.mode); renderMapLayer(); }));
+  document.addEventListener("click", event => {
+    const go = event.target.closest("[data-go]")?.dataset.go, place = event.target.closest("#map-rank [data-place]")?.dataset.place;
+    if (go === "back") Pages.back(); else if (go === "places") clearPlace(); else if (go) switchView(go);
+    if (place) choosePlace(place);
+  });
   Social.drawAvatar();
   Install.draw();
   Journeys.install();
@@ -120,7 +125,7 @@ function switchView(view) {
   Pages.arrive(view, view === "trip" ? Journeys.current() : ["profile", "person", "notices"].includes(view) ? Social.viewId(view) : view === "retro" ? Retro.current() : "");
   document.getElementById("account-button").classList.toggle("active", view === "profile" || view === "person");
   document.getElementById("notices-button").classList.toggle("active", view === "notices");
-  Account.refresh(4000);
+  Account.refresh(20000);
   if (view === "calendar") Calendar.open();
   if (view === "map") {
     MapLook.open();
@@ -246,6 +251,7 @@ function createMap() {
   state.map = L.map("map", {
     zoomControl: false, minZoom: 1, zoomSnap: 0.25, worldCopyJump: true, inertia: false, scrollWheelZoom: true, wheelPxPerZoomLevel: 120,
     renderer: L.canvas({ padding: 0.5 }), attributionControl: true }).setView([-15.5, -52], 3);
+  state.map.attributionControl.setPrefix("Leaflet");
   state.map.createPane("coveragePane");
   state.map.createPane("cityPane");
   state.map.createPane("labelPane").style.zIndex = 620;

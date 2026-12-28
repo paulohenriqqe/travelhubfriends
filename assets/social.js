@@ -127,9 +127,13 @@ const Social = (() => {
   const owns = journey => !journey.share || journey.share.role === 'dono';
   let profiles = new Map(), prepared = [], waiting = [], asked = [], linked = [], helpers = [], notices = [], section = '', shownPerson = '', fresh = new Set();
   /* The photo of the account or, without one, the first letters of the name. Who has an account is in a bright colour; who is only a name is grey. */
-  const face = (name, user, kind = '') => { const photo = profiles.get(user)?.avatar; const words = name.trim().split(/\s+/), letters = [words[0], words.length > 1 ? words.at(-1) : ''].map(word => [...word.replace(/[^\p{L}\p{N}]/gu, '')][0] || '').join('').toUpperCase() || '?', tone = user && user === Account.me() ? '' : user ? ' on' : ' off'; return `<span class="tile avatar ${kind}${tone}">${photo ? `<img src="${esc(photo)}" alt="">` : esc(letters)}</span>`; };
+  const initials = name => { const words = name.trim().split(/\s+/); return esc([words[0], words.length > 1 ? words.at(-1) : ''].map(word => [...word.replace(/[^\p{L}\p{N}]/gu, '')][0] || '').join('').toUpperCase() || '?'); };
+  const face = (name, user, kind = '') => { const photo = profiles.get(user)?.avatar, tone = user && user === Account.me() ? '' : user ? ' on' : ' off'; return `<span class="tile avatar ${kind}${tone}">${photo ? `<img src="${esc(photo)}" alt="">` : initials(name)}</span>`; };
   const act = (action, id, text, kind = 'link') => `<button type="button" class="${kind}" data-social="${action}" data-id="${esc(id)}">${text}</button>`;
   const row = (name, detail, end = '', user = '') => `<div class="row">${face(name, user)}<span class="row-text"><strong>${esc(name)}</strong>${detail ? `<small>${esc(detail)}</small>` : ''}</span>${end}</div>`;
+  const datesOf = journey => journey.startDate ? formatDateRange(journey.startDate, journey.endDate) : 'Sem data';
+  /* The picture, the name and one line about a moment: the start of every list of moments in this file. */
+  const momentLine = (journey, detail = datesOf(journey), more = '') => `${tile(icon(tripIcon(journey)))}<span class="row-text"><strong>${secretMark(journey)}${esc(journey.name)}</strong><small>${esc(detail)}</small>${more}</span>`;
   const fail = error => showToast(Account.explain(error), 'error');
   /* Something changed only if a row comes back: without permission the database answers "nothing", not an error. */
   const changed = async query => { if (!(await Account.run(query)).length) throw new Error('not_allowed'); };
@@ -311,7 +315,7 @@ const Social = (() => {
       return `<p>${count ? `Quando ${esc(item.name)} abrir o link, já encontra <b>${plural(count, 'momento', 'momentos')}</b> com você${ready ? ` e <b>${ready}</b> que você preparou` : ''}, e escolhe em quais entrar.` : `O link liga ${esc(item.name)} a você, sem nenhum momento.`} Mande só para ${esc(item.name)}.</p>
         ${sending(`${item.name}, ${count ? `${together} no TravelHub Friends. Entra aqui que já está tudo lá` : 'entra comigo no TravelHub Friends'}: ${Account.link(code)}`)}`;
     };
-    const line = journey => `<label class="tick"><input type="checkbox" value="${esc(journey.id)}"${skip.includes(journey.id) ? '' : ' checked'}><span class="row-text"><strong>${secretMark(journey)}${esc(journey.name)}</strong><small>${journey.startDate ? formatDateRange(journey.startDate, journey.endDate) : 'Sem data'}</small></span></label>`;
+    const line = journey => `<label class="tick"><input type="checkbox" value="${esc(journey.id)}"${skip.includes(journey.id) ? '' : ' checked'}><span class="row-text"><strong>${secretMark(journey)}${esc(journey.name)}</strong><small>${datesOf(journey)}</small></span></label>`;
     Panel.open({ title: `Convidar ${item.name}`, body: `<div id="invite-ready">${draw()}</div>${mine.length > 1 ? `<details class="invite-choose"><summary>Escolher os momentos${icon('chevron-down')}</summary>${mine.map(line).join('')}</details>` : ''}` });
     refreshIcons();
     const list = document.querySelector('.invite-choose');
@@ -371,10 +375,10 @@ Se lembrar, ajuda:
 
 Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de São Paulo, fui e voltei de avião.`;
   const askFor = item => Panel.open({ title: `Pedir para ${item.name}`, body: sending(ASK(item.name)) });
-  const when = journey => [andList([...new Set(journey.locations.map(stop => stop.city))].slice(0, 3)), journey.startDate ? formatDateRange(journey.startDate, journey.endDate) : 'Sem data'].filter(Boolean).join(', ');
+  const when = journey => [andList([...new Set(journey.locations.map(stop => stop.city))].slice(0, 3)), datesOf(journey)].filter(Boolean).join(', ');
   function preparedMarkup(item) {
     const list = preparedFor(item.person);
-    return list.length ? `<section class="part">${heading('gift', `Prontos para ${esc(item.name)}`, info(item.user ? 'Entram na conta quando a pessoa aceitar, em Pendentes. Depois disso, só ela vê e muda.' : 'Entram na conta quando a pessoa abrir o convite e aceitar. Depois disso, só ela vê e muda.'))}<div class="rows">${list.sort(newestFirst).map(journey => `<div class="plan-item"><div class="row">${tile(icon(tripIcon(journey)))}<span class="row-text"><strong>${esc(journey.name)}</strong><small>${esc(when(journey))}</small></span></div>${act('unprepare', journey.id, 'Tirar', 'link quiet')}</div>`).join('')}</div></section>` : '';
+    return list.length ? `<section class="part">${heading('gift', `Prontos para ${item.name}`, info(item.user ? 'Entram na conta quando a pessoa aceitar, em Pendentes. Depois disso, só ela vê e muda.' : 'Entram na conta quando a pessoa abrir o convite e aceitar. Depois disso, só ela vê e muda.'))}<div class="rows">${list.sort(newestFirst).map(journey => `<div class="plan-item"><div class="row">${momentLine(journey, when(journey))}</div>${act('unprepare', journey.id, 'Tirar', 'link quiet')}</div>`).join('')}</div></section>` : '';
   }
 
   /* ---- Pending: the moments I was called to, and the ones a friend prepared for me. Nothing enters without a yes ---- */
@@ -390,7 +394,7 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
     const list = toAnswer(), groups = new Map(), sent = later();
     list.forEach(item => { if (!groups.has(item.from)) groups.set(item.from, []); groups.get(item.from).push(item); });
     const company = journey => { const names = (journey.travelers || []).filter(name => TravelHubModel.key(name) !== TravelHubModel.key(Account.name())); return names.length ? `Com ${names.length > 3 ? `${names.slice(0, 2).join(', ')} e mais ${names.length - 2}` : andList(names)}` : ''; };
-    const line = ({ id, journey, own, twin }) => `<div class="ask"><div class="row">${tile(icon(tripIcon(journey)))}<span class="row-text"><strong>${secretMark(journey)}${esc(journey.name)}</strong><small>${esc(when(journey))}</small>${twin ? `<small class="part-of">Parece ${esc(twin.name)}, que você já tem</small>` : own ? '<small>Só seu</small>' : company(journey) ? `<small>${esc(company(journey))}</small>` : ''}</span></div>
+    const line = ({ id, journey, own, twin }) => `<div class="ask"><div class="row">${momentLine(journey, when(journey), twin ? `<small class="part-of">Parece ${esc(twin.name)}, que você já tem</small>` : own ? '<small>Só seu</small>' : company(journey) ? `<small>${esc(company(journey))}</small>` : '')}</div>
       <div class="ask-buttons"><button type="button" class="button soft" data-social="refuse" data-id="${esc(id)}" aria-label="Recusar ${esc(journey.name)}">Recusar</button><button type="button" class="button outlined" data-social="accept" data-id="${esc(id)}" aria-label="Aceitar ${esc(journey.name)}">${icon('check')}Aceitar</button></div></div>`;
     const group = ([from, items]) => { const fresh = items.filter(item => !item.twin).length; return `<section class="part"><div class="ask-head">${face(items[0].name, from)}<h3>${esc(items[0].name)} te chamou</h3>${fresh > 1 ? `<button type="button" class="button" data-social="accept-all" data-id="${esc(from)}">Aceitar ${fresh === items.length ? `todos os ${fresh}` : fresh}</button>` : ''}</div>${items.map(line).join('')}${items.some(item => item.own) && !letIn(from) ? toggle('helper', from, false, `${esc(items[0].name)} pode colocar direto`, 'Os próximos só seus entram sem você aceitar') : ''}</section>`; };
     const wait = row => { const name = participants(row.journey).find(person => person.user === row.user_id)?.name || accountName(row.user_id) || 'Alguém'; return `<div class="plan-item"><button type="button" class="row" data-journey-action="detail" data-id="${esc(row.trip_id)}">${face(name, row.user_id)}<span class="row-text"><strong>${esc(name)}</strong><small>${esc(row.journey.name)}${row.refused_at ? ', não aceitou' : ''}</small></span></button>${row.refused_at ? '' : `<button type="button" class="link quiet" data-social="unask" data-id="${esc(row.user_id)}" data-trip="${esc(row.trip_id)}">Desfazer</button>`}</div>`; };
@@ -435,7 +439,7 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
   function aboutMarkup() {
     const mine = profiles.get(Account.me()), done = Journeys.records().filter(journey => journey.status === 'concluida'), list = connections(), first = done.map(journey => journey.startDate).sort()[0], days = done.reduce((sum, journey) => sum + TravelHubModel.travelDays(journey), 0), latest = Retro.latest();
     const said = done.length ? `Desde ${first.slice(0, 4)}, ${plural(done.length, 'momento', 'momentos')} e ${daysText(days)} por aí${list.length ? `, com ${plural(list.length, 'pessoa', 'pessoas')}` : ''}.` : 'Seus momentos começam a contar aqui.';
-    return `<header class="me">${face(Account.name(), Account.me(), 'huge')}<div><h2>${esc(Account.name())}</h2>${mine?.city ? `<p class="me-city">${icon('map-pin')}${esc(mine.city)}</p>` : ''}<p class="me-said">${said}</p></div><button type="button" class="button soft" data-social="profile" data-id="editar">Editar</button></header>
+    return `<header class="me">${face(Account.name(), Account.me(), 'huge')}<div><h2>${esc(Account.name())}</h2><button type="button" class="link me-city" data-homes="open" aria-label="Local de partida: ${esc(mine?.city || 'dizer onde você mora')}">${icon('map-pin')}${esc(mine?.city || 'Dizer onde você mora')}</button><p class="me-said">${said}</p></div><button type="button" class="button soft" data-social="profile" data-id="editar">Editar</button></header>
       ${Reach.markup(Journeys.records())}
       <div class="me-links">${list.length ? `<button type="button" class="me-link" data-social="profile" data-id="conexoes"><span class="pile">${list.slice(0, 6).map(item => face(item.name, item.user)).join('')}</span><span class="row-text"><strong>Quem esteve comigo</strong><small>${plural(list.length, 'pessoa', 'pessoas')}</small></span>${icon('chevron-right')}</button>` : ''}
       ${latest ? `<button type="button" class="me-link" data-retro="year" data-value="${latest}"><span class="tile">${icon('sparkles')}</span><span class="row-text"><strong>Retrospectiva de ${latest}</strong><small>O ano em números, artistas e gente</small></span>${icon('chevron-right')}</button>` : ''}</div>`;
@@ -498,7 +502,7 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
   let choosing = false, preview = null;
   function privacyMarkup() {
     const mine = Journeys.records().filter(owns).sort(newestFirst), secret = mine.filter(journey => journey.secret), open = isOpen(), known = profiles.has(Account.me());
-    const line = journey => toggle('secret', journey.id, Boolean(journey.secret), esc(journey.name), journey.startDate ? formatDateRange(journey.startDate, journey.endDate) : 'Sem data');
+    const line = journey => toggle('secret', journey.id, Boolean(journey.secret), esc(journey.name), datesOf(journey));
     const fact = (picture, title, text) => `<div class="row">${tile(icon(picture))}<span class="row-text"><strong>${title}</strong><small>${text}</small></span></div>`;
     return `<div class="profile-head"><h2>Privacidade</h2></div>${known ? toggle('private', '', !open, 'Conta privada', open ? 'Desligada: quem está ligado a você vê o seu perfil' : 'Cada pessoa vê só os momentos em que está') : ''}
       <section class="profile-part"><h3>Quem vê o quê${open ? info('Está ligado a você quem entrou num momento seu ou chamou você para um. Na página de cada pessoa dá para esconder só dela.') : ''}</h3><div class="rows">
@@ -512,7 +516,7 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
   /* What somebody's open profile shows: how much of Brazil and of the world, and the list. A moment I am in too opens; of the others there is nothing more to see. */
   function openMoments(journeys, mine = false) {
     const line = journey => {
-      const ours = !mine && Journeys.find(journey.id), text = `${tile(icon(ours ? tripIcon(ours) : 'map-pin'))}<span class="row-text"><strong>${esc(journey.name)}</strong><small>${esc([[...new Set(journey.locations.map(stop => stop.city))].join(', '), journey.startDate ? formatDateRange(journey.startDate, journey.endDate) : 'Sem data'].filter(Boolean).join(', '))}</small></span>`;
+      const ours = !mine && Journeys.find(journey.id), text = `${tile(icon(ours ? tripIcon(ours) : 'map-pin'))}<span class="row-text"><strong>${esc(journey.name)}</strong><small>${esc([[...new Set(journey.locations.map(stop => stop.city))].join(', '), datesOf(journey)].filter(Boolean).join(', '))}</small></span>`;
       return ours ? `<button type="button" class="row" data-journey-action="detail" data-id="${esc(journey.id)}">${text}<span class="row-side seen">${ours.status === 'concluida' ? 'Você também foi' : 'Você também vai'}</span>${icon('chevron-right')}</button>` : `<div class="row">${text}</div>`;
     };
     return journeys.length ? `${Reach.markup(journeys)}
@@ -538,7 +542,7 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
   }
   function accountMarkup() {
     const waiting = importable(), line = (action, picture, text, kind = 'social') => `<button type="button" class="row" data-${kind}="${action}">${tile(icon(picture))}<span class="row-text"><strong>${text}</strong></span>${icon('chevron-right')}</button>`;
-    return `<div class="profile-head"><h2>Conta</h2></div>${waiting.length ? importMarkup(waiting) : ''}<div class="rows">${Install.installed() ? '' : line('open', Install.phone ? 'smartphone' : 'monitor-down', `Instalar no ${Install.phone ? 'celular' : 'computador'}`, 'install')}${line('code', 'ticket', 'Tenho um código de convite')}${line('backup', 'download', 'Baixar uma cópia dos momentos')}${line('restore', 'upload', 'Trazer momentos de uma cópia')}${line('leave', 'log-out', 'Sair da conta')}</div>`;
+    return `<div class="profile-head"><h2>Conta</h2></div>${waiting.length ? importMarkup(waiting) : ''}<div class="rows">${Install.installed() ? '' : line('open', Install.phone ? 'smartphone' : 'monitor-down', `Instalar no ${Install.phone ? 'celular' : 'computador'}`, 'install')}${line('backup', 'download', 'Baixar uma cópia dos momentos')}${line('restore', 'upload', 'Trazer momentos de uma cópia')}${line('leave', 'log-out', 'Sair da conta')}</div>`;
   }
   let photo = null;
   function editMarkup() {
@@ -547,7 +551,6 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
     return `<div class="profile-head"><h2>Editar perfil</h2></div><form id="profile-form" class="profile-form" novalidate>
       <div class="photo-pick"><span id="photo-now">${face(Account.name(), Account.me(), 'huge')}</span><div><button type="button" class="button outlined" data-social="photo">${icon('camera')}Escolher foto</button><button type="button" class="link danger" data-social="photo-clear"${mine?.avatar ? '' : ' hidden'}>Tirar foto</button></div></div>
       <label class="field"><span class="label">Nome</span><input class="form-input" name="name" maxlength="60" autocomplete="name" value="${esc(Account.name())}"></label>
-      <button type="button" class="row" data-homes="open">${tile(icon('house'))}<span class="row-text"><strong>Local de partida</strong><small>${esc(Homes.now() || mine?.city || 'De onde você sai para viajar')}</small></span>${icon('chevron-right')}</button>
       <p class="error" role="alert"></p><div class="form-buttons"><button type="button" class="button outlined" data-social="profile" data-id="">Cancelar</button><button class="button">Salvar</button></div></form>`;
   }
   /* The photo is cut in a small square on the device, so it never weighs on the free plan. */
@@ -565,7 +568,7 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
     });
     input.click();
   }
-  function showPhoto() { $('photo-now').innerHTML = `<span class="tile avatar huge">${photo ? `<img src="${photo}" alt="">` : esc((Account.name()[0] || '?').toUpperCase())}</span>`; document.querySelector('[data-social="photo-clear"]').hidden = !photo; }
+  function showPhoto() { $('photo-now').innerHTML = `<span class="tile avatar huge">${photo ? `<img src="${photo}" alt="">` : initials(Account.name())}</span>`; document.querySelector('[data-social="photo-clear"]').hidden = !photo; }
   document.addEventListener('submit', async event => {
     if (event.target.id === 'person-name') { event.preventDefault(); await renamePerson(event.target); return; }
     if (event.target.id !== 'profile-form') return;
@@ -595,12 +598,12 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
     const days = done.reduce((sum, journey) => sum + daysWith(item, journey), 0), first = done.at(-1)?.startDate.slice(0, 4);
     const number = (value, text) => `<div><b>${value}</b><span>${text}</span></div>`, line = journey => {
       const ask = askOf(journey, item.user), end = !hidden.includes(journey) ? '' : ask && !ask.refused_at ? '<span class="row-side seen">Falta aceitar</span>' : `<button type="button" class="link" data-social="show-one" data-id="${item.person}" data-trip="${esc(journey.id)}">${ask ? 'Chamar de novo' : 'Chamar'}</button>`;
-      return `<div class="plan-item"><button type="button" class="row" data-journey-action="detail" data-id="${esc(journey.id)}">${tile(icon(tripIcon(journey)))}<span class="row-text"><strong>${secretMark(journey)}${esc(journey.name)}</strong><small>${journey.startDate ? formatDateRange(journey.startDate, journey.endDate) : 'Sem data'}</small></span></button>${end}</div>`;
+      return `<div class="plan-item"><button type="button" class="row" data-journey-action="detail" data-id="${esc(journey.id)}">${momentLine(journey)}</button>${end}</div>`;
     };
     root.innerHTML = `<div class="person"><button type="button" class="link person-back" data-social="profile" data-id="conexoes">${icon('arrow-left')}Conexões</button>
       <header class="person-head">${face(item.name, item.user, 'huge')}<div id="person-title"><h2>${esc(item.name)}</h2><p>${esc(item.user ? [letsMe(item.user) && 'Autorizou você a colocar momentos', accountOf(item) && `Usa o nome ${accountOf(item)} na conta`, profiles.get(item.user)?.city].filter(Boolean).join(', ') || 'Tem conta' : 'Ainda sem conta')}</p></div></header>
       <div class="trip-facts">${number(item.moments.length, item.moments.length === 1 ? 'momento' : 'momentos')}${days ? number(days, days === 1 ? 'dia' : 'dias') : ''}${first ? number(first, 'primeiro ano') : ''}</div>
-      ${!item.user && sorted.some(owns) ? `<button type="button" class="button person-invite" data-social="invite-person" data-id="${item.person}">${icon('send')}Convidar ${esc(item.name)}</button>` : ''}
+      ${!item.user && sorted.some(owns) ? `<button type="button" class="button person-invite" data-social="invite" data-id="${item.person}">${icon('send')}Convidar ${esc(item.name)}</button>` : ''}
       ${free.length ? `<div class="notice"><span>${esc(item.name)} ainda não foi chamado para ${plural(free.length, 'momento', 'momentos')}</span><button type="button" data-social="show-all" data-id="${item.person}">Chamar</button></div>` : ''}
       <section class="part">${heading('tickets', 'Momentos juntos')}<div class="rows">${sorted.map(line).join('')}</div></section>
       ${item.user ? `<section class="part">${heading('circle-user-round', 'Perfil')}<div id="their-profile">${theirs?.is_open ? '<p class="empty">Carregando…</p>' : `<p class="empty closed">${icon('lock')}Conta privada</p>`}</div>${toggle('helper', item.user, letIn(item.user), 'Pode colocar momentos na minha conta', `Entram direto. ${esc(item.name)} não vê os seus outros momentos`)}${isOpen() ? toggle('hide', item.user, Boolean(theirs?.is_hidden), 'Esconder o meu perfil desta pessoa', 'Ela continua vendo os momentos em que está'.replace('Ela', esc(item.name))) : ''}</section>` : ''}
@@ -709,10 +712,7 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
   /* ---- Moments brought from TravelHub or from a copy ---- */
   const ids = new Map();
   /* The same moment brought twice by the same person is one moment, and never the one of somebody else. */
-  async function newId(id) {
-    const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${Account.me()}:${id}`)))].map(byte => byte.toString(16).padStart(2, '0')).join('');
-    return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-8${hash.slice(13, 16)}-a${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
-  }
+  const newId = id => TravelHubModel.idOf(`${Account.me()}:${id}`);
   /* TravelHub keeps its last copy in this browser, at this same address. It is only read, never changed. */
   function fromTravelHub() { try { const saved = JSON.parse(localStorage.getItem('travelhub:journeys:v2')); return Array.isArray(saved?.journeys) ? saved.journeys : []; } catch { return []; } }
   const importable = () => Journeys.ready() ? fromTravelHub().filter(journey => ids.has(journey.id) && !Journeys.find(ids.get(journey.id))) : [];
@@ -787,7 +787,6 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
     if (action === 'ask') askFor(connections().find(item => item.person === id));
     if (action === 'prepare') Journeys.open('', 'concluida', { id, name: connections().find(item => item.person === id).name });
     if (action === 'unprepare' && confirm('Tirar da lista? Este momento ainda não entrou na conta da pessoa.')) { await Account.run(db().rpc('drop_prepared', { p_ids: [id] })); await company(); }
-    if (action === 'invite-person') await invitePerson(id);
     if (action === 'invite') await invitePerson(id);
     if (action === 'invite-any') await general(journey);
     if (action === 'renew' && confirm('Trocar o link? O antigo para de funcionar.')) { await Account.run(db().rpc('renew_invite', { p_trip: id })); await general(journey); }
