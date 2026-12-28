@@ -12,6 +12,7 @@ The screens come from TravelHub (`app_travelhub`) and follow the same rules. Wha
 ## Together
 - A moment is saved whole in `trips.journey`, only through `save_moment`, which checks the version. Who made it edits it; everyone in it edits the plan (`itinerary_items`).
 - Who goes is a fixed name (`people`), made from the companions of the moment. A personal invite links the name to an account; both are shown. Entering opens one moment; the others only by the owner's own tap (`share_with_person`), never by itself.
+- Privacy: an account is private by default. Open, only linked accounts (`private.linked`: one invited the other) see the summary of `profile_moments`: name, dates and cities of what the person created, never who went, the plan, costs or notes. A secret moment (`journey.secret`) is never in it, nor in "Mostrar todos"; becoming secret cancels the invites already sent. City and privacy are read only by `company()`. Everything of it is in `#perfil/privacidade`.
 - Perfil (`#perfil`, `/conexoes`, `/conta`, `/editar`), the page of a person (`#pessoa/id`) and Avisos (`#avisos`) are pages, never windows. A window (`Panel`) is only for an item of the plan, an invite and a code.
 - Notices are written by the database (`private.notify`), one per person, moment and kind until it is read. They live in the app; there are no messages to the phone.
 - Photos are cut to 320px on the device and kept in `profiles.avatar`. Stamps (`Cover.stamp`) are one per UF or country, with the date of the first time.
