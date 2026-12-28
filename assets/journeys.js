@@ -206,7 +206,7 @@ const Journeys = (() => {
       ${only?'':`<section class="part">${heading('route','Rota')}${j.locations.length?`<ol class="road">${j.locations.map(stop).join('')}</ol>`:`<p class="empty">Nenhuma cidade ainda.</p>${mine?button(`${icon('map-pin-plus')}Escolher cidades`,'edit',j.id):''}`}
         ${mine && several && j.travelers.length && !j.locations.some(l=>l.onlySome)?button(`${icon('users')}Dizer quem vai em cada cidade`,'edit',j.id):''}
         ${missing && mine?`<div class="notice"><span>Falta dizer os dias de cada cidade</span>${button('Definir','edit',j.id,'link')}</div>`:''}</section>`}
-      ${Social.participantsMarkup(j)}<section class="part" id="trip-plan"></section>${itineraryMarkup(j)}<div id="trip-costs"></div>
+      ${Ways.markup(j)}${Social.participantsMarkup(j)}<section class="part" id="trip-plan"></section>${itineraryMarkup(j)}<div id="trip-costs"></div>
       ${people?`<section class="part">${heading('info','Detalhes')}<div class="rows">${people}</div></section>`:''}${historyMarkup(j)}
         <div class="more-actions">${!mine?`<button type="button" class="link danger" data-social="exit" data-id="${esc(j.id)}">${icon('log-out')}Sair deste momento</button>`:`${planned?act('Cancelar momento','cancel','circle-x','link danger'):''}${j.status==='concluida'?act('Reabrir planejamento','reopen','rotate-ccw','link'):''}${j.status==='cancelada'?act('Retomar planejamento','reopen','rotate-ccw','link'):''}<button type="button" class="link danger" data-social="erase" data-id="${esc(j.id)}">${icon('trash')}Apagar momento</button>`}</div></div></div>`;
     refreshIcons();Social.drawPlan(j.id);
@@ -417,6 +417,13 @@ const Journeys = (() => {
       project();detail(saved.id);showToast('Situação atualizada.','success');
     }catch(e){showToast(Account.explain(e),'error');}finally{busy=false;}
   }
+  /* The way there and back, saved without opening the form. */
+  async function setWays(id,ways) {
+    const j=find(id);if(!j || busy || !owns(j))return false;
+    busy=true;
+    try{keep(await saveJourney(j,{...j,ways},uuid()));project();if(tripId===id)renderTrip();showToast('Ida e volta salvas.','success');return true;}
+    catch(e){showToast(Account.explain(e),'error');return false;}finally{busy=false;}
+  }
   function editorMarkup() {
     return `<div class="j-editor-page-head"><button class="icon-button" id="j-editor-back" type="button" data-journey-action="back" aria-label="Voltar"><i data-lucide="arrow-left"></i></button><h1 id="j-editor-title" tabindex="-1">Novo momento</h1></div>
     <div id="j-editor-mode"></div>
@@ -480,7 +487,7 @@ const Journeys = (() => {
     window.addEventListener('beforeunload',e=>{if(editorDirty() || busy){e.preventDefault();e.returnValue='';}});
     render();refreshIcons();
   }
-  return {install,load,current:()=>tripId,failed:()=>!loaded && Boolean(error),ready:()=>loaded,render,renderTrip,open,detail,find,late,show,tag,today,records:()=>records,isEditing:()=>!!editor,closeEditor};
+  return {install,load,current:()=>tripId,failed:()=>!loaded && Boolean(error),ready:()=>loaded,render,renderTrip,setWays,open,detail,find,late,show,tag,today,records:()=>records,isEditing:()=>!!editor,closeEditor};
 })();
 
 Account.start();

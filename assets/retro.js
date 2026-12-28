@@ -38,7 +38,7 @@ const Retro = (() => {
     if (!artists.length) return '';
     const max = artists[0].list.length, size = count => max === 1 ? 1 : (count - 1) / (max - 1);
     const seen = item => year ? '' : `, ${andList([...new Set(item.list.map(yearOf))])}`;
-    return part(title, '', `<div class="poster">${artists.map(item => `<button type="button" style="--size:${size(item.list.length).toFixed(2)}" data-retro="artist" data-value="${esc(item.name)}" data-tip="${esc(`${plural(item.list.length, 'vez', 'vezes')}${seen(item)}`)}">${esc(item.name)}${item.list.length > 1 ? `<small>${item.list.length}×</small>` : ''}</button>`).join('')}</div>`, 'Quanto maior o nome, mais vezes você viu.');
+    return part(title, '', `<div class="poster">${artists.map(item => `<button type="button" style="--size:${size(item.list.length).toFixed(2)}" data-retro="artist" data-value="${esc(item.name)}" data-tip="${esc(`${plural(item.list.length, 'vez', 'vezes')}${seen(item)}`)}">${esc(item.name)}${item.list.length > 1 ? `<small>${item.list.length}×</small>` : ''}</button>`).join('')}</div><button type="button" class="link retro-shows" data-retro="video" data-value="shows">${icon('clapperboard')}Gerar vídeo dos shows</button>`, 'Quanto maior o nome, mais vezes você viu.');
   }
   function tagGrid(list) {
     const tags = tally(list, 'tags'), columns = years(), max = Math.max(...tags.flatMap(tag => columns.map(of => tag.list.filter(journey => yearOf(journey) === of).length)), 1);
@@ -72,7 +72,7 @@ const Retro = (() => {
     }).join('');
     return part('Minhas UFs, ano a ano', '', `<div class="grows">${rows}</div><p class="retro-legend">${Object.entries(words).filter(([kind]) => shown.has(kind)).map(([kind, text]) => `<span><i class="${kind}">${kind === 'idle' ? 'UF' : ''}</i>${text}</span>`).join('')}</p>`);
   }
-  function capitals() { const night = Capitals.markup(Journeys.records()); return night && part('Capitais acesas', '', night, 'O Brasil à noite, com um ponto para cada cidade. Cada capital que você visitou acende e ilumina em volta. Quanto mais vezes, mais longe a luz vai.'); }
+  function capitals() { const night = Capitals.markup(Journeys.records()); return night && part('Cidades acesas', '', night, 'Só as cidades do Brasil em que você já esteve. As capitais são as maiores, com o nome.'); }
   function overview() {
     const list = lived();
     return `${timeline()}${lineUp(list, 'Seu line-up')}${tagGrid(list)}${growth()}${capitals()}`;
@@ -128,7 +128,7 @@ const Retro = (() => {
   document.addEventListener('click', event => {
     const target = event.target.closest('[data-retro]'), { retro: action, value } = target?.dataset || {};
     if (action === 'year') api.open(value);
-    if (action === 'video') TripVideo.open(year ? lived().filter(journey => yearOf(journey) === year) : lived(), year || undefined);
+    if (action === 'video') Videos.open(value || 'trips', year);
     if (action === 'uf') Journeys.show({ status: target.dataset.status, year: target.dataset.year, place: { uf: value, name: stateName(value) } });
     if (action === 'artist') Journeys.show({ query: value, year });
     if (action === 'tag') Journeys.show({ tag: value, year: target.dataset.year });

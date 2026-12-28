@@ -104,6 +104,8 @@ var TravelHubModel = (() => {
       if (some) l.travelers = l.travelers || []; else { delete l.travelers; delete l.onlySome; }
     });
     if (j.secret !== true) delete j.secret;
+    // How one went: only for the cities that are still in the moment (see ways.js).
+    if (j.ways?.in && typeof j.ways.in === 'object') j.ways.in = Object.fromEntries(Object.entries(j.ways.in).filter(([id]) => ids.has(id))); else delete j.ways;
     j.itinerary = j.itinerary || {days: [], slots: {}, notes: ''};
     return j;
   }
