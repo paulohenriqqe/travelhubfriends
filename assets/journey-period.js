@@ -1,9 +1,4 @@
 /* Shared range picker for the trip and its optional stop dates. */
-function formatJourneyPeriod(start, end) {
-  const short = iso => iso.split('-').reverse().join('/');
-  if (!start) return 'Escolher datas';
-  return end && end !== start ? `${short(start)} a ${short(end)}` : short(start);
-}
 function createJourneyPeriodPicker() {
   const dialog = document.createElement('dialog');
   dialog.className = 'j-date-dialog';
@@ -18,7 +13,7 @@ function createJourneyPeriodPicker() {
   document.body.appendChild(dialog);
   const months = new Intl.DateTimeFormat('pt-BR', { month: 'long', timeZone: 'UTC' });
   const spokenDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeZone: 'UTC' });
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const today = Journeys.today();
   const find = selector => dialog.querySelector(selector);
   const dateAt = (year, month, day = 1) => {
     const date = new Date(0);
@@ -47,7 +42,7 @@ function createJourneyPeriodPicker() {
     for (const edge of ['start', 'end']) {
       const control = find(`[data-date-edge="${edge}"]`);
       const label = edge === 'start' ? config.startLabel : config.endLabel;
-      control.textContent = range[edge] ? `${label} ${formatJourneyPeriod(range[edge])}` : label;
+      control.textContent = range[edge] ? `${label} ${formatDateShort(range[edge])}` : label;
       control.setAttribute('aria-pressed', String(activeEdge === edge));
       control.classList.toggle('active', activeEdge === edge);
       control.disabled = edge === 'end' && !range.start;

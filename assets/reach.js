@@ -11,14 +11,12 @@ const Reach = (() => {
     Oceania: 'AU FJ KI MH FM NR NZ PW PG WS SB TO TV VU'
   };
   const COUNTRIES = new Map(Object.entries(CONTINENTS).flatMap(([name, codes]) => codes.split(' ').map(code => [code, name])));
-  let regionNames;
-  const countryName = code => { try { regionNames ??= new Intl.DisplayNames(['pt-BR'], { type: 'region' }); return regionNames.of(code); } catch { return code; } };
   const percent = (part, all) => `${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: part / all < .1 ? 1 : 0 }).format(part / all * 100)}%`;
   /* The places already lived and the new ones that are ahead. */
   function count(journeys) {
     const found = { ufs: new Set(), countries: new Set(), nextUfs: new Set(), nextCountries: new Set() };
     journeys.filter(journey => journey.status !== 'cancelada').forEach(journey => journey.locations.forEach(stop => {
-      const next = journey.status === 'planejada', brazil = isBrazilCountry(stop.country), code = brazil ? 'BR' : getPlaceCountryCode(stop.country);
+      const next = journey.status === 'planejada', brazil = isBrazilCountry(stop.country), code = countryIso(stop.country);
       if (brazil && stop.region in UFS) found[next ? 'nextUfs' : 'ufs'].add(stop.region);
       if (COUNTRIES.has(code)) found[next ? 'nextCountries' : 'countries'].add(code);
     }));
@@ -28,7 +26,7 @@ const Reach = (() => {
   const state = (code, been, next) => been.has(code) ? 'been' : next.has(code) ? 'next' : '';
   const say = { been: 'já fui', next: 'vou', '': 'ainda não' };
   function markup(journeys) {
-    const { ufs, countries, nextUfs, nextCountries } = count(journeys), names = codes => new Intl.ListFormat('pt-BR').format([...codes].map(countryName).sort((a, b) => a.localeCompare(b, 'pt-BR')));
+    const { ufs, countries, nextUfs, nextCountries } = count(journeys), names = codes => andList([...codes].map(countryName).sort((a, b) => a.localeCompare(b, 'pt-BR')));
     const head = (been, next, all, of, unit) => `<header><b>${percent(been, all)}</b><div><h3>${of}</h3><p>${been} de ${all} ${unit}</p>${next ? `<p class="reach-next">Com o que vem aí, ${percent(been + next, all)}</p>` : ''}</div></header>`;
     const cell = (code, name, kind, text = '', place = '') => `<i class="${kind}" data-tip="${escapeHtml(`${name}, ${say[kind]}`)}"${place}>${text}</i>`;
     const brazil = Object.entries(UFS).map(([code, [column, row]]) => cell(code, stateName(code), state(code, ufs, nextUfs), code, ` style="grid-area:${row + 1}/${column + 1}"`)).join('');
@@ -41,7 +39,7 @@ const Reach = (() => {
     return `<div class="reach"><section>${head(ufs.size, nextUfs.size, 27, 'do Brasil', 'UFs')}<div class="uf-grid" role="img" aria-label="UFs onde já fui: ${escapeHtml([...ufs].map(stateName).join(', ') || 'nenhuma')}">${brazil}</div></section>
       <section>${head(countries.size, nextCountries.size, COUNTRIES.size, 'do mundo', 'países')}<div class="world" role="img" aria-label="Países onde já fui: ${escapeHtml(names(countries) || 'nenhum')}">${world}</div><p class="reach-names">${list(countries, nextCountries)}</p></section></div>`;
   }
-  return { UFS, COUNTRIES, count, percent, countryName, markup };
+  return { UFS, COUNTRIES, count, percent, markup };
 })();
 
 /* The small label over a mark of a chart, with the pointer, the finger or the keyboard. */

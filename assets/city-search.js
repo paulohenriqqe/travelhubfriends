@@ -1,19 +1,17 @@
 /* Worldwide city search in Portuguese. Pure functions are shared with the build and tests. */
-const CITY_LETTERS = { 'ł': 'l', 'ø': 'o', 'đ': 'd', 'ð': 'd', 'ı': 'i', 'ħ': 'h', 'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'þ': 'th' };
-function cityKey(value) {
-  return String(value ?? '').toLowerCase().replace(/[łøđðıħßæœþ]/g, letter => CITY_LETTERS[letter])
-    .normalize('NFD').replace(/[^a-z0-9]/g, '');
-}
-/* Country names used by the sheet, including the ones that differ from the official Portuguese name. */
-const COUNTRY_ISO = { holanda: 'NL', eua: 'US', usa: 'US', republicatcheca: 'CZ', tchequia: 'CZ', coreiadosul: 'KR', catar: 'QA', vaticano: 'VA', africadosul: 'ZA', republicasulafricana: 'ZA', inglaterra: 'GB', escocia: 'GB', reinounido: 'GB', turquia: 'TR', vietna: 'VN', hongkong: 'HK', macau: 'MO', singapura: 'SG', emiradosarabesunidos: 'AE' };
-const isoByCountry = new Map(Object.entries(COUNTRY_ISO));
-function countryIso(country) {
-  if (isoByCountry.size === Object.keys(COUNTRY_ISO).length) {
-    const names = new Intl.DisplayNames(['pt-BR'], { type: 'region' }), rows = typeof CITIES_PT !== 'undefined' ? CITIES_PT : require('./cities-pt.js');
-    new Set(rows.map(row => row[0])).forEach(iso => { const key = cityKey(names.of(iso)); if (!isoByCountry.has(key)) isoByCountry.set(key, iso); });
-  }
-  return isoByCountry.get(cityKey(country)) || '';
-}
+const cityKey = (typeof TravelHubModel === 'undefined' ? require('./journey-model.js') : TravelHubModel).key;
+/* Countries by the two letters of their code. The names are the ones of the browser, except the few that people say in another way. */
+const COUNTRY_NAMES = { NL: 'Holanda', CZ: 'República Tcheca', VA: 'Vaticano', PS: 'Palestina', HK: 'Hong Kong', MO: 'Macau', MM: 'Myanmar', MW: 'Malawi', BF: 'Burkina Faso', CG: 'Congo', CD: 'RD Congo', TL: 'Timor Leste' };
+const COUNTRY_ISO = new Map(Object.entries({ eua: 'US', usa: 'US', inglaterra: 'GB', escocia: 'GB', republicasulafricana: 'ZA' }));
+const TERRITORIES = { Somaliland: 'Somalilândia', 'Northern Cyprus': 'Norte do Chipre', 'Siachen Glacier': 'Geleira Siachen', 'Southern Patagonian Ice Field': 'Campo de gelo patagônico' };
+const regionNames = new Intl.DisplayNames(['pt-BR'], { type: 'region', fallback: 'none' });
+const countryName = iso => COUNTRY_NAMES[iso] || (/^[A-Z]{2}$/.test(iso) && regionNames.of(iso)) || '';
+/* Another way of writing a country, such as its name in English. */
+const learnCountry = (name, iso) => { const key = cityKey(name); if (key && !COUNTRY_ISO.has(key)) COUNTRY_ISO.set(key, iso); };
+const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+// Codes that no longer exist answer with another one, and stay out.
+LETTERS.flatMap(first => LETTERS.map(second => first + second)).filter(iso => regionNames.of(iso) && Intl.getCanonicalLocales(`und-${iso}`)[0] === `und-${iso}`).forEach(iso => { learnCountry(countryName(iso), iso); learnCountry(regionNames.of(iso), iso); });
+const countryIso = country => COUNTRY_ISO.get(cityKey(country || 'Brasil')) || '';
 /* Turns names saved in English ("Florence") into the ones the app now offers ("Florença"). */
 function createCityNames(rows) {
   const names = new Map();
@@ -71,4 +69,4 @@ function rankCities(query, { curated = [], shard = {}, country = '', countryRows
   }
   return [...found.values()].sort((a, b) => a.score - b.score || a.city.localeCompare(b.city, 'pt-BR')).slice(0, limit);
 }
-if (typeof module !== 'undefined') module.exports = { cityKey, countryIso, createCityNames, rankCities };
+if (typeof module !== 'undefined') module.exports = { cityKey, countryIso, countryName, learnCountry, createCityNames, rankCities };

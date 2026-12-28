@@ -31,14 +31,15 @@ const Pages = (() => {
     at += 1; trail.length = at; trail.push(page);
     history.pushState({ step: at }, '', address(page));
   }
+  function show(view, id = '') {
+    if (view === 'trip' && Journeys.find(id)) Journeys.detail(id);
+    else if (['profile', 'person', 'notices'].includes(view)) Social.open(view, id);
+    else if (view === 'retro') Retro.open(id);
+    else switchView(view in looks && view !== 'trip' ? view : 'journeys');
+  }
   function open(page) {
     moving = true;
-    try {
-      if (page.view === 'trip' && Journeys.find(page.id)) Journeys.detail(page.id);
-      else if (['profile', 'person', 'notices'].includes(page.view)) Social.open(page.view, page.id);
-      else if (page.view === 'retro') Retro.open(page.id);
-      else switchView(page.view in looks && page.view !== 'trip' ? page.view : 'journeys');
-    } finally { moving = false; }
+    try { show(page.view, page.id); } finally { moving = false; }
     scroller().scrollTop = page.scroll;
   }
   function stay(step) { ignore += 1; history.go(at - step); }
@@ -49,7 +50,6 @@ const Pages = (() => {
     // Back closes what is on top before it changes the page.
     const dialog = document.querySelector('dialog[open]');
     if (dialog) { dialog.close(); stay(step); return; }
-    if (document.querySelector('.modal-overlay.open')) { closeModal(); stay(step); return; }
     if (Journeys.isEditing()) {
       moving = true;
       const closed = Journeys.closeEditor();
@@ -59,15 +59,8 @@ const Pages = (() => {
     at = step; open(page);
   }
   function read() {
-    const [name, id] = location.hash.slice(1).split('/');
-    if (name === 'mapa') switchView('map');
-    if (['momentos', 'viagens'].includes(name)) switchView('journeys');
-    if (name === 'calendario') switchView('calendar');
-    if (name === 'perfil') Social.open('profile', id);
-    if (name === 'pessoa' && id) Social.open('person', decodeURIComponent(id));
-    if (name === 'avisos') Social.open('notices');
-    if (name === 'retrospectiva') Retro.open(id);
-    if (['momento', 'viagem'].includes(name) && id) { wanted = decodeURIComponent(id); loaded(); }
+    const [name, id = ''] = location.hash.slice(1).split('/').map(decodeURIComponent), view = { viagens: 'journeys', viagem: 'trip' }[name] || Object.keys(names).find(key => name && names[key] === name);
+    if (view === 'trip') { wanted = id; loaded(); } else if (view in looks) show(view, id);
   }
   /* A trip opened by its address waits for the data. */
   function loaded() { if (wanted && Journeys.find(wanted)) { const id = wanted; wanted = ''; Journeys.detail(id); } }

@@ -73,23 +73,22 @@ const sheetRow = ({ pick, value = '', title, detail = '', side = '', icon = '', 
 const CityPicker = (() => {
   const shards = new Map();
   let country = '', step = 'city', manual = '', rows = [], run = 0, options;
-  const countryName = iso => state.places.byIso2?.[iso]?.displayName || countryDisplayNamesPt?.of(iso) || iso;
   const visitedStops = () => {
     const unique = new Map();
-    Journeys.records().slice().sort((a, b) => b.startDate.localeCompare(a.startDate)).forEach(j => j.locations.forEach(stop => {
-      const iso = getPlaceCountryCode(stop.country), id = `${iso}|${cityKey(stop.city)}`;
+    Journeys.records().slice().sort(newestFirst).forEach(j => j.locations.forEach(stop => {
+      const iso = countryIso(stop.country), id = `${iso}|${cityKey(stop.city)}`;
       if (iso && !unique.has(id)) unique.set(id, { iso, city: stop.city, region: stop.region, lat: stop.lat, lng: stop.lng, via: '' });
     }));
     return unique;
   };
   async function loadShard(prefix) {
-    if (!shards.has(prefix)) shards.set(prefix, fetch(withCacheBust(`${SHARED}data/cities/${prefix}.json`))
-      .then(response => { if (response.status === 404) return {}; if (!response.ok) throw new Error('offline'); return response.json(); }));
+    // No city starts with these letters: the file does not exist.
+    if (!shards.has(prefix)) shards.set(prefix, sharedFile(`data/cities/${prefix}.json`).catch(error => { if (error.status === 404) return {}; throw error; }));
     try { return await shards.get(prefix); } catch { shards.delete(prefix); return null; }
   }
   const place = row => [row.via, cityKey(row.region) === cityKey(row.city) || (row.known && row.iso !== 'BR') ? '' : row.region, row.iso === 'BR' ? 'Brasil' : countryName(row.iso)].filter(Boolean).join(', ');
-  const known = new Set(CITIES_PT.map(row => `${row[0]}|${cityKey(row[1])}|${row[2]}`));
-  const cityRows = list => list.map((row, index) => sheetRow({ pick: 'city', value: index, title: row.city, detail: place({ ...row, known: known.has(`${row.iso}|${cityKey(row.city)}|${row.region}`) }) })).join('');
+  const known = new Set(CITIES_PT.map(row => `${row[0]}|${cityKey(row[1])}|${cityKey(row[2])}`));
+  const cityRows = list => list.map((row, index) => sheetRow({ pick: 'city', value: index, title: row.city, detail: place({ ...row, known: known.has(`${row.iso}|${cityKey(row.city)}|${cityKey(row.region)}`) }) })).join('');
   const countryButton = () => `<button type="button" class="th-filter link" data-pick="${country ? 'any-country' : 'countries'}">${country ? `${escapeHtml(countryName(country))} <i data-lucide="x"></i>` : 'Todos os países <i data-lucide="chevron-down"></i>'}</button>`;
 
   async function renderCities(query) {
@@ -109,14 +108,14 @@ const CityPicker = (() => {
       Sheet.list(cityRows(rows) + (loading && !rows.length ? '<p class="empty">Procurando…</p>' : '') + (loading === null ? '<p class="empty">Sem conexão com a lista completa.</p>' : '') + (rows.some(row => cityKey(row.city) === wanted) ? '' : fallback));
     };
     show({}, true);
-    const extra = country ? { countryRows: (await loadCountryCities(countryName(country)))?.states } : wanted.length > 1 ? { shard: await loadShard(wanted.slice(0, 2)) } : {};
+    const extra = country ? { countryRows: (await loadCountryCities(country))?.states } : wanted.length > 1 ? { shard: await loadShard(wanted.slice(0, 2)) } : {};
     if (current !== run || !Sheet.isOpen() || step !== 'city') return;
     show({ shard: extra.shard || {}, countryRows: extra.countryRows || null }, extra.shard === null ? null : false);
   }
   function renderCountries(query) {
     const wanted = cityKey(query), used = new Set([...visitedStops().values()].map(row => row.iso));
     Sheet.extra('');
-    const list = (state.places.countries || []).filter(item => [item.displayName, item.name].some(name => cityKey(name).includes(wanted)))
+    const list = state.countries.filter(item => [item.displayName, item.name].some(name => cityKey(name).includes(wanted)))
       .sort((a, b) => Number(used.has(b.iso2)) - Number(used.has(a.iso2)) || Number(cityKey(b.displayName).startsWith(wanted)) - Number(cityKey(a.displayName).startsWith(wanted)) || a.displayName.localeCompare(b.displayName, 'pt-BR'));
     Sheet.list(list.map(item => sheetRow({ pick: 'country', value: item.iso2, title: item.displayName })).join('') || '<p class="empty">Nenhum país encontrado.</p>');
   }
@@ -170,11 +169,11 @@ const NamePicker = (() => ({
     const position = name => { const index = order.indexOf(cityKey(name)); return index < 0 ? -1 : index; };
     const matches = query => { const wanted = cityKey(query); return everyone().filter(item => cityKey(item.name).includes(wanted)).sort((a, b) => position(a.name) - position(b.name)); };
     const missing = query => TravelHubModel.list(query).filter(name => !everyone().some(item => cityKey(item.name) === cityKey(name)));
-    const update = () => { onChange([...chosen]); Sheet.note(chosen.length ? `${chosen.length} ${chosen.length === 1 ? 'selecionado' : 'selecionados'}` : ''); };
-    const add = names => { names.forEach(name => { if (!has(name)) chosen.push(name); addToList(listKey, name); }); update(); };
+    const update = () => { onChange([...chosen]); Sheet.note(chosen.length ? plural(chosen.length, 'selecionado', 'selecionados') : ''); };
+    const add = names => { names.forEach(name => { if (!has(name)) chosen.push(name); }); addToList(listKey, ...names); update(); };
     function render(query) {
       const fresh = missing(query);
-      Sheet.list(matches(query).map(({ name, count }) => `<div class="th-choice">${sheetRow({ pick: 'toggle', value: name, title: name, icon: has(name) ? 'check' : 'circle', side: count ? `${count} ${count === 1 ? 'momento' : 'momentos'}` : '', selected: has(name) })}${!count && !has(name) ? `<button type="button" class="icon-button" data-pick="forget" data-value="${escapeHtml(name)}" aria-label="Remover ${escapeHtml(name)} das sugestões"><i data-lucide="trash"></i></button>` : ''}</div>`).join('')
+      Sheet.list(matches(query).map(({ name, count }) => `<div class="th-choice">${sheetRow({ pick: 'toggle', value: name, title: name, icon: has(name) ? 'check' : 'circle', side: count ? plural(count, 'momento', 'momentos') : '', selected: has(name) })}${!count && !has(name) ? `<button type="button" class="icon-button" data-pick="forget" data-value="${escapeHtml(name)}" aria-label="Remover ${escapeHtml(name)} das sugestões"><i data-lucide="trash"></i></button>` : ''}</div>`).join('')
         + (fresh.length ? sheetRow({ pick: 'create', title: `Criar ${fresh.map(name => `“${name}”`).join(' e ')}`, icon: 'plus', className: 'th-create' }) : '')
         || `<p class="empty">Digite para criar ${one}.</p>`);
     }

@@ -1,4 +1,4 @@
-/* One canonical collection; legacy map/chart renderers receive read-only stop projections. */
+/* The moments: the only collection of the app, its list, the page of each one and the form. */
 const Journeys = (() => {
   let periodPicker;
   const M=TravelHubModel, labels={planejada:'Planejado',concluida:'Concluído',cancelada:'Cancelado'};
@@ -13,35 +13,29 @@ const Journeys = (() => {
   // A trip that has not started yet has nothing to conclude, and only who made it concludes it.
   const canFinish=j=>owns(j) && j.status==='planejada' && (!j.startDate || j.startDate<=today());
   function project(persist=true) {
-    state.trips=records.filter(j=>j.status==='concluida').flatMap(j=>j.locations.map(l=>({
-      ...l,id:l.id,recordId:l.id,journeyId:j.id,name:j.name,startDate:j.startDate,endDate:j.endDate,year:j.startDate.slice(0,4),
-      tags:(l.tags || j.tags).filter(tag=>!l.connection || !M.isMark(tag)),artists:l.artists || j.artists,travelers:l.travelers || j.travelers,planId:'',own:owns(j),origin:'manual',sourceLabel:'Momento concluído',
-      destinationDays:M.destinationDays(j,l),hasConfirmedCoords:l.lat!==null && l.lng!==null,
-      searchIndex:[j.name,l.city,l.region,l.country,...j.tags,...j.artists,...j.travelers,...Social.names(j)].join(' ').toLowerCase()
-    })));
-    state.plans=records.map(j=>({...j, destination:j.name, ...(j.locations[0] || {}),id:j.id,name:j.name,startDate:j.startDate,endDate:j.endDate,locations:j.locations,status:{planejada:'planejado',concluida:'efetivado',cancelada:'cancelado'}[j.status],year:j.startDate.slice(0,4),hasConfirmedCoords:j.locations[0]?.lat!=null && j.locations[0]?.lng!=null}));
-    populateListsFromTrips(state.trips);
-    state.loaded.trips=true;state.loaded.plans=true;state.errors.trips='';state.errors.plans='';
-    renderAll(); render();if(state.activeView==='trip')renderTrip();if(state.activeView==='calendar')Calendar.render();Pages.loaded();
+    const done=records.filter(j=>j.status==='concluida'),names=(list,field)=>list.flatMap(j=>M.parts(j).flatMap(part=>part[field] || []));
+    addToList('tags',...names(done,'tags').filter(tag=>!M.isMark(tag)));addToList('artists',...names(done,'artists'));
+    // The names of a friend's moment are theirs, not mine.
+    addToList('companions',...names(done.filter(owns),'travelers'));
+    renderHome();renderMapLayer();render();if(state.activeView==='trip')renderTrip();if(state.activeView==='calendar')Calendar.render();Pages.loaded();
     if(persist)Cache.write('moments',records);Social.renderImport();Social.redraw();Retro.redraw();
   }
   const cityNames=createCityNames(CITIES_PT);
   /* A stop saved without its position takes the one of the city list, never a guess inside the state. */
   const cityPlaces=new Map(CITIES_PT.map(row=>[`${row[0]}|${cityKey(row[1])}|${row[0]==='BR'?row[2]:''}`,row]));
   function localize(j) { return {...j,locations:j.locations.map(stop=>{
-    const iso=countryIso(stop.country),local=cityNames.localize(iso,stop),region=normalizeRegionValue(local.region,local.country);
-    const known=local.lat===null && cityPlaces.get(`${iso}|${cityKey(local.city)}|${iso==='BR'?region:''}`);
-    return {...local,region,...(known?{lat:known[3],lng:known[4]}:{})};
+    const iso=countryIso(stop.country),local=cityNames.localize(iso,stop),known=local.lat===null && cityPlaces.get(`${iso}|${cityKey(local.city)}|${iso==='BR'?local.region:''}`);
+    return {...local,...(known?{lat:known[3],lng:known[4]}:{})};
   })}; }
   const received=({share,...value})=>({...localize(M.normalize(value)),share});
-  function acceptData(data) {
+  function acceptData(list,cached=false) {
     // A moment that cannot be read never hides the others.
-    const next=data.journeys.flatMap(raw=>{try{return [received(raw)];}catch(e){console.warn('Momento ignorado',raw?.id,e.message);return [];}});
+    const next=list.flatMap(raw=>{try{return [received(raw)];}catch(e){console.warn('Momento ignorado',raw?.id,e.message);return [];}});
     const changed=!loaded || JSON.stringify(next)!==JSON.stringify(records);
     records=next;loaded=true;error='';
     document.body.classList.remove('journeys-loading');
-    if(changed){if(editor || busy){deferredProject=true;}else project(!data.cached);}
-    if(!data.cached)sync('ok','Atualizado');
+    if(changed){if(editor || busy){deferredProject=true;}else project(!cached);}
+    if(!cached)sync('ok','Atualizado');
   }
   /* Quiet when everything is fine; words appear only when there is something to know. */
   function sync(tone,text) { $('sync-pill').className=`sync ${tone}`;$('sync-text').textContent=text;$('sync-pill').title=tone==='ok'?'Atualizado. Toque para buscar novidades.':text; }
@@ -49,13 +43,13 @@ const Journeys = (() => {
   async function load(fresh=false) {
     if(loading && !fresh)return;
     loading=true;const current=++revision;
-    if(!loaded){const kept=Cache.read('moments');if(Array.isArray(kept))acceptData({journeys:kept,cached:true});}
+    if(!loaded){const kept=Cache.read('moments');if(Array.isArray(kept))acceptData(kept,true);}
     error='';sync('loading',loaded?'Atualizando':'Carregando');
     render();
     if(!loaded)document.body.classList.add('journeys-loading');
     try {
-      const data=await loadJourneyData();
-      if(current===revision){acceptData(data);Social.tidy();}
+      const list=await loadJourneyData();
+      if(current===revision){acceptData(list);Social.tidy();}
     } catch(e) {
       if(current!==revision)return;
       const away=Account.offline(e);
@@ -65,6 +59,8 @@ const Journeys = (() => {
     }finally{if(current===revision){loading=false;document.body.classList.remove('journeys-loading');render();}}
   }
   const keep=saved=>{revision++;loading=false;sync('ok','Atualizado');const kept=received(saved);records=[...records.filter(r=>r.id!==kept.id),kept];return kept;};
+  /* Mine, over and still waiting for me to say so. */
+  const late=()=>records.filter(j=>owns(j) && j.status==='planejada' && j.startDate && (j.endDate || j.startDate)<today());
   const statusNames = {"":"Todos","planejada":"Planejados","concluida":"Concluídos","cancelada":"Cancelados"};
   /* Yellow always means something still ahead or still to do. */
   function tag(j) {
@@ -86,16 +82,13 @@ const Journeys = (() => {
   function findVisibleJourneys(items, filters) {
     const { status, query, year, country, tag, order } = filters;
     const terms = tripWords(query);
-    const byName = (a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base', numeric: true });
     return items.filter(journey => {
       if (status && journey.status !== status) return false;
       if (year && journey.startDate.slice(0, 4) !== year) return false;
       if (country && !journey.locations.some(stop => stop.country === country)) return false;
       if (tag && !journey.tags.includes(tag)) return false;
       if (!terms.length) return true;
-      const fields = [journey.name, ...journey.locations.flatMap(stop => [stop.city, stop.region, stop.country]),
-        ...journey.tags, ...journey.artists, ...journey.travelers, ...Social.names(journey)];
-      const words = tripWords(fields.join(' '));
+      const words = tripWords([journey.name, ...journey.locations.flatMap(stop => [stop.city, stop.region, stop.country]), ...journey.tags, ...journey.artists, ...journey.travelers, ...Social.names(journey)].join(' '));
       return terms.every(term => words.some(word => word.includes(term)));
     }).sort((a, b) => {
       if (order === 'name') return byName(a, b);
@@ -150,7 +143,7 @@ const Journeys = (() => {
     const ahead = order === 'recent' ? visible.filter(journey => journey.status === 'planejada').sort((a, b) => (a.startDate || '9').localeCompare(b.startDate || '9')) : [];
     const byYear = new Map();
     visible.filter(journey => !ahead.includes(journey)).forEach(journey => { const key = ['name', 'longest'].includes(order) ? '' : journey.startDate.slice(0, 4) || 'Sem data'; if (!byYear.has(key)) byYear.set(key, []); byYear.get(key).push(journey); });
-    const note = items => { const days = items.reduce((sum, journey) => sum + (journey.startDate ? M.travelDays(journey) : 0), 0); return `<span class="note">${plural(items.length, 'momento', 'momentos')}${days ? `, ${plural(days, 'dia', 'dias')}` : ''}</span>`; };
+    const note = items => { const days = items.reduce((sum, journey) => sum + (journey.startDate ? M.travelDays(journey) : 0), 0); return `<span class="note">${plural(items.length, 'momento', 'momentos')}${days ? `, ${daysText(days)}` : ''}</span>`; };
     const group = (title, items, picture, full) => `<section class="shelf">${title ? heading(picture, title, note(items)) : ''}<div class="tickets">${items.map(journey => momentCard(journey, { year: full === 'ahead' ? farAhead(journey) : full })).join('')}</div></section>`;
     const nothing = !loaded ? '<p>Carregando momentos…</p>' : narrowed ? `<p>Nada encontrado.</p>${button('Limpar busca e filtros', 'clear')}`
       : `<p>${filter ? `Nenhum momento ${labels[filter].toLowerCase()}.` : 'Nenhum momento ainda.'}</p>${filter === 'cancelada' ? '' : `<button type="button" class="button outlined" onclick="Journeys.open()">${icon('plus')}Novo momento</button>`}`;
@@ -174,15 +167,15 @@ const Journeys = (() => {
   /* A trip is a page of its own. */
   function detail(id) {
     const j=find(id);if(!j)return;
-    closeModal();tripId=j.id;renderTrip();switchView('trip');Social.drawPlan(j.id);Social.loadPlan(j.id);
+    tripId=j.id;renderTrip();switchView('trip');Social.drawPlan(j.id);Social.loadPlan(j.id);
   }
   function renderTrip() {
     const j=find(tripId);if(!j)return;
     const mine=owns(j),planned=j.status==='planejada',finish=canFinish(j),mark=tag(j),several=j.locations.length>1,stays=M.stays(j),basis=j.dayBasis==='stops';
-    const days=j.startDate?formatCountLabel(M.travelDays(j),basis?'dia registrado':'dia',basis?'dias registrados':'dias'):'';
+    const days=j.startDate?plural(M.travelDays(j),basis?'dia registrado':'dia',basis?'dias registrados':'dias'):'';
     const stop=l=>{
       const n=M.destinationDays(j,l),region=isBrazilCountry(l.country)?stateName(l.region):l.region,place=[M.key(region)===M.key(l.city)?'':region,isBrazilCountry(l.country)?'':l.country].filter(Boolean);
-      return `<li class="stop${l.connection?' via':''}"><span class="row-text"><strong>${esc(l.city)}</strong><small>${esc([place.at(-1),several && l.startDate?RouteEditor.range(l.startDate,l.endDate):''].filter(Boolean).join(', '))}</small>${Social.hereMarkup(j,l)}</span><span class="row-side">${l.connection?'conexão':n==null?'':formatCountLabel(n,'dia','dias')}</span></li>`;
+      return `<li class="stop${l.connection?' via':''}"><span class="row-text"><strong>${esc(l.city)}</strong><small>${esc([place.at(-1),several && l.startDate?RouteEditor.range(l.startDate,l.endDate):''].filter(Boolean).join(', '))}</small>${Social.hereMarkup(j,l)}</span><span class="row-side">${l.connection?'conexão':n==null?'':daysText(n)}</span></li>`;
     };
     const missing=several && j.locations.some(l=>M.destinationDays(j,l)==null);
     const first=stays[0],people=`${fact(j.artists,'mic-vocal','Artistas')}${fact(j.tags,'hash','Tags')}${j.itinerary?.notes?fact([j.itinerary.notes],'sticky-note','Anotações'):''}`;
@@ -209,9 +202,11 @@ const Journeys = (() => {
         <div class="more-actions">${!mine?`<button type="button" class="link danger" data-social="exit" data-id="${esc(j.id)}">${icon('log-out')}Sair deste momento</button>`:`${planned?act('Cancelar momento','cancel','circle-x','link danger'):''}${j.status==='concluida'?act('Reabrir planejamento','reopen','rotate-ccw','link'):''}${j.status==='cancelada'?act('Retomar planejamento','reopen','rotate-ccw','link'):''}<button type="button" class="link danger" data-social="erase" data-id="${esc(j.id)}">${icon('trash')}Apagar momento</button>`}</div></div></div>`;
     refreshIcons();Social.drawPlan(j.id);
   }
+  /* Morning, afternoon and night of each day, as TravelHub kept them. */
   function itineraryMarkup(j) {
-    const filled=Object.values(j.itinerary?.slots || {}).some(day=>Object.values(day).some(v=>String(v || '').trim()));
-    return filled?`<section class="part">${heading('sun','Por turno')}${renderItineraryTable({...parseItinerary(j.itinerary,j.startDate,j.endDate),notes:''},false,j.startDate,j.endDate)}</section>`:'';
+    const slots=j.itinerary?.slots || {},lines=day=>[['manha','Manhã'],['tarde','Tarde'],['noite','Noite']].filter(([key])=>String(slots[day][key] || '').trim());
+    const days=Object.keys(slots).filter(day=>lines(day).length).sort();
+    return days.length?`<section class="part">${heading('sun','Por turno')}${days.map(day=>`<h3 class="plan-day">${longDay(day)}</h3><div class="rows">${lines(day).map(([key,label])=>`<div class="row"><span class="row-text"><small>${label}</small><strong>${esc(slots[day][key])}</strong></span></div>`).join('')}</div>`).join('')}</section>`:'';
   }
   function historyMarkup(j) {
     const events=(j.history || []).slice().reverse().map(event=>`<li><strong>${labels[event.to] || 'Cadastro atualizado'}</strong>${event.at?`<time>${esc(formatDateShort(event.at.slice(0,10)))}</time>`:''}${event.reason?`<p>${esc(event.reason)}</p>`:''}</li>`).join('');
@@ -232,9 +227,9 @@ const Journeys = (() => {
     const form=resume ? {...j,...kept.journey,status:status || kept.journey.status} : j;
     // A new trip keeps its identifier, so sending it again never duplicates it.
     if(resume)j.id=form.id;
-    closeModal();Pages.leave();
+    Pages.leave();
     editorReturnView=state.activeView==='journey-editor'?'journeys':state.activeView || 'dashboard';
-    resetPlanEditor();
+    message('');
     editor={journey:j,original:existing?M.clone(existing):null,requestId:resume && kept.requestId || uuid(),payload:resume ? kept.payload : null};
     $('plan-name').value=form.name;$('plan-start').value=form.startDate;$('plan-end').value=form.endDate;
     state.formPlanTags=[...form.tags];state.formPlanArtists=[...form.artists];state.formPlanCompanions=[...form.travelers];
@@ -288,7 +283,7 @@ const Journeys = (() => {
   }
   function updatePeriodSummary() {
     const start=$('plan-start').value,end=$('plan-end').value,display=$('j-period-value');
-    if(display)display.textContent=start ? `${formatDateRange(start,end)}, ${formatCountLabel(JourneyRoute.span(start,end),'dia','dias')}` : 'Escolher datas';
+    if(display)display.textContent=start ? `${formatDateRange(start,end)}, ${daysText(JourneyRoute.span(start,end))}` : 'Escolher datas';
   }
   /* What is missing is said on the field itself. */
   function unmark() { document.querySelectorAll('.field-error').forEach(node=>node.remove());document.querySelectorAll('#view-journey-editor [aria-invalid]').forEach(node=>{node.removeAttribute('aria-invalid');node.removeAttribute('aria-describedby');}); }
@@ -348,10 +343,9 @@ const Journeys = (() => {
     j.tags=[...state.formPlanTags];j.artists=[...state.formPlanArtists];j.travelers=[...state.formPlanCompanions];
     j.locations=state.formPlanCities.filter(l=>l.city || l.region || l.stopStart || l.stopEnd).map(l=>{
       const inherited=applyInheritedDates && !l.connection && JourneyRoute.stays(state.formPlanCities).length===1 && !l.stopDateOverride;
-      const result={...l.stopMetadata,...buildLocationDraft(l),id:l.stopId,
+      const result={...l.stopMetadata,country:l.country,region:l.region,city:l.city,lat:l.lat,lng:l.lng,destinationDays:l.destinationDays,connection:l.connection,id:l.stopId,
         startDate:inherited ? j.startDate : l.stopStart || '',
         endDate:inherited ? j.endDate || j.startDate : l.stopEnd || ''};
-      ['stopId','stopStart','stopEnd','stopDateOverride','stopMetadata'].forEach(field=>delete result[field]);
       // Who left the moment leaves its cities too.
       if(result.onlySome)result.travelers=result.travelers.filter(name=>j.travelers.some(other=>M.key(other)===M.key(name)));else{delete result.travelers;delete result.onlySome;}
       ['tags','artists'].forEach(field=>{if(JSON.stringify(j[field])!==JSON.stringify(editor.journey[field]))result[field]=[...j[field]];});
@@ -433,7 +427,7 @@ const Journeys = (() => {
       </div>
       <div id="journey-editor-footer" class="journey-editor-footer">
         <div id="plan-message"></div>
-                <div class="form-actions-row"><button type="button" class="primary-action" id="save-plan-btn"></button></div>
+        <div class="form-actions-row"><button type="button" class="primary-action" id="save-plan-btn"></button></div>
       </div>
     </section></div>`;
   }
@@ -448,7 +442,7 @@ const Journeys = (() => {
     $('plan-name').addEventListener('input',unmark);
     RouteEditor.install({onChange:()=>{if(editor)message('');},pickPeriod:editStopPeriod,pickPeople:pickStopPeople});
     $('plan-add-city-btn').addEventListener('click',RouteEditor.add);
-    $('save-plan-btn').addEventListener('click',()=>save());
+    $('save-plan-btn').addEventListener('click',save);
     $('j-search').addEventListener('input',e=>{query=e.target.value;render();});
     $('j-sort').addEventListener('change',e=>{order=e.target.value;render();});
     $('j-filter-toggle').addEventListener('click',e=>{
@@ -465,7 +459,7 @@ const Journeys = (() => {
       if(action==='trip-period' && editor){showTripPeriod(target);return;}
       if(action==='set-status'){setStatus(id);return;}
       if(action==='pick-names' && editor){pickNames(id);return;}
-      if(action==='detail')detail(id);if(action==='all')show();if(action==='edit')open(id);if(action==='complete')open(id,'concluida');if(action==='cancel')change(id,'cancelada');if(action==='reopen')change(id,'planejada');if(action==='refresh'){load();Social.company();}
+      if(action==='detail')detail(id);if(action==='edit')open(id);if(action==='complete')open(id,'concluida');if(action==='cancel')change(id,'cancelada');if(action==='reopen')change(id,'planejada');if(action==='refresh'){load();Social.company();}
       if(action==='clear'){
         query='';year='';country='';tagFilter='';
         ['j-search','j-year','j-country','j-tag'].forEach(id=>{$(id).value='';});
@@ -476,7 +470,7 @@ const Journeys = (() => {
     window.addEventListener('beforeunload',e=>{if(editorDirty() || busy){e.preventDefault();e.returnValue='';}});
     render();refreshIcons();
   }
-  return {install,load,current:()=>tripId,failed:()=>!loaded && Boolean(error),ready:()=>loaded,render,open,detail,save,find,editStopPeriod,renderPeople,show,tag,today,records:()=>records,isEditing:()=>!!editor,closeEditor};
+  return {install,load,current:()=>tripId,failed:()=>!loaded && Boolean(error),ready:()=>loaded,render,open,detail,find,late,show,tag,today,records:()=>records,isEditing:()=>!!editor,closeEditor};
 })();
 
 Account.start();

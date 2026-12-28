@@ -12,8 +12,7 @@ const Cover = (() => {
     return { points, west, east, south, north };
   }
   function load() {
-    request ??= fetch(withCacheBust(`${SHARED}geo/cover.json`)).then(response => { if (!response.ok) throw new Error('offline'); return response.json(); })
-      .then(data => { shapes = data.map(([place, rings, name]) => ({ place, name: name || (/^[A-Z]{2}$/.test(place) && countryDisplayNamesPt?.of(place)) || '', rings: rings.map(unpack) })); paint(); return shapes; }).catch(() => { request = null; return []; });
+    request ??= sharedFile('geo/cover.json').then(data => { shapes = data.map(([place, rings, name]) => ({ place, name: name || countryName(place), rings: rings.map(unpack) })); paint(); return shapes; }).catch(() => { request = null; return []; });
     return request;
   }
   /* Finds a side of each point where its name fits without covering another point or name. The first ones choose first. */
@@ -98,7 +97,7 @@ const Cover = (() => {
     const width = node.clientWidth, height = node.clientHeight, stops = journey.locations.filter(stop => stop.lat !== null && stop.lng !== null);
     if (!width || !height || !stops.length) { node.innerHTML = ''; return; }
     const lats = stops.map(stop => stop.lat), lngs = stops.map(stop => stop.lng), box = { south: Math.min(...lats), north: Math.max(...lats), west: Math.min(...lngs), east: Math.max(...lngs) };
-    const placeOf = stop => isBrazilCountry(stop.country) ? `BR-${stop.region}` : getPlaceCountryCode(stop.country), here = new Set(stops.map(placeOf));
+    const placeOf = stop => isBrazilCountry(stop.country) ? `BR-${stop.region}` : countryIso(stop.country), here = new Set(stops.map(placeOf));
     // The label with the days and the icon stand on the two corners at the top. A route uses all the room it can without going under them.
     const corners = [[0, 0, 116, 40], [width - 50, 0, width, 50]], hidden = ({ x, y }) => stops.some(stop => corners.some(([a, b, c, d]) => x(stop.lng) > a - 8 && x(stop.lng) < c + 8 && y(stop.lat) > b && y(stop.lat) < d + 8));
     const views = (stops.length > 1 ? [18, 26, 34, 42, 50] : [34]).map(top => view({ x: 26, y: top, w: width - 52, h: height - top - (stops.length > 1 ? 18 : 24) }, box, [6, 3.6]));

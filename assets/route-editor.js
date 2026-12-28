@@ -3,9 +3,11 @@ const RouteEditor = (() => {
   let root, opened = '', onChange = () => {}, pickPeriod = () => {}, pickPeople = () => {};
   const byId = id => state.formPlanCities.find(stop => String(stop.id) === String(id));
   const period = () => [document.getElementById('plan-start').value, document.getElementById('plan-end').value];
-  const dayMonth = iso => iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '';
   const range = (start, end) => !start ? '' : !end || end === start ? dayMonth(start) : start.slice(0, 7) === end.slice(0, 7) ? `${start.slice(8, 10)} a ${dayMonth(end)}` : `${dayMonth(start)} a ${dayMonth(end)}`;
-  const days = count => `${count} ${count === 1 ? 'dia' : 'dias'}`;
+  let lastId = 0;
+  /* A city of the form. */
+  const draft = place => ({ id: ++lastId, country: place.country || 'Brasil', region: place.region || '', city: place.city || '', lat: place.lat ?? null, lng: place.lng ?? null, destinationDays: place.destinationDays || null, connection: place.connection === true,
+    stopId: place.stopId || crypto.randomUUID(), stopStart: place.stopStart || '', stopEnd: place.stopEnd || '', stopDateOverride: place.stopDateOverride === true, stopMetadata: place.stopMetadata });
   function setStops(stops, { chain = true } = {}) {
     state.formPlanCities = chain && (JourneyRoute.stays(stops).length > 1 || stops.some(stop => stop.stopDateOverride)) ? JourneyRoute.chain(stops, period()[0]) : stops;
     render(); onChange();
@@ -22,12 +24,12 @@ const RouteEditor = (() => {
     const where = [isBrazilCountry(stop.country) ? stop.region : stop.country, dates].filter(Boolean).join(', ');
     const count = stop.destinationDays || (stop.stopStart && !whole ? JourneyRoute.daysOf(stop) : '');
     const placeholder = whole ? JourneyRoute.span(start, end) : '0';
-    const some = !stop.connection && !single && stop.stopMetadata?.onlySome, who = some ? `<small class="stop-who"><i data-lucide="users" aria-hidden="true"></i>${escapeHtml(stop.stopMetadata.travelers.length ? new Intl.ListFormat('pt-BR').format(['Você', ...stop.stopMetadata.travelers]) : 'Só você')}</small>` : '';
+    const some = !stop.connection && !single && stop.stopMetadata?.onlySome, who = some ? `<small class="stop-who"><i data-lucide="users" aria-hidden="true"></i>${escapeHtml(stop.stopMetadata.travelers.length ? andList(['Você', ...stop.stopMetadata.travelers]) : 'Só você')}</small>` : '';
     const isOpen = opened === String(stop.id);
     const tool = (action, label, icon = '', disabled = false) => `<button type="button" data-route="${action}" data-id="${id}"${disabled ? ' disabled' : ''}${icon ? ` aria-label="${label} ${escapeHtml(stop.city)}"` : ''}>${icon ? `<i data-lucide="${icon}" aria-hidden="true"></i>` : `<span>${label}</span>`}</button>`;
     return `<li class="stop${stop.connection ? ' via' : ''}">
       <button type="button" class="stop-line" data-route="open" data-id="${id}" aria-expanded="${isOpen}"><span class="row-text"><strong>${escapeHtml(stop.city || 'Cidade a definir')}</strong><small>${escapeHtml(where)}</small>${who}</span></button>
-      ${stop.connection ? `<div class="stepper" role="group" aria-label="${escapeHtml(stop.city)}"><button type="button" disabled aria-label="Menos um dia"><i data-lucide="minus"></i></button><span>conexão</span><button type="button" data-route="more" data-id="${id}" aria-label="Fiquei um dia"><i data-lucide="plus"></i></button></div>` : sameAsTrip(stop, stops) ? `<span class="row-side">${days(placeholder)}</span>` : `<div class="stepper" role="group" aria-label="Dias em ${escapeHtml(stop.city)}"><button type="button" data-route="less" data-id="${id}" aria-label="${Number(count) === 1 && !single ? 'Só conexão' : 'Menos um dia'}"${count > 1 || Number(count) === 1 && !single ? '' : ' disabled'}><i data-lucide="minus"></i></button><label><input type="text" inputmode="numeric" maxlength="3" data-route-days="${id}" value="${count}" placeholder="${placeholder}" aria-label="Dias"><span>${Number(count) === 1 ? 'dia' : 'dias'}</span></label><button type="button" data-route="more" data-id="${id}" aria-label="Mais um dia"><i data-lucide="plus"></i></button></div>`}
+      ${stop.connection ? `<div class="stepper" role="group" aria-label="${escapeHtml(stop.city)}"><button type="button" disabled aria-label="Menos um dia"><i data-lucide="minus"></i></button><span>conexão</span><button type="button" data-route="more" data-id="${id}" aria-label="Fiquei um dia"><i data-lucide="plus"></i></button></div>` : sameAsTrip(stop, stops) ? `<span class="row-side">${daysText(placeholder)}</span>` : `<div class="stepper" role="group" aria-label="Dias em ${escapeHtml(stop.city)}"><button type="button" data-route="less" data-id="${id}" aria-label="${Number(count) === 1 && !single ? 'Só conexão' : 'Menos um dia'}"${count > 1 || Number(count) === 1 && !single ? '' : ' disabled'}><i data-lucide="minus"></i></button><label><input type="text" inputmode="numeric" maxlength="3" data-route-days="${id}" value="${count}" placeholder="${placeholder}" aria-label="Dias"><span>${Number(count) === 1 ? 'dia' : 'dias'}</span></label><button type="button" data-route="more" data-id="${id}" aria-label="Mais um dia"><i data-lucide="plus"></i></button></div>`}
       ${isOpen ? `${single ? '' : `<button type="button" class="switch" role="switch" aria-checked="${Boolean(stop.connection)}" data-route="via" data-id="${id}"><span>Só conexão</span><i></i></button>`}<div class="stop-tools">${stops.length === 1 ? '' : tool('up', 'Subir', 'arrow-up', !index) + tool('down', 'Descer', 'arrow-down', index === stops.length - 1)}${stop.connection ? '' : tool('dates', 'Datas')}${stop.connection || single ? '' : tool('who', 'Quem vai')}${tool('swap', 'Trocar')}${tool('remove', 'Remover', 'trash')}</div>` : ''}
     </li>`;
   }
@@ -37,11 +39,11 @@ const RouteEditor = (() => {
     const [lone, second] = JourneyRoute.stays(stops);
     if (!second) {
       const whole = JourneyRoute.span(start, end), extra = (JourneyRoute.daysOf(lone) || 0) - whole;
-      return extra > 0 ? `<p class="notice over" role="status"><span>O período tem ${days(whole)}</span><button type="button" data-route="fit">Usar ${days(whole)}</button></p>` : '';
+      return extra > 0 ? `<p class="notice over" role="status"><span>O período tem ${daysText(whole)}</span><button type="button" data-route="fit">Usar ${daysText(whole)}</button></p>` : '';
     }
     const { open, left, over, last } = JourneyRoute.summary(stops, start, end);
-    if (over) return `<p class="notice over" role="status"><span>Passa ${days(over)}</span><button type="button" data-route="extend" data-id="${last}">Voltar em ${dayMonth(last)}</button></p>`;
-    if (open && left >= open) return `<p class="notice" role="status"><span>${left === 1 ? 'Falta' : 'Faltam'} ${days(left)}</span><button type="button" data-route="share">Dividir</button></p>`;
+    if (over) return `<p class="notice over" role="status"><span>Passa ${daysText(over)}</span><button type="button" data-route="extend" data-id="${last}">Voltar em ${dayMonth(last)}</button></p>`;
+    if (open && left >= open) return `<p class="notice" role="status"><span>${left === 1 ? 'Falta' : 'Faltam'} ${daysText(left)}</span><button type="button" data-route="share">Dividir</button></p>`;
     return '';
   }
   function render() {
@@ -49,17 +51,17 @@ const RouteEditor = (() => {
     const stops = state.formPlanCities, [start, end] = period(), stays = JourneyRoute.stays(stops), several = stays.length > 1;
     const cap = (icon, date, text) => `<p class="road-end"><i data-lucide="${icon}" aria-hidden="true"></i><span>${date ? `<b>${dayMonth(date)}</b> ` : ''}${escapeHtml(text)}</span></p>`;
     const total = document.getElementById('route-total');
-    if (total) total.textContent = several && start ? `${JourneyRoute.summary(stops, start, end).used} de ${days(JourneyRoute.span(start, end))}` : '';
+    if (total) total.textContent = several && start ? `${JourneyRoute.summary(stops, start, end).used} de ${daysText(JourneyRoute.span(start, end))}` : '';
     root.innerHTML = stops.length ? `<div>${several ? cap('plane-landing', start, `chega em ${stays[0].city}`) : ''}<ol class="road">${stops.map(rowMarkup).join('')}</ol>${several ? cap('plane-takeoff', end, `volta de ${stays.at(-1).city}`) : ''}</div>${balance(stops)}` : '';
     refreshIcons();
   }
   function add(location = {}) {
     if (location instanceof Event) { openPicker(location.currentTarget); return; }
     if (!location.city && !location.region) return;
-    const id = ++planCityBlockCounter, stays = JourneyRoute.stays(state.formPlanCities), first = stays[0];
+    const stays = JourneyRoute.stays(state.formPlanCities), first = stays[0];
     // A lone city spans the whole trip; with a second one its days are open again.
     if (stays.length === 1 && !first.stopDateOverride) Object.assign(first, { stopStart: '', stopEnd: '' });
-    setStops([...state.formPlanCities, { id, ...buildLocationDraft({ ...location, stopId: location.stopId || crypto.randomUUID() }) }]);
+    setStops([...state.formPlanCities, draft(location)]);
   }
   function openPicker(trigger) {
     CityPicker.open({ title: 'Adicionar cidades', multiple: true, trigger, onPick: add, trail: () => { const names = state.formPlanCities.map(stop => stop.city); return names.length > 2 ? `${names.length} cidades, a última é ${names.at(-1)}` : names.join(' e '); } });
@@ -111,7 +113,7 @@ const RouteEditor = (() => {
     }
     if (action === 'dates') pickPeriod(stop, trigger);
     if (action === 'who') pickPeople(stop);
-    if (action === 'swap') CityPicker.open({ title: `Trocar ${stop.city}`, trigger, onPick: location => { Object.assign(stop, location, { uf: isBrazilCountry(location.country) ? location.region : '' }); setStops(state.formPlanCities); } });
+    if (action === 'swap') CityPicker.open({ title: `Trocar ${stop.city}`, trigger, onPick: location => { Object.assign(stop, location); setStops(state.formPlanCities); } });
     if (action === 'remove') {
       opened = '';
       const before = stops.map(item => ({ ...item })), rest = stops.filter(item => item !== stop);
@@ -135,8 +137,8 @@ const RouteEditor = (() => {
     },
     /* Opening a trip must not change what is saved in it. */
     load(stops, start) {
-      opened = ''; planCityBlockCounter = 0;
-      state.formPlanCities = JourneyRoute.markFixedDates(stops.map(stop => ({ id: ++planCityBlockCounter, ...buildLocationDraft(stop) })), start);
+      opened = ''; lastId = 0;
+      state.formPlanCities = JourneyRoute.markFixedDates(stops.map(draft), start);
       const [lone, second] = JourneyRoute.stays(state.formPlanCities);
       if (lone && !second) lone.stopDateOverride = stops[state.formPlanCities.indexOf(lone)].stopDateOverride === true;
       render();

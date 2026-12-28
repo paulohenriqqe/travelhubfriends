@@ -1,7 +1,9 @@
 /* Shared travel lifecycle rules. Also bundled into the Apps Script deployment. */
 var TravelHubModel = (() => {
   const clone = value => JSON.parse(JSON.stringify(value));
-  const key = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  /* "São Paulo", "SAO PAULO" and "sao-paulo" are the same name. */
+  const LETTERS = { 'ł': 'l', 'ø': 'o', 'đ': 'd', 'ð': 'd', 'ı': 'i', 'ħ': 'h', 'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'þ': 'th' };
+  const key = value => String(value ?? '').toLowerCase().replace(/[łøđðıħßæœþ]/g, letter => LETTERS[letter]).normalize('NFD').replace(/[^a-z0-9]/g, '');
   function date(value) {
     if (!value) return '';
     if (value instanceof Date) return value.toISOString().slice(0, 10);
@@ -135,6 +137,8 @@ var TravelHubModel = (() => {
     if (l.startDate) return days(l.startDate, l.endDate).length;
     return stays(j).length === 1 ? travelDays(j) : null;
   }
-  return {clone, key, date, days, number, list, situation, normalize, snapshot, save, travelDays, destinationDays, stays, isMark};
+  /* A moment and each of its stops: both have tags, artists and people. */
+  const parts = j => [j, ...(j.locations || [])];
+  return {clone, key, accents, parts, date, days, number, list, situation, normalize, snapshot, save, travelDays, destinationDays, stays, isMark};
 })();
 if (typeof module !== 'undefined') module.exports = TravelHubModel;

@@ -1,6 +1,5 @@
 /* Where the moments come from and go to: Supabase. A moment is saved whole in trips.journey, in the same shape of TravelHub;
    "share" is added when reading and says who takes part. It is never saved. */
-const MEMBER_FIELDS = 'trip_id, user_id, role, profiles(display_name)';
 async function allRows(query) {
   const rows = [];
   // The API answers at most 1000 rows at a time.
@@ -11,27 +10,25 @@ async function allRows(query) {
     if (data.length < 1000) return rows;
   }
 }
-function journeyFromRow(row, members, tagged, me) {
-  const saved = row.journey || {}, mine = members.filter(item => item.trip_id === row.id);
+const MOMENT = 'id, name, start_date, end_date, journey, version, trip_members(user_id, role, joined_at, profiles(display_name)), trip_people(people(id, name, user_id, owner_id))';
+function journeyFromRow(row, me) {
+  const saved = row.journey || {}, members = row.trip_members.sort((a, b) => a.joined_at.localeCompare(b.joined_at) || a.user_id.localeCompare(b.user_id)), people = row.trip_people.flatMap(item => item.people || []);
   return {
     ...saved, id: row.id, name: row.name, status: saved.status || 'planejada', startDate: row.start_date || '', endDate: row.end_date || '',
     locations: saved.locations || [], version: row.version,
     share: {
-      role: mine.find(item => item.user_id === me)?.role || 'participante',
-      members: mine.map(item => ({ id: item.user_id, role: item.role, name: item.profiles?.display_name || 'Viajante' })),
-      people: tagged.filter(item => item.trip_id === row.id).map(({ people }) => ({ id: people.id, name: people.name, user: people.user_id, mine: people.owner_id === me }))
+      role: members.find(item => item.user_id === me)?.role || 'participante',
+      members: members.map(item => ({ id: item.user_id, role: item.role, name: item.profiles?.display_name || 'Viajante' })),
+      people: people.sort(byName).map(person => ({ id: person.id, name: person.name, user: person.user_id, mine: person.owner_id === me })),
+      // Old copies brought names joined in one ("Praia,Show"). Reading splits them; Social.tidy puts it right in the database.
+      joined: TravelHubModel.parts(saved).some(part => ['tags', 'artists', 'travelers'].some(field => (part[field] || []).some(name => TravelHubModel.list(name).length > 1)))
     }
   };
 }
-/* Every moment I take part in, or only one of them. */
+/* Every moment I take part in, or only one of them, with who is in it. */
 async function loadJourneyData(only) {
-  const db = Account.db(), one = (query, column) => only ? query.eq(column, only) : query;
-  const [trips, members, tagged] = await Promise.all([
-    allRows(() => one(db.from('trips').select('id, name, start_date, end_date, journey, version'), 'id').order('id')),
-    allRows(() => one(db.from('trip_members').select(MEMBER_FIELDS), 'trip_id').order('trip_id').order('joined_at').order('user_id')),
-    allRows(() => one(db.from('trip_people').select('trip_id, people(id, name, user_id, owner_id)'), 'trip_id').order('trip_id').order('person_id'))
-  ]);
-  return { journeys: trips.map(row => journeyFromRow(row, members, tagged.filter(item => item.people), Account.me())) };
+  const rows = await allRows(() => { const query = Account.db().from('trips').select(MOMENT); return (only ? query.eq('id', only) : query).order('id'); });
+  return rows.map(row => journeyFromRow(row, Account.me()));
 }
 /* Who I share moments with (name, photo and, when they let me see it, city) and what they did since I last looked. */
 async function loadCompany() {
@@ -48,7 +45,7 @@ async function saveJourney(current, journey, requestId) {
   const { data: version, error } = await Account.db().rpc('save_moment', { p_id: next.id, p_journey: next, p_expected: current?.version || 0, p_request: requestId });
   if (error) throw error;
   const fresh = await loadJourneyData(next.id).catch(() => null);
-  return fresh?.journeys[0] || { ...next, version, share: current?.share || { role: 'dono', members: [{ id: Account.me(), role: 'dono', name: Account.name() }], people: [] } };
+  return fresh?.[0] || { ...next, version, share: current?.share || { role: 'dono', members: [{ id: Account.me(), role: 'dono', name: Account.name() }], people: [] } };
 }
 /* The last copy seen on this device, one per account, to open quickly and without internet. It leaves with the account. */
 const CACHE_PREFIX = 'thf:';

@@ -42,7 +42,7 @@ const MapLook = (() => {
     setTimeout(() => { if (state.mapDetail !== 'states') sides.addTo(map); }, 600);
   }
 
-  /* ---- Names over the map. Each one: { key, kind, lat, lng, r, name, count, soon }; r = 0 puts the name on the place itself ---- */
+  /* ---- Names over the map. Each one: { key, lat, lng, r, name, count, soon }; r = 0 puts the name on the place itself ---- */
   function names(map, list) {
     layer?.remove();
     layer = L.layerGroup().addTo(map);

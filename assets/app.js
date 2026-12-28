@@ -1,366 +1,78 @@
-/* Shared pieces of every screen: names, dates, places, lists, the big map and the day plan. */
-const ITINERARY_SLOTS = [
-  { key: "manha", label: "Manhã" },
-  { key: "tarde", label: "Tarde" },
-  { key: "noite", label: "Noite" }
-];
-
-const UF_CENTROIDS = {
-  AC: [-8.77, -70.55], AL: [-9.62, -36.82], AP: [1.41, -51.77], AM: [-3.47, -65.10], BA: [-12.96, -38.51], CE: [-5.20, -39.53], DF: [-15.78, -47.93], ES: [-19.19, -40.34],
-  GO: [-16.64, -49.31], MA: [-5.42, -45.44], MT: [-12.64, -55.42], MS: [-20.51, -54.54], MG: [-18.10, -44.38], PA: [-3.79, -52.48], PB: [-7.28, -36.72], PR: [-24.89, -51.55],
-  PE: [-8.38, -37.86], PI: [-6.60, -42.28], RJ: [-22.25, -42.66], RN: [-5.81, -36.59], RS: [-30.17, -53.50], RO: [-10.83, -63.34], RR: [1.99, -61.33], SC: [-27.45, -50.95],
-  SP: [-22.19, -48.79], SE: [-10.57, -37.45], TO: [-10.25, -48.25]
-};
-
-const COUNTRY_CENTROIDS = {
-  brasil: [-14.235, -51.9253],
-  portugal: [39.3999, -8.2245],
-  argentina: [-38.4161, -63.6167],
-  bolivia: [-16.2902, -63.5887],
-  chile: [-35.6751, -71.543],
-  colombia: [4.5709, -74.2973],
-  ecuador: [-1.8312, -78.1834],
-  guiana: [4.8604, -58.9302],
-  paraguai: [-23.4425, -58.4438],
-  peru: [-9.19, -75.0152],
-  suriname: [3.9193, -56.0278],
-  uruguai: [-32.5228, -55.7658],
-  venezuela: [6.4238, -66.5897],
-  estadosunidos: [39.8283, -98.5795],
-  usa: [39.8283, -98.5795],
-  eua: [39.8283, -98.5795],
-  mexico: [23.6345, -102.5528],
-  espanha: [40.4637, -3.7492],
-  franca: [46.2276, 2.2137],
-  italia: [41.8719, 12.5674],
-  reinounido: [55.3781, -3.436],
-  inglaterra: [52.3555, -1.1743]
-};
-
-const COUNTRY_GEO_KEYS = {
-  brasil: "brazil",
-  portugal: "portugal",
-  argentina: "argentina",
-  chile: "chile",
-  paraguai: "paraguay",
-  uruguai: "uruguay",
-  estadosunidos: "unitedstatesofamerica",
-  usa: "unitedstatesofamerica",
-  eua: "unitedstatesofamerica",
-  mexico: "mexico",
-  espanha: "spain",
-  franca: "france",
-  italia: "italy",
-  reinounido: "unitedkingdom",
-  inglaterra: "unitedkingdom"
-};
-
-const COUNTRY_LABELS_PT = {
-  brazil: "Brasil",
-  argentina: "Argentina",
-  bolivia: "Bolívia",
-  chile: "Chile",
-  colombia: "Colômbia",
-  ecuador: "Equador",
-  guyana: "Guiana",
-  paraguay: "Paraguai",
-  peru: "Peru",
-  suriname: "Suriname",
-  uruguay: "Uruguai",
-  venezuela: "Venezuela",
-  mexico: "México",
-  portugal: "Portugal",
-  spain: "Espanha",
-  france: "França",
-  italy: "Itália",
-  unitedkingdom: "Reino Unido",
-  unitedstatesofamerica: "Estados Unidos"
-};
-
-const COUNTRY_LABEL_OVERRIDES_PT = {
-  akrotirisovereignbasearea: "Akrotiri",
-  ashmoreandcartierislands: "Ashmore e Cartier",
-  bajonuevobankpetrelis: "Banco Bajo Nuevo",
-  baykonurcosmodrome: "Baikonur",
-  birtawil: "Bir Tawil",
-  brazilianisland: "Ilha Brasileira",
-  clippertonisland: "Ilha Clipperton",
-  coralseaislands: "Ilhas do Mar de Coral",
-  cyprusnomansarea: "Zona neutra do Chipre",
-  dhekeliasovereignbasearea: "Dhekelia",
-  france: "França",
-  indianoceanterritories: "Territórios do Oceano Índico",
-  kosovo: "Kosovo",
-  northerncyprus: "Norte do Chipre",
-  norway: "Noruega",
-  scarboroughreef: "Recife Scarborough",
-  serranillabank: "Banco Serranilla",
-  siachenglacier: "Geleira Siachen",
-  somaliland: "Somalilândia",
-  southernpatagonianicefield: "Campo de gelo patagônico",
-  spratlyislands: "Ilhas Spratly",
-  taiwan: "Taiwan",
-  usnavalbaseguantanamobay: "Guantánamo"
-};
-
-const countryDisplayNamesPt = typeof Intl !== "undefined" && Intl.DisplayNames
-  ? new Intl.DisplayNames(["pt-BR"], { type: "region" })
-  : null;
-
-const LEGACY_TEXT_FIXES = {
-  barbaramoreira: "Bárbara Moreira",
-  barbramoreira: "Bárbara Moreira",
-  brbaramoreira: "Bárbara Moreira",
-  joaolucas: "João Lucas",
-  joolucas: "João Lucas",
-  saopaulo: "São Paulo",
-  sopaulo: "São Paulo",
-  spaulo: "São Paulo",
-  historia: "História",
-  histria: "História",
-  joaopessoa: "João Pessoa",
-  jopessoa: "João Pessoa",
-  camposdojordao: "Campos do Jordão",
-  camposdojordo: "Campos do Jordão",
-  jaguariuna: "Jaguariúna",
-  jaguarina: "Jaguariúna",
-  jaguariunasp: "Jaguariúna - SP",
-  jaguarinasp: "Jaguariúna - SP",
-  maceio: "Maceió",
-  macei: "Maceió",
-  buzios: "Búzios",
-  bzios: "Búzios",
-  montesiao: "Monte Sião",
-  montesio: "Monte Sião",
-  pascoa: "Páscoa",
-  pscoa: "Páscoa",
-  ferias: "Férias",
-  frias: "Férias",
-  festatipica: "Festa típica",
-  festatpica: "Festa típica",
-  parquedediversoes: "Parque de Diversões",
-  parquedediverses: "Parque de Diversões",
-  gloriagroove: "Glória Groove",
-  glriagroove: "Glória Groove",
-  maiaraemaraisa: "Maiara e Maraísa",
-  maiaraemarasa: "Maiara e Maraísa"
-};
-
-const DEFAULT_GLOBAL_COUNTRIES = [
-  "Alemanha", "Argentina", "Austrália", "Áustria", "Bélgica", "Bolívia", "Brasil", "Canadá", "Chile", "China",
-  "Colômbia", "Coreia do Sul", "Dinamarca", "Egito", "Emirados Árabes Unidos", "Espanha", "Estados Unidos", "França",
-  "Grécia", "Holanda", "Hungria", "Índia", "Irlanda", "Itália", "Japão", "Marrocos", "México", "Noruega",
-  "Nova Zelândia", "Paraguai", "Peru", "Portugal", "Reino Unido", "Suécia", "Suíça", "Turquia", "Uruguai"
-];
-
-const COUNTRY_CANONICAL_LABELS = Object.freeze({
-  ...Object.fromEntries(DEFAULT_GLOBAL_COUNTRIES.map(country => [normalizeLookupKey(country), country])),
-  br: "Brasil",
-  brazil: "Brasil",
-  usa: "Estados Unidos",
-  eua: "Estados Unidos",
-  unitedstates: "Estados Unidos",
-  estadosunidos: "Estados Unidos",
-  uk: "Reino Unido",
-  unitedkingdom: "Reino Unido",
-  reinounido: "Reino Unido",
-  uae: "Emirados Árabes Unidos",
-  emiradosarabesunidos: "Emirados Árabes Unidos",
-  emiradosrabesunidos: "Emirados Árabes Unidos"
-});
-
+/* Shared pieces of every screen: dates, places, suggestions, messages, the change of page and the big map. */
 const state = {
-  trips: [],
-  plans: [],
   activeView: "dashboard",
-  mapDetail: "states",
-  selectedMapFeature: null,
-  map: null,
-  mapLayer: null,
-  geoData: { world: null, brazil: null },
-  loaded: { trips: false, plans: false },
-  errors: { trips: "", plans: "", geo: "" },
   lists: { tags: [], artists: [], companions: [] },
-  formPlanTags: [],
-  formPlanArtists: [],
-  formPlanCompanions: [],
-  formPlanCities: [],
-  currentPlanDraftItinerary: null,
-  ibgeUFs: [],
-  places: { countries: [], byKey: {}, byIso2: {}, countryData: {}, loading: {} }
+  formPlanTags: [], formPlanArtists: [], formPlanCompanions: [], formPlanCities: [], currentPlanDraftItinerary: null,
+  countries: [], ibgeUFs: [],
+  map: null, mapLayer: null, mapDetail: "states", mapPlace: "", mapBrazil: false, mapProblem: false, geoData: null
 };
 
-let planCityBlockCounter = 0;
-let toastTimer = null;
-function repairMojibake(value) {
-  const text = String(value || "").trim();
-  if (!text || !/[ÃÂ][\u0080-\u00BF]/.test(text)) return text;
+/* ---- Words and dates. Every date here is "2026-08-30" ---- */
+const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, letter => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[letter]);
+const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+const daysText = count => plural(count, "dia", "dias");
+const andList = names => new Intl.ListFormat("pt-BR").format(names);
+const byName = (a, b) => a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base", numeric: true });
+/* What has no date yet comes first, then the most recent. */
+const newestFirst = (a, b) => (b.startDate || "9").localeCompare(a.startDate || "9");
+const dayMonth = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+const formatDateShort = iso => iso ? `${dayMonth(iso)}/${iso.slice(0, 4)}` : "Sem data";
+function formatDateRange(start, end) {
+  if (!start) return "Datas a definir";
+  if (!end || end === start) return formatDateShort(start);
+  return `${start.slice(0, 4) === end.slice(0, 4) ? dayMonth(start) : formatDateShort(start)} a ${formatDateShort(end)}`;
+}
+function longDay(iso) {
+  const text = iso ? new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(`${iso}T00:00Z`)) : "Sem data";
+  return text[0].toUpperCase() + text.slice(1);
+}
+
+/* ---- Places ---- */
+const isBrazilCountry = country => countryIso(country) === "BR";
+/* "Madrid, Madrid, Espanha" says the same thing twice. */
+const placeLabel = stop => [stop.city, cityKey(stop.region) === cityKey(stop.city) && !isBrazilCountry(stop.country) ? "" : stop.region, isBrazilCountry(stop.country) ? "" : stop.country].filter(Boolean).join(", ");
+/* The shared files come with the version in the address, so a new version of the app never uses an old copy. */
+async function sharedFile(path) {
+  const response = await fetch(`${SHARED}${path}?v=${APP_VERSION}`);
+  if (!response.ok) throw Object.assign(new Error(`Falha ao carregar ${path}`), { status: response.status });
+  return response.json();
+}
+async function loadCountries() {
   try {
-    const bytes = Uint8Array.from(text.split("").map(char => char.charCodeAt(0) & 255));
-    const decoded = new TextDecoder("utf-8").decode(bytes).trim();
-    return decoded || text;
-  } catch (error) {
-    return text;
-  }
+    const { countries } = await sharedFile("data/places/index.json");
+    countries.forEach(country => [country.name, country.displayName].forEach(name => learnCountry(name, country.iso2)));
+    state.countries = countries.map(country => ({ iso2: country.iso2, name: country.name, displayName: countryName(country.iso2) }));
+    state.ibgeUFs = countries.find(country => country.iso2 === "BR").states.map(uf => ({ sigla: uf.code, nome: uf.name }));
+    RouteEditor.render();
+  } catch (error) { console.warn(error.message); }
+}
+const countryCities = new Map();
+async function loadCountryCities(iso) {
+  if (!countryCities.has(iso)) countryCities.set(iso, sharedFile(`data/places/${iso}.json`));
+  try { return await countryCities.get(iso); } catch { countryCities.delete(iso); return null; }
 }
 
-function normalizeLookupKey(value) {
-  return repairMojibake(value)
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/gi, "")
-    .toLowerCase();
+/* ---- Suggestions of tags, artists and people, kept on this device ---- */
+function setList(key, names) {
+  state.lists[key] = TravelHubModel.list(names).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  Cache.write("lists", state.lists);
 }
-
-function resolveLegacyTextFix(value) {
-  const raw = String(value || "").trim();
-  const key = normalizeLookupKey(raw);
-  if (!key) return "";
-  if (LEGACY_TEXT_FIXES[key]) return LEGACY_TEXT_FIXES[key];
-  if (!raw.includes(" ")) return "";
-  const signature = key.replace(/[aeiou]/g, "");
-  const candidates = [...new Set(
-    Object.entries(LEGACY_TEXT_FIXES)
-      .filter(([legacyKey]) => legacyKey.replace(/[aeiou]/g, "") === signature)
-      .map(([, fixed]) => fixed)
-  )];
-  return candidates.length === 1 ? candidates[0] : "";
-}
-
-const LOWERCASE_WORDS = new Set(["a", "e", "o", "as", "os", "da", "de", "do", "das", "dos", "em", "na", "no", "del", "di", "du", "la", "y"]);
-
-function titleCaseLabel(value) {
-  const words = String(value || "").trim().split(/\s+/).filter(Boolean);
-  return words.map((word, index) => {
-    if (word.length <= 3 && /^[A-Z0-9]+$/.test(word)) return word;
-    const lower = word.toLowerCase();
-    if (index && LOWERCASE_WORDS.has(lower)) return lower;
-    return lower.replace(/(^|[-'’(])(\p{L})/gu, (_, before, letter) => before + letter.toUpperCase());
-  }).join(" ");
-}
-
-function cleanTextValue(value) {
-  const compact = repairMojibake(value).replace(/\s+/g, " ").trim();
-  if (!compact) return "";
-  return resolveLegacyTextFix(compact) || compact;
-}
-
-function normalizeListValue(listKey, value) {
-  let text = cleanTextValue(value);
-  if (!text) return "";
-  if (listKey === "tags") text = titleCaseLabel(text);
-  return resolveLegacyTextFix(text) || text;
-}
-
-function dedupeValues(values, listKey) {
-  const map = new Map();
-  (values || []).forEach(value => {
-    const cleaned = listKey ? normalizeListValue(listKey, value) : cleanTextValue(value);
-    if (!cleaned) return;
-    const key = normalizeLookupKey(cleaned);
-    if (!map.has(key)) map.set(key, cleaned);
-  });
-  return [...map.values()].sort((a, b) => a.localeCompare(b, "pt-BR"));
-}
-
-function isBrazilCountry(country) {
-  return normalizeLookupKey(country || "Brasil") === "brasil";
-}
-
-function normalizeCountryValue(value) {
-  const text = cleanTextValue(value || "Brasil");
-  const key = normalizeLookupKey(text || "Brasil");
-  if (!key) return "Brasil";
-  const placeCountry = getPlaceCountryByKey(key);
-  if (placeCountry) return placeCountry.displayName || placeCountry.name || text;
-  if (COUNTRY_CANONICAL_LABELS[key]) return COUNTRY_CANONICAL_LABELS[key];
-  return titleCaseLabel(text);
-}
-
-function normalizeRegionValue(value, country) {
-  const text = cleanTextValue(value);
-  if (!text) return "";
-  return isBrazilCountry(country) ? text.slice(0, 2).toUpperCase() : titleCaseLabel(text);
-}
-
-function pluralizePt(count, singular, plural) {
-  return count === 1 ? singular : plural;
-}
-
-function formatCountLabel(count, singular, plural) {
-  return `${count} ${pluralizePt(count, singular, plural)}`;
-}
-
-function getPlaceCountryByKey(key) {
-  return state.places.byKey?.[key] || null;
-}
-
-function getPlaceCountry(country) {
-  const key = normalizeLookupKey(country || "Brasil");
-  return getPlaceCountryByKey(key) || getPlaceCountryByKey(normalizeLookupKey(normalizeCountryValue(country || "Brasil")));
-}
-
-function getPlaceCountryCode(country) {
-  const placeCountry = getPlaceCountry(country);
-  return placeCountry?.iso2 || (isBrazilCountry(country) ? "BR" : "");
-}
-
-async function loadCountryCities(country) {
-  const iso2 = getPlaceCountryCode(country);
-  if (!iso2) return null;
-  if (state.places.countryData[iso2]) return state.places.countryData[iso2];
-  if (!state.places.loading[iso2]) {
-    state.places.loading[iso2] = fetch(withCacheBust(`${SHARED}data/places/${iso2}.json`))
-      .then(response => {
-        if (!response.ok) throw new Error(`Falha ao carregar cidades de ${iso2}.`);
-        return response.json();
-      })
-      .then(data => {
-        state.places.countryData[iso2] = data;
-        return data;
-      })
-      .finally(() => {
-        delete state.places.loading[iso2];
-      });
-  }
-  try {
-    return await state.places.loading[iso2];
-  } catch (error) {
-    return null;
-  }
-}
-
-function formatLocationLabel(entity) {
-  const country = normalizeCountryValue(entity.country || "Brasil");
-  const region = cleanTextValue(entity.region || entity.uf || "");
-  // "Madrid, Madrid, Espanha" says the same thing twice.
-  const sameName = !isBrazilCountry(country) && normalizeLookupKey(region) === normalizeLookupKey(entity.city);
-  const bits = [cleanTextValue(entity.city), sameName ? "" : region].filter(Boolean);
-  if (!isBrazilCountry(country)) bits.push(country);
-  return bits.join(", ");
-}
-
-function getTripLocationLabel(trip) {
-  return formatLocationLabel(trip) || cleanTextValue(trip.city) || cleanTextValue(trip.country);
-}
-
-function cleanAndDedupeLists() {
-  Object.keys(state.lists).forEach(key => {
-    state.lists[key] = dedupeValues(TravelHubModel.list(state.lists[key]), key);
-  });
-}
+const addToList = (key, ...names) => setList(key, [...state.lists[key], ...names]);
+const removeFromList = (key, name) => setList(key, state.lists[key].filter(item => cityKey(item) !== cityKey(name)));
 
 function initializeTravelHub() {
-  loadListsFromStorage();
-  bindEvents();
+  Object.assign(state.lists, Cache.read("lists"));
+  document.querySelectorAll("[data-view]").forEach(button => button.addEventListener("click", () => button.dataset.view === "retro" ? Retro.open() : switchView(button.dataset.view)));
+  document.querySelectorAll("[data-mode]").forEach(button => button.addEventListener("click", () => { setMapLevel(button.dataset.mode); renderMapLayer(); }));
   Social.drawAvatar();
   Journeys.install();
-  loadPlacesIndex();
+  loadCountries();
   Journeys.load();
   Social.watch();
   Pages.start();
 }
 
+let toastTimer = null;
 function showToast(message, tone = "info", title, action) {
   const toast = document.getElementById("app-toast");
   if (!toast) return;
@@ -387,442 +99,98 @@ function showToast(message, tone = "info", title, action) {
   if (tone !== "error") toastTimer = window.setTimeout(() => toast.classList.remove("show"), action ? 8000 : 4000);
 }
 
-function bindEvents() {
-  document.querySelectorAll("[data-view]").forEach(button => button.addEventListener("click", () => button.dataset.view === "retro" ? Retro.open() : switchView(button.dataset.view)));
-  document.querySelectorAll("[data-mode]").forEach(button => button.addEventListener("click", () => {
-    setMapLevel(button.dataset.mode);
-    renderMapLayer();
-  }));
-  const modal = document.getElementById("trip-modal");
-  modal.addEventListener("click", event => { if (event.target === modal) closeModal(); });
-  document.addEventListener("keydown", event => { if (event.key === "Escape" && modal.classList.contains("open")) closeModal(); });
+function switchView(view) {
+  if (view === "editor") { Journeys.open(); return; }
+  if (Journeys.isEditing() && view !== "journey-editor" && !Journeys.closeEditor()) return;
+  if (state.activeView !== "journey-editor") Pages.leave();
+  state.activeView = view;
+  document.querySelectorAll(".view").forEach(element => element.classList.toggle("active", element.id === `view-${view}`));
+  document.querySelectorAll(".nav-item").forEach(button => {
+    const active = button.dataset.view === view;
+    button.classList.toggle("active", active);
+    if (active) button.setAttribute("aria-current", "page"); else button.removeAttribute("aria-current");
+  });
+  document.querySelector(".content").scrollTop = 0;
+  document.body.classList.toggle("journey-editor-open", view === "journey-editor");
+  document.body.classList.toggle("trip-open", view === "trip");
+  Pages.arrive(view, view === "trip" ? Journeys.current() : ["profile", "person"].includes(view) ? Social.viewId(view) : view === "retro" ? Retro.current() : "");
+  document.getElementById("account-button").classList.toggle("active", view === "profile" || view === "person");
+  document.getElementById("notices-button").classList.toggle("active", view === "notices");
+  if (view === "calendar") Calendar.open();
+  if (view === "map") {
+    MapLook.open();
+    setTimeout(() => { if (state.activeView === "map") openMap(); }, 240);
+  }
 }
+
+/* ---- The big map ---- */
+const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+const rgb = color => color[0] === "#" ? [1, 3, 5].map(at => parseInt(color.slice(at, at + 2), 16)) : color.match(/\d+/g).map(Number);
+const mixColors = (from, to, part) => `rgb(${rgb(from).map((value, at) => Math.round(value + (rgb(to)[at] - value) * part)).join(", ")})`;
+/* Blue is where you have been, orange is where you are going. */
+const MAP_COLORS = { land: "#f7f5ef", around: "#edebe3", border: "#d5d2c7", shore: "#d8f0f7", shoreNear: "#e6f7fb", few: "#8dbfde", many: "#0a4a78", planned: "#f37321", selected: "#0a2f4c", hover: "#5b9cc6", hoverPlanned: "#f9b384", touch: "#e6e3d8" };
+/* What was not chosen steps back into the ground. */
+const quietColor = color => mixColors(color, MAP_COLORS.land, .65);
+const getIntensityColor = (value, max) => mixColors(MAP_COLORS.few, MAP_COLORS.many, clamp(value / max, 0, 1) ** .6);
 
 /* One level at a time: the buttons, the map and the list beside it always agree. */
 function setMapLevel(level) {
   state.mapDetail = level;
   state.mapBrazil = false;
-  state.selectedMapFeature = null;
+  state.mapPlace = "";
   document.querySelectorAll("[data-mode]").forEach(item => {
     const active = item.dataset.mode === level;
     item.classList.toggle("active", active);
     item.setAttribute("aria-pressed", String(active));
   });
 }
-
-function loadListsFromStorage() {
-  try {
-    const saved = Cache.read("lists");
-    if (saved) state.lists = { ...state.lists, ...saved };
-    cleanAndDedupeLists();
-  } catch (error) {}
-}
-
-function saveListsToStorage() {
-  try {
-    cleanAndDedupeLists();
-    Cache.write("lists", state.lists);
-  } catch (error) {}
-}
-
-function addToList(listKey, value) {
-  const normalized = normalizeListValue(listKey, value);
-  const lookup = normalizeLookupKey(normalized);
-  if (!normalized || state.lists[listKey].some(item => normalizeLookupKey(item) === lookup)) return false;
-  state.lists[listKey].push(normalized);
-  state.lists[listKey] = dedupeValues(state.lists[listKey], listKey);
-  saveListsToStorage();
-  return true;
-}
-
-function removeFromList(listKey, value) {
-  const lookup = normalizeLookupKey(value);
-  state.lists[listKey] = state.lists[listKey].filter(item => normalizeLookupKey(item) !== lookup);
-  saveListsToStorage();
-}
-
-function populateListsFromTrips(trips) {
-  trips.forEach(trip => {
-    trip.tags.forEach(tag => addToList("tags", tag));
-    trip.artists.forEach(artist => addToList("artists", artist));
-    // The names of a friend's moment are theirs, not mine.
-    if (trip.own) trip.travelers.forEach(traveler => addToList("companions", traveler));
-  });
-}
-
-let mapGeoRequest;
-function ensureMapGeoData() {
-  if (!state.geoData.world) mapGeoRequest ??= loadMapGeoData().finally(() => { mapGeoRequest = null; });
-}
-
-async function loadMapGeoData() {
-  try {
-    const [worldResponse, brazilResponse] = await Promise.all([
-      fetch(withCacheBust(`${SHARED}geo/world-countries.geojson`)),
-      fetch(withCacheBust(`${SHARED}geo/brazil-states.geojson`))
-    ]);
-
-    if (!worldResponse.ok || !brazilResponse.ok) throw new Error("Falha ao carregar os arquivos geográficos.");
-
-    const [world, brazil] = await Promise.all([worldResponse.json(), brazilResponse.json()]);
-    state.geoData = { world, brazil };
-    world.features.forEach(feature => { geoKeyByIso[feature.properties?.iso2] ??= getWorldFeatureKey(feature); });
-    state.errors.geo = "";
-    if (state.map) renderMapLayer();
-  } catch (error) {
-    state.geoData = { world: null, brazil: null };
-    state.errors.geo = "A cobertura carregou sem as camadas territoriais locais.";
-    if (state.map) renderMapLayer();
-  }
-}
-
-async function loadPlacesIndex() {
-  try {
-    const response = await fetch(withCacheBust(`${SHARED}data/places/index.json`));
-    if (!response.ok) throw new Error("Falha ao carregar base offline de lugares.");
-    const data = await response.json();
-    state.places.countries = (data.countries || []).map(country => ({
-      ...country,
-      displayName: normalizeCountryValue(country.displayName || country.name || country.iso2),
-      states: (country.states || []).map(state => ({
-        ...state,
-        code: cleanTextValue(state.code),
-        name: cleanTextValue(state.name)
-      }))
-    }));
-    state.places.byKey = {};
-    state.places.byIso2 = {};
-    state.places.countries.forEach(country => {
-      const aliases = [country.iso2, country.iso3, country.name, country.displayName].filter(Boolean);
-      aliases.forEach(alias => {
-        state.places.byKey[normalizeLookupKey(alias)] = country;
-      });
-      state.places.byIso2[country.iso2] = country;
-    });
-    const brazil = state.places.byIso2.BR;
-    state.ibgeUFs = (brazil?.states || []).map(state => ({ sigla: state.code, nome: state.name }));
-    RouteEditor.render();
-  } catch (error) {}
-}
-
-function withCacheBust(url) {
-  const separator = String(url).includes("?") ? "&" : "?";
-  return `${url}${separator}v=${APP_VERSION}`;
-}
-
-function parseItinerary(rawValue, startDate, endDate) {
-  const days = getDaysBetween(startDate, endDate);
-  const empty = { days, slots: {}, notes: "" };
-  if (!rawValue) return empty;
-
-  try {
-    const parsed = typeof rawValue === "string" ? JSON.parse(rawValue) : rawValue;
-    if (parsed && typeof parsed === "object") {
-      const normalizedDays = Array.isArray(parsed.days) && parsed.days.length ? parsed.days : days;
-      const slots = {};
-      normalizedDays.forEach(day => {
-        const current = parsed.slots?.[day] || {};
-        slots[day] = {
-          manha: current.manha || current.Manha || "",
-          tarde: current.tarde || current.Tarde || "",
-          noite: current.noite || current.Noite || ""
-        };
-      });
-      return { days: normalizedDays, slots, notes: parsed.notes || "" };
-    }
-  } catch (error) {}
-
-  return { ...empty, notes: String(rawValue).trim() };
-}
-
-function safeParseFloat(value) {
-  const parsed = parseFloat(String(value || "").replace(",", "."));
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
-function getJourneyKey(trip) {
-  return trip.journeyId || trip.id;
-}
-
-function getJourneyCount(trips) {
-  return new Set((trips || []).map(getJourneyKey)).size;
-}
-
-function getJourneyGroups(trips) {
-  const groups = new Map();
-  trips.forEach(trip => {
-    const id = getJourneyKey(trip);
-    if (!groups.has(id)) groups.set(id, { ...trip, id, key: id, journeyId: id, name: Journeys.find(id)?.name || trip.name, trips: [], cities: [] });
-    const group = groups.get(id);
-    group.trips.push(trip);
-    if (!group.cities.includes(trip.city)) group.cities.push(trip.city);
-    group.count = group.trips.length;
-  });
-  groups.forEach((group, id) => {
-    const order = Journeys.find(id)?.locations.map(stop => stop.city) || [], place = city => order.indexOf(city);
-    group.trips.sort((a, b) => place(a.city) - place(b.city));
-    group.cities.sort((a, b) => place(a) - place(b));
-  });
-  return [...groups.values()].sort((a, b) => b.startDate.localeCompare(a.startDate));
-}
-
-const geoKeyByIso = {};
-
-function getGeoCountryKey(country) {
-  const key = normalizeLookupKey(country || "Brasil");
-  return COUNTRY_GEO_KEYS[key] || geoKeyByIso[getPlaceCountryCode(country) || countryIso(country)] || key;
-}
-
-function getWorldFeatureKey(feature) {
-  const props = feature?.properties || {};
-  const key = normalizeLookupKey(props.name || props.iso3 || props.iso2);
-  return COUNTRY_GEO_KEYS[key] || key;
-}
-
-function getBrazilFeatureKey(feature) {
-  const props = feature?.properties || {};
-  return normalizeLookupKey(props.sigla || props.name);
-}
-
-function clamp(value, min, max) {
-  return Math.min(Math.max(value, min), max);
-}
-
-function hexToRgb(hex) {
-  const clean = String(hex || "").replace("#", "");
-  const full = clean.length === 3 ? clean.split("").map(char => char + char).join("") : clean;
-  const int = parseInt(full, 16);
-  return {
-    r: (int >> 16) & 255,
-    g: (int >> 8) & 255,
-    b: int & 255
-  };
-}
-
-function mixHexColors(fromHex, toHex, ratio) {
-  const from = hexToRgb(fromHex);
-  const to = hexToRgb(toHex);
-  const weight = clamp(ratio, 0, 1);
-  const r = Math.round(from.r + (to.r - from.r) * weight);
-  const g = Math.round(from.g + (to.g - from.g) * weight);
-  const b = Math.round(from.b + (to.b - from.b) * weight);
-  return `rgb(${r}, ${g}, ${b})`;
-}
-
-/* Blue is where you have been, orange is where you are going. */
-const MAP_COLORS = { land: "#f7f5ef", around: "#edebe3", border: "#d5d2c7", shore: "#d8f0f7", shoreNear: "#e6f7fb", few: "#8dbfde", many: "#0a4a78", planned: "#f37321", selected: "#0a2f4c", hover: "#5b9cc6", hoverPlanned: "#f9b384", touch: "#e6e3d8" };
-/* What was not chosen steps back into the ground. */
-const quietColor = color => { const from = color.startsWith("#") ? hexToRgb(color) : (([r, g, b]) => ({ r, g, b }))(color.match(/\d+/g).map(Number)), to = hexToRgb(MAP_COLORS.land); return `rgb(${["r", "g", "b"].map(part => Math.round(from[part] * .35 + to[part] * .65)).join(", ")})`; };
-function getIntensityColor(value, max, palette = "country") {
-  const safeMax = Math.max(max || 1, 1);
-  const ratio = clamp(value / safeMax, 0, 1);
-  return mixHexColors(MAP_COLORS.few, MAP_COLORS.many, Math.pow(ratio, 0.6));
-}
-
-function getCountryLabelPt(key, fallback = "", iso2 = "") {
-  const fallbackText = cleanTextValue(fallback || key);
-  const fallbackKey = normalizeLookupKey(fallbackText);
-  const normalizedKey = normalizeLookupKey(key);
-  const mapped = COUNTRY_LABELS_PT[normalizedKey] || COUNTRY_LABEL_OVERRIDES_PT[normalizedKey] || COUNTRY_LABEL_OVERRIDES_PT[fallbackKey];
-  if (mapped) return mapped;
-  const code = String(iso2 || "").trim().toUpperCase();
-  if (/^[A-Z]{2}$/.test(code) && countryDisplayNamesPt) {
-    try {
-      const displayName = countryDisplayNamesPt.of(code);
-      if (displayName && displayName !== code) return displayName;
-    } catch (error) {}
-  }
-  return normalizeCountryValue(fallbackText || key);
-}
-
-function getGeoFeatureCountryLabelPt(feature, key) {
-  const props = feature?.properties || {};
-  return getCountryLabelPt(key, props.name || key, props.iso2 || "");
-}
-
-function isMapFeatureSelected(kind, key) {
-  return state.selectedMapFeature?.kind === kind && state.selectedMapFeature?.key === key;
-}
-
-function hasMapSelection(kind) {
-  return state.selectedMapFeature?.kind === kind;
-}
-
-function setSelectedMapFeature(kind, key) {
-  state.selectedMapFeature = { kind, key };
-}
-
-function focusMapSelection(kind, key) {
-  setSelectedMapFeature(kind, key);
+function choosePlace(key) {
+  state.mapPlace = key;
   // A city is a small dot: the map goes to it.
-  renderMapLayer(kind !== "city");
+  renderMapLayer(state.mapDetail !== "cities");
   MapLook.chosen();
 }
-
-function clearMapSelection() {
-  if (!state.selectedMapFeature) return;
-  const { kind } = state.selectedMapFeature;
-  state.selectedMapFeature = null;
-  renderMapLayer(kind !== "city");
+function clearPlace() {
+  if (!state.mapPlace) return;
+  state.mapPlace = "";
+  renderMapLayer(state.mapDetail !== "cities");
 }
 
-function buildMapCollections() {
-  const countries = new Map();
-  const regions = new Map();
-  const cities = new Map();
+let mapFiles = null;
+function loadMapFiles() {
+  mapFiles ??= Promise.all([sharedFile("geo/world-countries.geojson"), sharedFile("geo/brazil-states.geojson")])
+    .then(([world, brazil]) => { state.geoData = { countries: world, states: brazil }; state.mapProblem = false; })
+    .catch(() => { mapFiles = null; state.mapProblem = true; })
+    .then(() => renderMapLayer());
+}
+/* The same place has the same key in the moments and in the drawing. */
+const countryKey = country => countryIso(country) || cityKey(country);
+const shapeKey = ({ properties: { sigla, iso2, name } }) => sigla || (/^[A-Z]{2}$/.test(iso2) ? iso2 : iso2 === "CN-TW" ? "TW" : cityKey(name));
 
-  state.trips.slice().reverse().forEach(trip => {
-    const countryKey = getGeoCountryKey(trip.country);
-    if (!countries.has(countryKey)) countries.set(countryKey, { label: trip.country, trips: [] });
-    countries.get(countryKey).trips.push(trip);
-
-    if (isBrazilCountry(trip.country) && (trip.region || trip.uf)) {
-      const regionKey = normalizeLookupKey(trip.region || trip.uf);
-      if (!regions.has(regionKey)) regions.set(regionKey, { label: trip.region || trip.uf, trips: [] });
-      regions.get(regionKey).trips.push(trip);
-    }
-
-    if (trip.city) {
-      const cityKey = `${getGeoCountryKey(trip.country)}|${normalizeLookupKey(trip.region || trip.uf)}|${normalizeLookupKey(trip.city)}`;
-      if (!cities.has(cityKey)) {
-        cities.set(cityKey, {
-          label: formatLocationLabel(trip) || trip.city,
-          city: trip.city,
-          region: trip.region || trip.uf,
-          country: trip.country,
-          trips: []
-        });
-      }
-      cities.get(cityKey).trips.push(trip);
-    }
-  });
-
-  // Passing through counts as having been there, but never adds to the moments of a place.
-  [countries, regions, cities].forEach(map => map.forEach(item => {
-    const groups = getJourneyGroups(item.trips), stayed = groups.filter(group => group.trips.some(row => !row.connection));
-    item.connection = !stayed.length;
-    item.trips = stayed.length ? stayed : groups;
+/* Everywhere a moment has been or will be, in the three levels of the map. Passing through counts as having been there,
+   but never adds to the moments of a place. */
+function buildPlaces() {
+  const places = { countries: new Map(), states: new Map(), cities: new Map() };
+  Journeys.records().filter(journey => journey.status !== "cancelada").sort(newestFirst).forEach(journey => journey.locations.forEach(stop => {
+    const add = (level, key, label) => {
+      if (!places[level].has(key)) places[level].set(key, { key, label, lat: null, lng: null, stays: new Set(), passes: new Set(), plans: new Set(), days: 0 });
+      const item = places[level].get(key);
+      if (item.lat === null) Object.assign(item, { lat: stop.lat, lng: stop.lng });
+      if (journey.status === "planejada") { item.plans.add(journey); return; }
+      (stop.connection ? item.passes : item.stays).add(journey);
+      item.days += TravelHubModel.destinationDays(journey, stop) || 0;
+    };
+    add("countries", countryKey(stop.country), stop.country);
+    if (isBrazilCountry(stop.country)) add("states", stop.region, stop.region);
+    add("cities", `${countryKey(stop.country)}|${cityKey(stop.region)}|${cityKey(stop.city)}`, placeLabel(stop));
   }));
-  return { countries, regions, cities };
-}
-
-function buildPlannedCoverageCollections() {
-  const countries = new Map();
-  const regions = new Map();
-  const cities = new Map();
-  const plans = state.plans.filter(plan => plan.status === "planejado" && !!getMapCoordinates(plan));
-  const addPlan = (map, key, item, plan) => {
-    if (!map.has(key)) map.set(key, { ...item, plans: [] });
-    if (!map.get(key).plans.includes(plan)) map.get(key).plans.push(plan);
-  };
-
-  plans.forEach(plan => (plan.locations?.length ? plan.locations : [plan]).forEach(stop => {
-    const country = normalizeCountryValue(stop.country || "Brasil");
-    const countryKey = getGeoCountryKey(country), region = stop.region || stop.uf;
-    addPlan(countries, countryKey, { label: country }, plan);
-    if (isBrazilCountry(country) && region) addPlan(regions, normalizeLookupKey(region), { label: region }, plan);
-    if (stop.city) addPlan(cities, `${countryKey}|${normalizeLookupKey(region)}|${normalizeLookupKey(stop.city)}`, {
-      label: formatLocationLabel(stop) || stop.city, city: stop.city, region, country, lat: stop.lat, lng: stop.lng
-    }, plan);
+  // A whole trip in one country has all its days there, even when nobody said the days of each city.
+  places.countries.forEach(item => { item.days = [...item.stays, ...item.passes].reduce((sum, journey) => sum + (journey.locations.every(stop => countryKey(stop.country) === item.key) ? TravelHubModel.travelDays(journey) : journey.locations.filter(stop => countryKey(stop.country) === item.key).reduce((days, stop) => days + (TravelHubModel.destinationDays(journey, stop) || 0), 0)), 0); });
+  Object.values(places).forEach(level => level.forEach(item => {
+    item.connection = !item.stays.size && item.passes.size > 0;
+    item.trips = [...(item.stays.size ? item.stays : item.passes)]; item.plans = [...item.plans];
   }));
-
-  return { countries, regions, cities, plans };
-}
-
-function getUpcomingPlans(limit) {
-  const today = Journeys.today();
-  return state.plans
-    .filter(plan => plan.status === "planejado")
-    .filter(plan => {
-      const referenceDate = plan.endDate || plan.startDate || "";
-      return !referenceDate || referenceDate >= today;
-    })
-    .sort((a, b) => {
-      const aDate = a.startDate || a.endDate || "9999-12-31";
-      const bDate = b.startDate || b.endDate || "9999-12-31";
-      if (aDate !== bDate) return aDate.localeCompare(bDate);
-      return (a.destination || "").localeCompare(b.destination || "", "pt");
-    })
-    .slice(0, limit || 5);
-}
-
-function getMapCoordinates(entity) {
-  if (Number.isFinite(entity?.lat) && Number.isFinite(entity?.lng)) {
-    return { lat: entity.lat, lng: entity.lng };
-  }
-
-  const region = normalizeRegionValue(entity?.region || entity?.uf, entity?.country || "Brasil");
-  const countryKey = normalizeLookupKey(entity?.country || "Brasil");
-  const centroid = isBrazilCountry(entity?.country || "Brasil")
-    ? UF_CENTROIDS[region]
-    : COUNTRY_CENTROIDS[countryKey];
-  if (!centroid) return null;
-
-  const seed = String(entity?.city || entity?.destination || entity?.name || region || entity?.country || "travelhub");
-  let hash = 0;
-  for (let index = 0; index < seed.length; index++) {
-    hash = ((hash << 5) - hash) + seed.charCodeAt(index);
-    hash |= 0;
-  }
-
-  const latOffset = (((hash & 255) / 255) - 0.5) * 1.15;
-  const lngOffset = ((((hash >> 8) & 255) / 255) - 0.5) * 1.35;
-  return { lat: centroid[0] + latOffset, lng: centroid[1] + lngOffset };
-}
-
-function getSelectedMapFeatureData(collections, plannedCollections = buildPlannedCoverageCollections()) {
-  if (!state.selectedMapFeature) return null;
-  const { kind, key } = state.selectedMapFeature;
-  if (kind === "country") {
-    const item = collections.countries.get(key);
-    const plannedItem = plannedCollections.countries.get(key);
-    const worldFeature = state.geoData.world?.features?.find(feature => getWorldFeatureKey(feature) === key) || null;
-    const label = item?.label || plannedItem?.label || getGeoFeatureCountryLabelPt(worldFeature, key);
-    const trips = item?.trips || [];
-    return {
-      kind,
-      key,
-      title: label,
-      subtitle: "Território",
-      modalTitle: `Viagens em ${label}`,
-      modalSubtitle: "País visitado",
-      trips,
-      plans: plannedItem?.plans || []
-    };
-  }
-  if (kind === "region") {
-    const item = collections.regions.get(key);
-    const plannedItem = plannedCollections.regions.get(key);
-    if (!item && !plannedItem) return null;
-    const label = item?.label || plannedItem?.label || key.toUpperCase();
-    return {
-      kind,
-      key,
-      title: label,
-      subtitle: "UF",
-      modalTitle: `Viagens em ${label}`,
-      modalSubtitle: "UF brasileira visitada",
-      trips: item?.trips || [],
-      plans: plannedItem?.plans || []
-    };
-  }
-  if (kind === "city") {
-    const item = collections.cities.get(key);
-    const plannedItem = plannedCollections.cities.get(key);
-    if (!item && !plannedItem) return null;
-    const label = item?.label || plannedItem?.label || plannedItem?.city || "Cidade";
-    return {
-      kind,
-      key,
-      title: label,
-      subtitle: "Cidade",
-      modalTitle: `Viagens em ${label}`,
-      modalSubtitle: "Cidade visitada",
-      trips: item?.trips || [],
-      plans: plannedItem?.plans || []
-    };
-  }
-  return null;
+  return places;
 }
 
 /* The world has no end sideways; above and below there is only sea. In UFs the map stays around Brazil. */
@@ -839,6 +207,8 @@ function limitMap() {
 function updateMapViewport(points) {
   if (!state.map || !points.length) return;
   const fit = () => {
+    // The page may have changed before the second framing.
+    if (!state.map.getContainer().offsetWidth) return;
     const bounds = L.latLngBounds(points.map(point => [point.lat, point.lng]));
     if (bounds.isValid()) {
       state.map.invalidateSize();
@@ -861,79 +231,13 @@ function updateMapViewport(points) {
   state.mapFitTimer = setTimeout(fit, 120);
 }
 
-function buildLocationDraft(location = {}) {
-  const country = normalizeCountryValue(location.country || "Brasil");
-  const region = normalizeRegionValue(location.region || location.uf || "", country);
-  return {
-    country,
-    region,
-    uf: isBrazilCountry(country) ? region : "",
-    city: cleanTextValue(location.city || ""),
-    destinationDays: normalizeDestinationDays(location.destinationDays),
-    hasConfirmedCoords: !!location.hasConfirmedCoords,
-    lat: TravelHubModel.number(location.lat),
-    lng: TravelHubModel.number(location.lng),
-    stopId: location.stopId || location.id,
-    stopStart: location.stopStart || location.startDate || "",
-    stopEnd: location.stopEnd || location.endDate || "",
-    stopDateOverride: location.stopDateOverride === true,
-    connection: location.connection === true,
-    stopMetadata: location.stopMetadata
-  };
-}
-
-function normalizeDestinationDays(value) {
-  const parsed = safeParseFloat(value);
-  return Number.isFinite(parsed) && parsed > 0 ? Math.max(1, Math.round(parsed)) : null;
-}
-
-function switchView(view) {
-  if (view === "editor") { Journeys.open(); return; }
-  if (Journeys.isEditing() && view !== "journey-editor" && !Journeys.closeEditor()) return;
-  if (state.activeView !== "journey-editor") Pages.leave();
-  state.activeView = view;
-  document.querySelectorAll(".view").forEach(element => element.classList.toggle("active", element.id === `view-${view}`));
-  document.querySelectorAll(".nav-item").forEach(button => {
-    const active = button.dataset.view === view;
-    button.classList.toggle("active", active);
-    if (active) button.setAttribute("aria-current", "page"); else button.removeAttribute("aria-current");
-  });
-  document.querySelector(".content").scrollTop = 0;
-  document.body.classList.toggle("journey-editor-open", view === "journey-editor");
-  document.body.classList.toggle("trip-open", view === "trip");
-  Pages.arrive(view, view === "trip" ? Journeys.current() : ["profile", "person"].includes(view) ? Social.viewId(view) : view === "retro" ? Retro.current() : "");
-  document.getElementById("account-button").classList.toggle("active", view === "profile" || view === "person");
-  document.getElementById("notices-button").classList.toggle("active", view === "notices");
-  if (view === "calendar") Calendar.open();
-  if (view === "map") {
-    MapLook.open();
-    setTimeout(() => {
-      initMap();
-      if (state.map) {
-        state.map.invalidateSize();
-        renderMapLayer();
-      }
-    }, 240);
-  }
-}
-
-function renderAll() {
-  renderHome();
+function openMap() {
+  if (!window.L) return;
+  if (!state.geoData) loadMapFiles();
+  if (state.map) state.map.invalidateSize(); else createMap();
   renderMapLayer();
-  refreshIcons();
 }
-
-function initMap() {
-  if (!window.L || !document.getElementById("map")) {
-    state.errors.geo = "Mapa parcial: a biblioteca do mapa não carregou agora.";
-      return;
-  }
-  ensureMapGeoData();
-  if (state.map) {
-    state.map.invalidateSize();
-    renderMapLayer();
-    return;
-  }
+function createMap() {
   state.map = L.map("map", {
     zoomControl: false, minZoom: 1, zoomSnap: 0.25, worldCopyJump: true, inertia: false, scrollWheelZoom: true, wheelPxPerZoomLevel: 120,
     renderer: L.canvas({ padding: 0.5 }), attributionControl: true }).setView([-15.5, -52], 3);
@@ -951,7 +255,7 @@ function initMap() {
   scale.onAdd = () => Object.assign(document.createElement("div"), { id: "map-scale", className: "map-scale" });
   scale.addTo(state.map);
   state.map.on("click", () => {
-    clearMapSelection();
+    clearPlace();
   });
   // One label at a time, and none after the pointer leaves the map.
   let shownLabel = null;
@@ -979,7 +283,6 @@ function initMap() {
     if (points && now.x && (Math.abs(now.x - size.x) > 24 || Math.abs(now.y - size.y) > 130)) { state.mapFitted.size = now; MapLook.open(); updateMapViewport(points); }
   });
   MapLook.ground(state.map);
-  renderMapLayer();
 }
 
 /* Where you are going is a star of four points. Over a city already visited it stands on the corner, so the number is still read. */
@@ -1006,471 +309,93 @@ function mapScaleMarkup(max) {
   const scale = ticks.length ? `<b>Momentos</b><div class="scale"><i style="background:linear-gradient(to top, ${steps.join(", ")})"></i><ol>${ticks.map(tick => `<li style="bottom:${(tick - 1) / (max - 1) * 100}%">${tick}</li>`).join("")}</ol></div>` : '<span><i class="many"></i>Já fui</span>';
   return `${scale}<span><i class="planned"></i>Vou</span>`;
 }
-function createAtlasMarkerIcon(label, variant, size) {
-  const safeLabel = label ? escapeHtml(String(label)) : "";
-  const compact = !!state.map && state.map.getZoom() <= 3;
-  return L.divIcon({
-    className: `atlas-marker-icon ${variant || "city"} ${compact ? "compact" : ""}`.trim(),
-    html: `<span class="atlas-marker-dot">${safeLabel}</span>`,
-    iconSize: [size, size],
-    iconAnchor: [size / 2, size / 2]
-  });
+function createDotIcon(label, connection, weight, max) {
+  const compact = state.map.getZoom() <= 3, part = weight / max;
+  const size = weight < 2 ? compact ? 12 : 16 : Math.round(compact ? 14 + part * 10 : 24 + part * 14);
+  return L.divIcon({ className: `atlas-marker-icon city${connection ? " via" : ""}${compact ? " compact" : ""}`, html: `<span class="atlas-marker-dot">${label}</span>`, iconSize: [size, size], iconAnchor: [size / 2, size / 2] });
 }
+const placeCount = item => !item ? "" : [item.connection ? "só conexão" : item.trips.length ? plural(item.trips.length, "momento", "momentos") : "", item.plans.length ? plural(item.plans.length, "planejado", "planejados") : ""].filter(Boolean).map(text => `<br>${text}`).join("");
+const mostTrips = items => Math.max(...[...items.values()].map(item => item.trips.length), 1);
 
-function getAtlasMarkerSize(weight, maxWeight, mode = "city") {
-  const zoom = state.map?.getZoom?.() || 4;
-  const compact = zoom <= 3;
-  if (weight < 2) return compact ? 12 : 16;
-  const ratio = maxWeight ? weight / maxWeight : 1;
-  return compact ? Math.round(14 + ratio * 10) : Math.round(24 + ratio * 14);
-}
+function renderMapLayer(keepView = false) {
+  const { map, mapDetail: level, mapPlace: chosen } = state;
+  // Hidden, the map has no size, and framing it would break it. Opening the page draws it again.
+  if (!map || state.activeView !== "map") return;
+  state.mapLayer?.remove();
+  MapLook.level(map);
+  const shown = state.mapLayer = L.layerGroup(), ground = L.layerGroup(), dots = L.layerGroup(), stars = L.layerGroup();
+  const places = buildPlaces(), max = mostTrips(places[level]), cityMode = level === "cities", names = [], frame = [];
+  const byTurn = turn => ({ smoothFactor: .5, coordsToLatLng: ([lng, lat]) => L.latLng(lat, lng + turn), renderer: state.mapRenderer, pane: "coveragePane" });
 
-function renderMapLayer(preserveViewport = false) {
-  if (!state.map) return;
-  if (state.mapLayer) state.map.removeLayer(state.mapLayer);
-  state.mapLayer = L.layerGroup();
-  MapLook.level(state.map);
-  const names = [];
-
-  const cityMode = state.mapDetail === "cities";
-  const collections = buildMapCollections();
-  const plannedCollections = buildPlannedCoverageCollections();
-  const viewportPoints = [];
-  const maxCountryTrips = Math.max(...[...collections.countries.values()].map(item => item.trips.length), 1);
-  const maxRegionTrips = Math.max(...[...collections.regions.values()].map(item => item.trips.length), 1);
-  const hasBrazilStateLayer = !!state.geoData.brazil?.features?.length;
-  const brazilChoroplethActive = hasBrazilStateLayer && state.mapDetail !== "countries";
-
-  const turned = turn => coords => L.latLng(coords[1], coords[0] + turn);
-  const baseLayer = L.layerGroup();
-  const cityMarkerLayer = L.layerGroup();
-  const planLayer = L.layerGroup();
-
-  const dimCity = key => hasMapSelection("city") && !isMapFeatureSelected("city", key) ? 0.35 : 1;
-  const draw = turns => {
-  try {
-    if (state.geoData.world?.features?.length) {
-      turns.forEach(turn => {
-      const worldLayer = L.geoJSON(state.geoData.world, { smoothFactor: .5,
-        coordsToLatLng: turned(turn), renderer: state.mapRenderer,
-        pane: "coveragePane",
-        style: feature => {
-          const key = getWorldFeatureKey(feature);
-          const item = collections.countries.get(key);
-          const plannedItem = plannedCollections.countries.get(key);
-          const tripsCount = item?.trips.length || 0;
-          const visited = tripsCount > 0;
-          const plannedCount = plannedItem?.plans.length || 0;
-          const hasPlanned = plannedCount > 0;
-          const isFirstPlanned = hasPlanned && !visited && !cityMode;
-          const isBrazil = key === "brazil";
-          const highlightBrazilShape = isBrazil && brazilChoroplethActive;
-          const selected = isMapFeatureSelected("country", key);
-          const dimmed = hasMapSelection("country") && !selected;
-          const fillColor = isFirstPlanned
-                ? MAP_COLORS.planned
-                : highlightBrazilShape
-                  ? MAP_COLORS.land
-                  : (visited ? (cityMode ? MAP_COLORS.land : getIntensityColor(tripsCount, maxCountryTrips, "country")) : MAP_COLORS.land);
-          return {
-            color: selected ? MAP_COLORS.selected : !cityMode && (visited || hasPlanned) ? "#ffffff" : MAP_COLORS.border,
-            weight: selected ? 2 : 1,
-            fillColor: dimmed && (visited || hasPlanned) ? quietColor(fillColor) : fillColor,
-            fillOpacity: 1,
-            opacity: 1,
-            dashArray: null
-          };
-        },
-        onEachFeature: (feature, layer) => {
-          const key = getWorldFeatureKey(feature);
-          const item = collections.countries.get(key);
-          const tripsCount = item?.trips.length || 0;
-          const visited = tripsCount > 0;
-          const plannedCount = plannedCollections.countries.get(key)?.plans.length || 0;
-          const hasPlanned = plannedCount > 0;
-          const paint = on => {
-            if (on) layer.setStyle({ fillColor: cityMode || !(visited || hasPlanned) ? MAP_COLORS.touch : visited ? MAP_COLORS.hover : MAP_COLORS.hoverPlanned });
-            else worldLayer?.resetStyle(layer);
-          };
-          const label = visited ? getCountryLabelPt(key, item.label || feature.properties?.name || "País", feature.properties?.iso2 || "") : getGeoFeatureCountryLabelPt(feature, key);
-          layer.bindTooltip(
-            visited || hasPlanned
-              ? `<b>${escapeHtml(label)}</b><br>${(tripsCount ? item?.connection ? "só conexão" : formatCountLabel(getJourneyCount(item?.trips || []), "momento", "momentos") : "")}${hasPlanned ? `${tripsCount ? "<br>" : ""}${formatCountLabel(plannedCount, "planejado", "planejados")}` : ""}`
-              : `<b>${escapeHtml(label)}</b>`,
-            { sticky: true }
-          );
-          if (!cityMode && (visited || hasPlanned)) {
-            layer.on("click", event => {
-              L.DomEvent.stopPropagation(event);
-              focusMapSelection("country", key);
-            });
-          }
-          layer.on("mouseover", () => { paint(true); if (!cityMode) MapLook.light(key); });
-          layer.on("mouseout", () => { paint(false); if (!cityMode) MapLook.light(); });
-          if (visited || hasPlanned) {
-            if (state.mapDetail === "countries" && !turn) {
-              names.push({ kind: "country", key, name: label, count: item?.connection ? "" : tripsCount, soon: !visited, paint, weight: tripsCount, ...middleOf(feature) });
-              // The main land of a country fits; far islands and Alaska do not pull the map.
-              viewportPoints.push(...middleOf(feature).corners);
-            }
-          }
-        }
-      });
-      // Each level shows only itself: the states are Brazil alone.
-      if (state.mapDetail !== "states") worldLayer.addTo(baseLayer);
-      });
-
-      if (brazilChoroplethActive && cityMode) {
-        const brazilFrame = {
-          type: "FeatureCollection",
-          features: state.geoData.world.features.filter(feature => getWorldFeatureKey(feature) === "brazil")
-        };
-        turns.forEach(turn => L.geoJSON(brazilFrame, { smoothFactor: .5,
-          coordsToLatLng: turned(turn), renderer: state.mapRenderer,
-          pane: "coveragePane",
-          style: {
-            color: "#b9b5a7",
-            weight: 1.6,
-            fillOpacity: 0,
-            opacity: 1
-          }
-        }).addTo(baseLayer));
+  /* Countries or UFs. They have colours only in their own level; under the cities they are plain ground. */
+  function drawShapes(kind, turn) {
+    const own = kind === level, layer = L.geoJSON(state.geoData[kind], { ...byTurn(turn),
+      style(feature) {
+        const key = shapeKey(feature), item = own && places[kind].get(key), selected = own && key === chosen;
+        const fill = !item ? MAP_COLORS.land : item.trips.length ? getIntensityColor(item.trips.length, max) : MAP_COLORS.planned;
+        return { color: selected ? MAP_COLORS.selected : item ? "#ffffff" : MAP_COLORS.border, weight: selected ? 2 : 1, fillColor: item && chosen && !selected ? quietColor(fill) : fill, fillOpacity: 1, opacity: 1 };
+      },
+      onEachFeature(feature, shape) {
+        const key = shapeKey(feature), item = places[kind].get(key), label = kind === "states" ? stateName(key) : countryName(key) || TERRITORIES[feature.properties.name] || feature.properties.name;
+        const paint = on => on ? shape.setStyle({ fillColor: !own || !item ? MAP_COLORS.touch : item.trips.length ? MAP_COLORS.hover : MAP_COLORS.hoverPlanned }) : layer.resetStyle(shape);
+        shape.bindTooltip(`<b>${escapeHtml(label)}</b>${placeCount(item)}`, { sticky: true });
+        shape.on("mouseover", () => { paint(true); if (own) MapLook.light(key); });
+        shape.on("mouseout", () => { paint(false); if (own) MapLook.light(); });
+        if (!own) return;
+        if (kind === "states") frame.push(shape.getBounds().getSouthWest(), shape.getBounds().getNorthEast());
+        if (!item) return;
+        shape.on("click", event => { L.DomEvent.stopPropagation(event); choosePlace(key); });
+        if (turn) return;
+        const middle = middleOf(feature), weight = item.trips.length;
+        names.push({ key, name: kind === "states" ? key : label, count: item.connection ? "" : weight, soon: !weight, paint, weight, ...middle });
+        // The main land of a country fits; far islands and Alaska do not pull the map.
+        if (kind === "countries") frame.push(...middle.corners);
       }
-    }
-  } catch (error) {
-    state.errors.geo = "A camada de países não renderizou, mas as cidades continuam disponíveis.";
+    }).addTo(ground);
   }
-
-  try {
-    if (hasBrazilStateLayer && state.mapDetail !== "countries") turns.forEach(turn => {
-      let brazilLayer;
-      brazilLayer = L.geoJSON(state.geoData.brazil, { smoothFactor: .5,
-        coordsToLatLng: turned(turn), renderer: state.mapRenderer,
-        pane: "coveragePane",
-        style: feature => {
-          const key = getBrazilFeatureKey(feature);
-          const item = collections.regions.get(key);
-          const plannedItem = plannedCollections.regions.get(key);
-          const tripsCount = item?.trips.length || 0;
-          const visited = tripsCount > 0;
-          const plannedCount = plannedItem?.plans.length || 0;
-          const hasPlanned = plannedCount > 0;
-          const isFirstPlanned = hasPlanned && !visited && !cityMode;
-          const selected = isMapFeatureSelected("region", key);
-          const dimmed = hasMapSelection("region") && !selected;
-          const fillColor = isFirstPlanned
-                ? MAP_COLORS.planned
-                : (visited ? (cityMode ? MAP_COLORS.land : getIntensityColor(tripsCount, maxRegionTrips, "state")) : MAP_COLORS.land);
-          return {
-            stroke: true,
-            color: selected ? MAP_COLORS.selected : !cityMode && (visited || hasPlanned) ? "#ffffff" : MAP_COLORS.border,
-            weight: selected ? 2 : 1,
-            fillColor: dimmed && (visited || hasPlanned) ? quietColor(fillColor) : fillColor,
-            fillOpacity: 1,
-            opacity: 1,
-            dashArray: null
-          };
-        },
-        onEachFeature: (feature, layer) => {
-          const key = getBrazilFeatureKey(feature);
-          const item = collections.regions.get(key);
-          const tripsCount = item?.trips.length || 0;
-          const plannedCount = plannedCollections.regions.get(key)?.plans.length || 0;
-          const hasPlanned = plannedCount > 0;
-          const paint = on => {
-            if (on) layer.setStyle({ fillColor: cityMode || !(tripsCount || hasPlanned) ? MAP_COLORS.touch : tripsCount ? MAP_COLORS.hover : MAP_COLORS.hoverPlanned });
-            else brazilLayer?.resetStyle(layer);
-          };
-          const regionLabel = item?.label || feature.properties?.name || feature.properties?.sigla || "UF";
-          if (state.mapDetail === "states") {
-            const bounds = layer.getBounds();
-            if (bounds.isValid()) viewportPoints.push(bounds.getSouthWest(), bounds.getNorthEast());
-            if (tripsCount || hasPlanned) names.push({ kind: "region", key, name: feature.properties?.sigla || regionLabel, count: item?.connection ? "" : tripsCount, soon: !tripsCount, paint, weight: tripsCount, ...middleOf(feature) });
-          }
-          layer.bindTooltip(
-            tripsCount || hasPlanned
-              ? `<b>${escapeHtml(stateName(regionLabel))}</b><br>${(tripsCount ? item?.connection ? "só conexão" : formatCountLabel(getJourneyCount(item?.trips || []), "momento", "momentos") : "")}${hasPlanned ? `${tripsCount ? "<br>" : ""}${formatCountLabel(plannedCount, "planejado", "planejados")}` : ""}`
-              : `<b>${escapeHtml(stateName(regionLabel))}</b>`,
-            { sticky: true }
-          );
-          layer.on("mouseover", () => { paint(true); if (!cityMode) MapLook.light(key); });
-          layer.on("mouseout", () => { paint(false); if (!cityMode) MapLook.light(); });
-          if (!cityMode && (tripsCount || hasPlanned)) {
-            layer.on("click", event => {
-              L.DomEvent.stopPropagation(event);
-              focusMapSelection("region", key);
-            });
-          }
-        }
-      });
-      brazilLayer.addTo(baseLayer);
+  function drawCities(turn) {
+    places.cities.forEach((item, key) => {
+      if (item.lat === null) return;
+      const been = item.trips.length, name = item.label.split(",")[0], options = { pane: "cityPane", title: item.label, opacity: chosen && chosen !== key ? 0.35 : 1 };
+      const put = (icon, more, choose, group) => L.marker([item.lat, item.lng + turn], { ...options, ...more, icon }).bindTooltip(`<b>${escapeHtml(item.label)}</b>${more.text}`)
+        .on("click", choose).on("mouseover", () => MapLook.light(key)).on("mouseout", () => MapLook.light()).addTo(group);
+      const choose = () => !been && item.plans.length === 1 ? Journeys.detail(item.plans[0].id) : choosePlace(key);
+      let dot, r = 11;
+      if (been) {
+        const icon = createDotIcon(been > 1 && !item.connection ? been : "", item.connection, been, max);
+        r = icon.options.iconSize[0] / 2;
+        dot = put(icon, { zIndexOffset: -20 * r, text: `<br>${item.connection ? "só conexão" : plural(been, "momento", "momentos")}` }, choose, dots);
+      }
+      if (item.plans.length) put(createStarIcon(been), { text: `<br>${escapeHtml(item.plans.map(plan => plan.name).join(", "))}` }, choose, stars);
+      if (turn) return;
+      frame.push(item);
+      names.push({ key, name, count: "", going: !been, weight: been || 1, r, dot, choose, lat: item.lat, lng: item.lng });
     });
-  } catch (error) {
-    state.errors.geo = "A camada de UFs não renderizou, mas as cidades continuam disponíveis.";
   }
-
-  if (cityMode) {
-      const cityGroups = Array.from(collections.cities.entries()).map(([key, item]) => ({ ...item, key }));
-      const maxCity = Math.max(...cityGroups.map(group => group.trips.length), 1);
-      cityGroups.forEach(group => {
-        const seedTrip = group.trips.find(trip => Number.isFinite(trip.lat) && Number.isFinite(trip.lng)) || group.trips[0] || group;
-        const coords = getMapCoordinates(seedTrip || group);
-        if (!coords) return;
-        viewportPoints.push(coords);
-        const markerSize = getAtlasMarkerSize(group.trips.length, maxCity, "city");
-        turns.forEach(turn => {
-          const dot = L.marker([coords.lat, coords.lng + turn], {
-          pane: "cityPane",
-          title: group.label,
-          zIndexOffset: -10 * markerSize,
-          opacity: dimCity(group.key),
-          icon: createAtlasMarkerIcon(group.trips.length > 1 && !group.connection ? group.trips.length : "", group.connection ? "city via" : "city", markerSize)
-        }).bindTooltip(`<b>${escapeHtml(group.label)}</b><br>${group.connection ? "só conexão" : formatCountLabel(getJourneyCount(group.trips), "momento", "momentos")}`)
-          .on("click", () => focusMapSelection("city", group.key))
-          .on("mouseover", () => MapLook.light(group.key)).on("mouseout", () => MapLook.light())
-          .addTo(cityMarkerLayer);
-          if (!turn) names.push({ kind: "city", key: group.key, name: group.label.split(",")[0], count: "", weight: group.trips.length, r: markerSize / 2, dot, ...coords });
-        });
-      });
+  function draw(turn) {
+    if (state.geoData && level !== "states") drawShapes("countries", turn);
+    if (state.geoData && cityMode) L.geoJSON(state.geoData.countries.features.filter(feature => shapeKey(feature) === "BR"), { ...byTurn(turn), style: { color: "#b9b5a7", weight: 1.6, fillOpacity: 0, opacity: 1 } }).addTo(ground);
+    if (state.geoData && level !== "countries") drawShapes("states", turn);
+    if (cityMode) drawCities(turn);
   }
+  draw(0);
+  [ground, dots, stars].forEach(layer => layer.addTo(shown));
+  shown.addTo(map);
+  // The same world once more on each side, so it never ends. It comes after the first paint, to open fast.
+  if (level !== "states") setTimeout(() => { if (state.mapLayer === shown) { draw(-360); draw(360); } }, 120);
 
-  if (cityMode) {
-      plannedCollections.cities.forEach((item, key) => {
-        const coords = getMapCoordinates(item);
-        if (!coords) return;
-        viewportPoints.push(coords);
-        const choose = () => item.plans.length === 1 && !collections.cities.has(key) ? Journeys.detail(item.plans[0].id) : focusMapSelection("city", key);
-        if (!collections.cities.has(key) && turns.includes(0)) names.push({ kind: "city", key, name: item.label.split(",")[0], count: "", going: true, weight: 1, r: 11, choose, ...coords });
-        turns.forEach(turn => L.marker([coords.lat, coords.lng + turn], {
-          pane: "cityPane",
-          title: item.label,
-          opacity: dimCity(key),
-          icon: createStarIcon(collections.cities.has(key))
-        }).bindTooltip(`<b>${escapeHtml(item.label)}</b><br>${escapeHtml(item.plans.map(plan => plan.name).join(", "))}`)
-          .on("click", choose)
-          .on("mouseover", () => MapLook.light(key)).on("mouseout", () => MapLook.light())
-          .addTo(planLayer));
-      });
-  }
-  };
-  draw([0]);
-
-  renderCoverageSidebar(collections);
+  renderCoverageSidebar(places);
   // UFs and countries have a scale over the map; cities have their symbols under it.
-  const legend = document.getElementById("map-legend"), scale = document.getElementById("map-scale");
+  const legend = document.getElementById("map-legend"), scale = document.getElementById("map-scale"), problem = document.getElementById("map-side-copy");
   legend.hidden = !cityMode;
   scale.hidden = cityMode;
-  if (cityMode) legend.innerHTML = `<span><i class="many round"></i>Já fui</span>${[...collections.cities.values()].some(city => city.connection) ? '<span><i class="via"></i>Só conexão</span>' : ''}<span class="star">${STAR}Vou</span>`;
-  else scale.innerHTML = mapScaleMarkup(state.mapDetail === "states" ? maxRegionTrips : maxCountryTrips);
-  document.getElementById("map-side-copy").hidden = !state.errors.geo;
-  document.getElementById("map-side-copy").textContent = state.errors.geo ? "Parte do mapa não carregou." : "";
+  if (cityMode) legend.innerHTML = `<span><i class="many round"></i>Já fui</span>${[...places.cities.values()].some(city => city.connection) ? '<span><i class="via"></i>Só conexão</span>' : ""}<span class="star">${STAR}Vou</span>`;
+  else scale.innerHTML = mapScaleMarkup(max);
+  problem.hidden = !state.mapProblem;
+  problem.textContent = state.mapProblem ? "Parte do mapa não carregou." : "";
 
-  baseLayer.addTo(state.mapLayer);
-  if (cityMode) {
-    cityMarkerLayer.addTo(state.mapLayer);
-  }
-  planLayer.addTo(state.mapLayer);
-
-  state.mapLayer.addTo(state.map);
-  // The same world once more on each side, so it never ends. It comes after the first paint, to open fast.
-  const shown = state.mapLayer;
-  if (state.mapDetail !== "states") setTimeout(() => { if (state.mapLayer === shown) draw([-360, 360]); }, 120);
-  const city = state.selectedMapFeature?.kind === "city" && (collections.cities.get(state.selectedMapFeature.key) || plannedCollections.cities.get(state.selectedMapFeature.key));
-  const cityCoords = city && getMapCoordinates(city.trips?.find(trip => Number.isFinite(trip.lat)) || city);
-  MapLook.names(state.map, names.sort((a, b) => isMapFeatureSelected(b.kind, b.key) - isMapFeatureSelected(a.kind, a.key) || b.weight - a.weight).map(item => ({ r: 0, ...item, chosen: isMapFeatureSelected(item.kind, item.key), open: item.choose || (() => focusMapSelection(item.kind, item.key)) })));
+  MapLook.names(map, names.sort((a, b) => (b.key === chosen) - (a.key === chosen) || b.weight - a.weight).map(item => ({ r: 0, open: () => choosePlace(item.key), ...item, chosen: item.key === chosen })));
   MapLook.light();
-  if (!preserveViewport) updateMapViewport(cityCoords ? [cityCoords] : state.mapBrazil ? [{ lat: 5.3, lng: -74 }, { lat: -33.8, lng: -34.8 }] : viewportPoints);
-}
-
-function getDestinationDaysForRows(group, rows, mode) {
-  const journey = Journeys.find(group.journeyId || group.id);
-  if (mode === "countries" && journey && new Set(journey.locations.map(stop => stop.country)).size === 1) return TravelHubModel.travelDays(journey);
-  return rows.reduce((sum, row) => sum + (row.destinationDays ?? 0), 0);
-}
-
-function buildYearlyTravelStats(trips) {
-  const stats = new Map();
-  getJourneyGroups(trips).forEach(group => {
-    const start = normalizeDateValue(group.startDate);
-    const numericYear = Number.parseInt(start ? start.slice(0, 4) : group.year, 10);
-    if (!Number.isInteger(numericYear)) return;
-    if (!stats.has(numericYear)) stats.set(numericYear, { year: numericYear, trips: 0, days: 0 });
-    const item = stats.get(numericYear);
-    item.trips += 1;
-    item.days += getTripTotalDays(group);
-  });
-
-  const years = [...stats.keys()].sort((a, b) => a - b);
-  if (!years.length) return [];
-  for (let year = years[0]; year <= years[years.length - 1]; year += 1) {
-    if (!stats.has(year)) stats.set(year, { year, trips: 0, days: 0 });
-  }
-  return [...stats.values()].sort((a, b) => a.year - b.year);
-}
-
-function resetPlanEditor() {
-  state.formPlanTags = [];
-  state.formPlanArtists = [];
-  state.formPlanCompanions = [];
-  state.formPlanCities = [];
-  state.currentPlanDraftItinerary = null;
-  ["plan-name", "plan-start", "plan-end"].forEach(id => { document.getElementById(id).value = ""; });
-  document.getElementById("plan-message").textContent = "";
-}
-
-function renderItineraryTable(itinerary, editable, startDate, endDate) {
-  const days = itinerary.days.length ? itinerary.days : getDaysBetween(startDate, endDate);
-  if (!days.length && !itinerary.notes) return `<div class="inline-note">Sem roteiro diário cadastrado.</div>`;
-  if (!days.length && itinerary.notes) return `<div class="detail-note-box"><strong>Observação salva</strong><p>${escapeHtml(itinerary.notes)}</p></div>`;
-  if (!editable || window.matchMedia("(max-width: 768px)").matches) {
-    return renderItineraryMobileCards(itinerary, editable, days);
-  }
-
-  let html = `<div class="itinerary-container"><table class="itinerary-table"><thead><tr><th class="itinerary-corner"></th>`;
-  days.forEach(day => {
-    html += `<th class="itinerary-th"><span class="itinerary-day-name">${escapeHtml(formatWeekdayShort(day))}</span><span class="itinerary-day-date">${escapeHtml(formatDayLabel(day))}</span></th>`;
-  });
-  html += `</tr></thead><tbody>`;
-
-  ITINERARY_SLOTS.forEach(slot => {
-    html += `<tr><td class="itinerary-row-label">${slot.label}</td>`;
-    days.forEach((day, index) => {
-      const value = itinerary.slots?.[day]?.[slot.key] || "";
-      if (editable) {
-        html += `<td class="itinerary-td"><textarea class="itinerary-input" id="draft-${slot.key}-${index}" placeholder="Ex: chegada, praia, jantar...">${escapeHtml(value)}</textarea></td>`;
-      } else {
-        html += `<td class="itinerary-td"><div class="itinerary-output ${value ? "" : "empty"}"><span class="itinerary-output-text">${value ? escapeHtml(value) : ""}</span></div></td>`;
-      }
-    });
-    html += `</tr>`;
-  });
-  html += `</tbody></table></div>`;
-  if (itinerary.notes) html += `<div class="inline-note">${escapeHtml(itinerary.notes)}</div>`;
-  return html;
-}
-
-function renderItineraryMobileCards(itinerary, editable, days) {
-  let html = `<div class="itinerary-mobile-list">`;
-  days.forEach((day, index) => {
-    html += `
-      <section class="itinerary-day-card">
-        <div class="itinerary-day-card-header">
-          <span class="itinerary-day-name">${escapeHtml(formatWeekdayShort(day))}</span>
-          <span class="itinerary-day-date">${escapeHtml(formatDayLabel(day))}</span>
-        </div>
-    `;
-    ITINERARY_SLOTS.forEach(slot => {
-      const value = itinerary.slots?.[day]?.[slot.key] || "";
-      html += `<div class="itinerary-mobile-slot"><span class="itinerary-mobile-label">${escapeHtml(slot.label)}</span>`;
-      if (editable) {
-        html += `<textarea class="itinerary-input" id="draft-${slot.key}-${index}" placeholder="Ex: chegada, praia, jantar...">${escapeHtml(value)}</textarea>`;
-      } else {
-        html += `<div class="itinerary-output ${value ? "" : "empty"}"><span class="itinerary-output-text">${value ? escapeHtml(value) : ""}</span></div>`;
-      }
-      html += `</div>`;
-    });
-    html += `</section>`;
-  });
-  html += `</div>`;
-  if (itinerary.notes) html += `<div class="inline-note">${escapeHtml(itinerary.notes)}</div>`;
-  return html;
-}
-
-
-
-
-
-function closeModal() {
-  document.getElementById("trip-modal").classList.remove("open");
-}
-
-
-function createEmptySlots(days) {
-  return days.reduce((acc, day) => {
-    acc[day] = { manha: "", tarde: "", noite: "" };
-    return acc;
-  }, {});
-}
-
-function getTripTotalDays(trip) {
-  const journey = Journeys.find(trip.journeyId || trip.id);
-  return journey ? TravelHubModel.travelDays(journey) : TravelHubModel.days(trip.startDate, trip.endDate).length;
-}
-
-function getDaysBetween(startDate, endDate) {
-  if (!startDate || !endDate) return [];
-  const start = parseDateSafe(startDate);
-  const end = parseDateSafe(endDate);
-  if (!start || !end || end < start) return [];
-  const days = [];
-  const current = new Date(start);
-  while (current <= end) {
-    days.push(current.toISOString().slice(0, 10));
-    current.setDate(current.getDate() + 1);
-  }
-  return days;
-}
-
-function parseDateSafe(value) {
-  if (!value) return null;
-  const normalized = normalizeDateValue(value);
-  if (!normalized) return null;
-  return new Date(`${normalized}T12:00:00`);
-}
-
-function normalizeDateValue(value) {
-  const input = String(value || "").trim();
-  if (!input) return "";
-  if (/^\d{4}-\d{2}-\d{2}/.test(input)) return input.slice(0, 10);
-
-  const ddmmyyyy = input.match(/^(\d{2})\/(\d{2})\/(\d{2,4})$/);
-  if (ddmmyyyy) {
-    let year = ddmmyyyy[3];
-    if (year.length === 2) year = `20${year}`;
-    return `${year}-${ddmmyyyy[2]}-${ddmmyyyy[1]}`;
-  }
-
-  const parsed = new Date(input);
-  if (!Number.isNaN(parsed.getTime())) return parsed.toISOString().slice(0, 10);
-  return "";
-}
-
-function formatDateRange(startDate, endDate) {
-  if (!startDate) return "Datas a definir";
-  if (!endDate || endDate === startDate) return formatDateShort(startDate);
-  const start = formatDateShort(startDate);
-  return `${startDate.slice(0, 4) === endDate.slice(0, 4) ? start.slice(0, 5) : start} a ${formatDateShort(endDate)}`;
-}
-
-function formatDateShort(value) {
-  const normalized = normalizeDateValue(value);
-  if (!normalized) return "Sem data";
-  const [year, month, day] = normalized.split("-");
-  return `${day}/${month}/${year}`;
-}
-
-function formatDayLabel(value) {
-  const normalized = normalizeDateValue(value);
-  if (!normalized) return value || "Dia";
-  const date = new Date(`${normalized}T12:00:00`);
-  const months = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
-  return `${date.getDate()} ${months[date.getMonth()]}`;
-}
-
-function formatWeekdayShort(value) {
-  const normalized = normalizeDateValue(value);
-  if (!normalized) return "Dia";
-  const date = new Date(`${normalized}T12:00:00`);
-  const weekdays = ["dom", "seg", "ter", "qua", "qui", "sex", "sab"];
-  return weekdays[date.getDay()];
-}
-
-function escapeHtml(value) {
-  if (value === null || value === undefined) return "";
-  return String(value)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
+  const city = cityMode && places.cities.get(chosen);
+  if (!keepView) updateMapViewport(city?.lat != null ? [city] : state.mapBrazil ? [{ lat: 5.3, lng: -74 }, { lat: -33.8, lng: -34.8 }] : frame);
 }
