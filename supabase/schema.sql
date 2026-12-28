@@ -8,24 +8,17 @@
 -- 1. TABELAS
 -- ---------------------------------------------------------------------
 
--- Um perfil por conta. Guarda só o nome que os amigos veem, nunca o e-mail.
+-- Um perfil por conta: o nome que os amigos veem (nunca o e-mail), a foto (o app reduz antes de mandar) e a cidade.
+-- Conta privada (o padrão): ninguém vê nada além dos momentos de que participa.
+-- Conta aberta: quem está ligado a mim vê também a cidade e um resumo dos momentos que criei, menos os em sigilo.
 create table if not exists public.profiles (
   id           uuid primary key references auth.users (id) on delete cascade,
   display_name text not null check (char_length(btrim(display_name)) between 1 and 60),
+  avatar       text not null default '' check (avatar = '' or (char_length(avatar) <= 60000 and avatar ~ '^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$')),
+  city         text not null default '' check (char_length(city) <= 80),
+  is_private   boolean not null default true,
   created_at   timestamptz not null default now()
 );
-
--- Foto pequena (o app reduz antes de mandar) e cidade, para a página de perfil.
-alter table public.profiles add column if not exists avatar text not null default '';
-alter table public.profiles add column if not exists city text not null default '';
-alter table public.profiles drop constraint if exists profiles_avatar_check;
-alter table public.profiles add constraint profiles_avatar_check check (avatar = '' or (char_length(avatar) <= 60000 and avatar ~ '^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'));
-alter table public.profiles drop constraint if exists profiles_city_check;
-alter table public.profiles add constraint profiles_city_check check (char_length(city) <= 80);
-
--- Conta privada (o padrão): ninguém vê nada além dos momentos de que participa.
--- Conta aberta: quem está ligado a mim vê também a cidade e um resumo dos momentos que criei, menos os em sigilo.
-alter table public.profiles add column if not exists is_private boolean not null default true;
 
 -- De quem eu escondo o meu perfil, mesmo com a conta aberta.
 create table if not exists public.profile_hidden (
@@ -37,20 +30,18 @@ create table if not exists public.profile_hidden (
 -- Um momento. O cadastro completo (cidades, conexões, tags, artistas...) fica em "journey",
 -- no mesmo formato do TravelHub. As outras colunas são as que o banco precisa entender.
 create table if not exists public.trips (
-  id          uuid primary key default gen_random_uuid(),
-  name        text not null,
-  start_date  date,
-  end_date    date,
-  invite_code text not null unique,
-  created_by  uuid references public.profiles (id) on delete set null,
-  created_at  timestamptz not null default now(),
+  id           uuid primary key default gen_random_uuid(),
+  name         text not null check (char_length(btrim(name)) between 1 and 160),
+  start_date   date,
+  end_date     date,
+  journey      jsonb not null default '{}',
+  version      integer not null default 1,
+  last_request text not null default '',
+  invite_code  text not null unique,
+  created_by   uuid references public.profiles (id) on delete set null,
+  created_at   timestamptz not null default now(),
   constraint trips_dates check (end_date is null or (start_date is not null and end_date >= start_date))
 );
-alter table public.trips add column if not exists journey jsonb not null default '{}';
-alter table public.trips add column if not exists version integer not null default 1;
-alter table public.trips add column if not exists last_request text not null default '';
-alter table public.trips drop constraint if exists trips_name_check;
-alter table public.trips add constraint trips_name_check check (char_length(btrim(name)) between 1 and 160);
 
 -- Quem tem conta e participa de cada momento. É esta tabela que decide quem vê o quê.
 create table if not exists public.trip_members (
@@ -143,23 +134,16 @@ create index if not exists trips_created_by  on public.trips (created_by);
 -- ---------------------------------------------------------------------
 create schema if not exists private;
 
-create or replace function private.is_member(p_trip uuid)
-returns boolean language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.trip_members m
-                 where m.trip_id = p_trip and m.user_id = (select auth.uid()));
+-- Os momentos de que participo. As regras de leitura usam esta lista uma vez só por consulta, e não uma vez por linha.
+create or replace function private.my_trips()
+returns setof uuid language sql stable security definer set search_path = '' as $$
+  select trip_id from public.trip_members where user_id = (select auth.uid());
 $$;
 
 create or replace function private.is_owner(p_trip uuid)
 returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.trip_members m
                  where m.trip_id = p_trip and m.user_id = (select auth.uid()) and m.role = 'dono');
-$$;
-
-create or replace function private.shares_trip_with(p_user uuid)
-returns boolean language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.trip_members me
-                 join public.trip_members other on other.trip_id = me.trip_id
-                 where me.user_id = (select auth.uid()) and other.user_id = p_user);
 $$;
 
 -- Duas contas estão ligadas quando uma convidou a outra. Dois convidados do mesmo momento, não.
@@ -178,15 +162,6 @@ returns boolean language sql stable security definer set search_path = '' as $$
      and not exists (select 1 from public.profile_hidden where owner_id = p_user and user_id = (select auth.uid()));
 $$;
 
--- Vejo um nome fixo se fui eu que cadastrei ou se participo de um momento em que ele está.
-create or replace function private.sees_person(p_person uuid)
-returns boolean language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.people p where p.id = p_person and p.owner_id = (select auth.uid()))
-      or exists (select 1 from public.trip_people tp
-                 join public.trip_members m on m.trip_id = tp.trip_id
-                 where tp.person_id = p_person and m.user_id = (select auth.uid()));
-$$;
-
 -- Escreve um aviso. O que a mesma pessoa repete antes de ser lido vira um aviso só ("adicionou 3 itens").
 create or replace function private.notify(p_user uuid, p_kind text, p_trip uuid, p_amount integer default 1)
 returns void language plpgsql security definer set search_path = '' as $$
@@ -203,13 +178,30 @@ begin
   delete from public.notices where user_id = p_user and created_at < now() - interval '90 days';
 end $$;
 
--- Troca um nome por outro numa lista, sem repetir.
-create or replace function private.swap_name(p_list jsonb, p_from text, p_to text)
+-- Uma lista do cadastro, ou vazia quando o campo não é uma lista.
+create or replace function private.list(p_value jsonb)
+returns jsonb language sql immutable set search_path = '' as $$
+  select case when jsonb_typeof(p_value) = 'array' then p_value else '[]' end;
+$$;
+
+-- Troca nomes de uma lista por outro (ou tira, sem p_to), sem repetir. p_from vem em minúsculas.
+create or replace function private.relabel(p_list jsonb, p_from text[], p_to text)
 returns jsonb language sql immutable set search_path = '' as $$
   select coalesce(jsonb_agg(name order by place), '[]') from (
-    select case when lower(btrim(value)) = lower(p_from) then p_to else value end as name, min(ordinality) as place
-    from jsonb_array_elements_text(case when jsonb_typeof(p_list) = 'array' then p_list else '[]' end) with ordinality
-    group by 1) names;
+    select name, min(place) as place from (
+      select case when lower(btrim(value)) = any (p_from) or lower(btrim(value)) = lower(p_to) then p_to else value end as name, ordinality as place
+      from jsonb_array_elements_text(private.list(p_list)) with ordinality) swapped
+    where name is not null group by name) names;
+$$;
+
+-- O mesmo, no momento inteiro: na lista dele (pessoas, tags ou artistas) e na de cada parada.
+create or replace function private.relabel_moment(p_journey jsonb, p_field text, p_from text[], p_to text)
+returns jsonb language sql immutable set search_path = '' as $$
+  select p_journey
+    || case when p_journey ? p_field then jsonb_build_object(p_field, private.relabel(p_journey -> p_field, p_from, p_to)) else '{}' end
+    || case when jsonb_typeof(p_journey -> 'locations') = 'array' then jsonb_build_object('locations', coalesce(
+         (select jsonb_agg(case when jsonb_typeof(stop -> p_field) = 'array' then stop || jsonb_build_object(p_field, private.relabel(stop -> p_field, p_from, p_to)) else stop end order by place)
+          from jsonb_array_elements(p_journey -> 'locations') with ordinality as l(stop, place)), '[]')) else '{}' end;
 $$;
 
 -- Dez letras e números, sem 0/O e 1/I, para ninguém errar ao digitar nem conseguir adivinhar.
@@ -228,17 +220,19 @@ begin
   return code;
 end $$;
 
--- Conta nova ganha um perfil sozinha, com o nome digitado no cadastro ou o do Google.
+-- O nome digitado no cadastro ou o do Google.
+create or replace function private.first_name(p_meta jsonb)
+returns text language sql immutable set search_path = '' as $$
+  select coalesce((select name from (values (1, p_meta ->> 'display_name'), (2, p_meta ->> 'full_name'), (3, p_meta ->> 'name')) as options(place, raw),
+                   lateral (select nullif(btrim(left(btrim(raw), 60)), '') as name) clean
+                   where name is not null order by place limit 1), 'Viajante');
+$$;
+
+-- Conta nova ganha um perfil sozinha.
 create or replace function private.handle_new_user()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
-  insert into public.profiles (id, display_name)
-  values (new.id, coalesce(
-    nullif(btrim(left(btrim(new.raw_user_meta_data ->> 'display_name'), 60)), ''),
-    nullif(btrim(left(btrim(new.raw_user_meta_data ->> 'full_name'), 60)), ''),
-    nullif(btrim(left(btrim(new.raw_user_meta_data ->> 'name'), 60)), ''),
-    'Viajante'))
-  on conflict (id) do nothing;
+  insert into public.profiles (id, display_name) values (new.id, private.first_name(new.raw_user_meta_data)) on conflict (id) do nothing;
   return new;
 end $$;
 
@@ -287,16 +281,13 @@ create trigger items_notify after insert on public.itinerary_items
 
 -- Contas criadas antes deste script também ganham perfil.
 insert into public.profiles (id, display_name)
-select u.id, coalesce(nullif(btrim(left(btrim(coalesce(u.raw_user_meta_data ->> 'display_name', u.raw_user_meta_data ->> 'full_name', u.raw_user_meta_data ->> 'name')), 60)), ''), 'Viajante')
-from auth.users u
+select id, private.first_name(raw_user_meta_data) from auth.users
 on conflict (id) do nothing;
 
 -- ---------------------------------------------------------------------
 -- 3. AÇÕES QUE O APP CHAMA
 -- Salvar e entrar passam por aqui: ninguém se coloca num momento sem convite.
 -- ---------------------------------------------------------------------
-drop function if exists public.create_trip(text, text, text, date, date);
-
 -- Cria ou atualiza um momento e devolve a nova versão.
 -- p_expected é a versão que a pessoa estava editando: se alguém salvou antes, não sobrescreve.
 create or replace function public.save_moment(p_id uuid, p_journey jsonb, p_expected integer, p_request text)
@@ -304,7 +295,7 @@ returns integer language plpgsql security definer set search_path = '' as $$
 declare
   me uuid := auth.uid();
   saved public.trips;
-  was jsonb;
+  closing boolean;
   names text[];
 begin
   if me is null then raise exception 'login_required'; end if;
@@ -322,28 +313,25 @@ begin
     if not private.is_owner(p_id) then raise exception 'not_allowed'; end if;
     if saved.last_request = p_request then return saved.version; end if; -- a mesma gravação chegou duas vezes
     if saved.version <> p_expected then raise exception 'stale_version'; end if;
-    was := saved.journey;
     -- Só o que muda o plano dos outros vira aviso: nome, datas, situação ou cidades.
     if (saved.journey ->> 'name', saved.journey ->> 'startDate', saved.journey ->> 'endDate', saved.journey ->> 'status', jsonb_path_query_array(saved.journey, '$.locations[*].city'))
        is distinct from (p_journey ->> 'name', p_journey ->> 'startDate', p_journey ->> 'endDate', p_journey ->> 'status', jsonb_path_query_array(p_journey, '$.locations[*].city')) then
       perform private.notify(user_id, 'mudou', p_id) from public.trip_members where trip_id = p_id;
     end if;
-    update public.trips set name = btrim(p_journey ->> 'name'), start_date = nullif(p_journey ->> 'startDate', '')::date,
-      end_date = nullif(p_journey ->> 'endDate', '')::date, journey = p_journey, version = saved.version + 1, last_request = p_request
-    where id = p_id returning * into saved;
     -- Entrou em sigilo: os convites já mandados param de funcionar.
-    if (p_journey ->> 'secret') = 'true' and (was ->> 'secret') is distinct from 'true' then
-      delete from public.invites where trip_id = p_id;
-      update public.trips set invite_code = private.new_invite_code() where id = p_id;
-    end if;
+    closing := (p_journey ->> 'secret') = 'true' and (saved.journey ->> 'secret') is distinct from 'true';
+    if closing then delete from public.invites where trip_id = p_id; end if;
+    update public.trips set name = btrim(p_journey ->> 'name'), start_date = nullif(p_journey ->> 'startDate', '')::date,
+      end_date = nullif(p_journey ->> 'endDate', '')::date, journey = p_journey, version = saved.version + 1, last_request = p_request,
+      invite_code = case when closing then private.new_invite_code() else invite_code end
+    where id = p_id returning * into saved;
   end if;
 
   -- Os acompanhantes do momento e de cada parada viram nomes fixos.
   select coalesce(array_agg(distinct name), '{}') into names from (
     select btrim(one) as name
-    from (select p_journey as part union all
-          select stop from jsonb_array_elements(case when jsonb_typeof(p_journey -> 'locations') = 'array' then p_journey -> 'locations' else '[]' end) as stop) parts,
-         jsonb_array_elements_text(case when jsonb_typeof(parts.part -> 'travelers') = 'array' then parts.part -> 'travelers' else '[]' end) as t(name),
+    from (select p_journey as part union all select stop from jsonb_array_elements(private.list(p_journey -> 'locations')) as stop) parts,
+         jsonb_array_elements_text(private.list(parts.part -> 'travelers')) as t(name),
          regexp_split_to_table(t.name, '[,;\n]+') as one -- "Ana,Bia" são duas pessoas
   ) found where char_length(name) between 1 and 80;
   if cardinality(names) > 200 then raise exception 'too_big'; end if;
@@ -385,9 +373,9 @@ declare
   person public.people;
 begin
   if me is null then raise exception 'login_required'; end if;
-  select p.* into person from public.invites i join public.people p on p.id = i.person_id where i.code = clean for update of p;
+  select trip_id into found_id from public.invites where code = clean;
   if found then
-    select trip_id into found_id from public.invites where code = clean;
+    select p.* into person from public.people p join public.invites i on i.person_id = p.id where i.code = clean for update of p;
     if person.owner_id = me then raise exception 'own_invite'; end if;
     if person.user_id is not null and person.user_id <> me then raise exception 'invite_used'; end if;
     -- Se a conta já é outro nome da mesma lista, só entra no momento.
@@ -449,10 +437,7 @@ begin
   select * into other from public.people where owner_id = me and lower(name) = lower(clean) and id <> p_person for update;
   if other.user_id is not null and person.user_id is not null then raise exception 'both_linked'; end if;
 
-  update public.trips t set version = t.version + 1, journey = t.journey
-      || jsonb_build_object('travelers', private.swap_name(private.swap_name(t.journey -> 'travelers', person.name, clean), clean, clean))
-      || jsonb_build_object('locations', coalesce((select jsonb_agg(case when stop ? 'travelers' then stop || jsonb_build_object('travelers', private.swap_name(private.swap_name(stop -> 'travelers', person.name, clean), clean, clean)) else stop end order by place)
-           from jsonb_array_elements(case when jsonb_typeof(t.journey -> 'locations') = 'array' then t.journey -> 'locations' else '[]' end) with ordinality as l(stop, place)), '[]'))
+  update public.trips t set version = t.version + 1, journey = private.relabel_moment(t.journey, 'travelers', array[lower(person.name)], clean)
     where private.is_owner(t.id) and t.id in (select trip_id from public.trip_people where person_id in (p_person, other.id));
 
   if other.id is null then
@@ -464,16 +449,6 @@ begin
   update public.people set name = clean, user_id = coalesce(other.user_id, person.user_id) where id = other.id;
   return other.id;
 end $$;
-
--- Troca nomes de uma lista por outro (ou tira, sem p_to), sem repetir.
-create or replace function private.relabel(p_list jsonb, p_from text[], p_to text)
-returns jsonb language sql immutable set search_path = '' as $$
-  select coalesce(jsonb_agg(name order by place), '[]') from (
-    select name, min(place) as place from (
-      select case when lower(btrim(value)) = any (p_from) or lower(btrim(value)) = lower(p_to) then p_to else value end as name, ordinality as place
-      from jsonb_array_elements_text(case when jsonb_typeof(p_list) = 'array' then p_list else '[]' end) with ordinality) swapped
-    where name is not null group by name) names;
-$$;
 
 -- Apaga uma tag (ou artista) de todos os meus momentos, ou troca por outra. p_from traz as grafias da mesma tag.
 create or replace function public.change_label(p_field text, p_from text[], p_to text default null)
@@ -490,13 +465,7 @@ begin
   if old is null then raise exception 'bad_name'; end if;
   if clean is not null and (char_length(clean) > 80 or clean ~ ';' or p_field = 'tags' and (clean ~ ',' or lower(clean) in ('conexão', 'conexao'))) then raise exception 'bad_name'; end if;
 
-  with changed as (
-    select t.id, t.journey
-        || case when t.journey ? p_field then jsonb_build_object(p_field, private.relabel(t.journey -> p_field, old, clean)) else '{}' end
-        || case when jsonb_typeof(t.journey -> 'locations') = 'array' then jsonb_build_object('locations', coalesce(
-             (select jsonb_agg(case when jsonb_typeof(stop -> p_field) = 'array' then stop || jsonb_build_object(p_field, private.relabel(stop -> p_field, old, clean)) else stop end order by place)
-              from jsonb_array_elements(t.journey -> 'locations') with ordinality as l(stop, place)), '[]')) else '{}' end as journey
-    from public.trips t where private.is_owner(t.id))
+  with changed as (select t.id, private.relabel_moment(t.journey, p_field, old, clean) as journey from public.trips t where private.is_owner(t.id))
   update public.trips t set journey = c.journey, version = t.version + 1 from changed c where c.id = t.id and c.journey is distinct from t.journey;
   get diagnostics total = row_count;
   return total;
@@ -510,7 +479,8 @@ language sql stable security definer set search_path = '' as $$
          case when p.id = auth.uid() then p.is_private end, v.seen,
          exists (select 1 from public.profile_hidden h where h.owner_id = auth.uid() and h.user_id = p.id)
   from public.profiles p, lateral (select private.sees_profile(p.id) as seen) v
-  where auth.uid() is not null and (p.id = auth.uid() or private.shares_trip_with(p.id) or private.linked(p.id, auth.uid()));
+  where p.id in (select auth.uid() union select user_id from public.trip_members where trip_id in (select private.my_trips())
+                 union select user_id from public.people where owner_id = auth.uid() union select owner_id from public.people where user_id = auth.uid());
 $$;
 
 -- O resumo dos momentos que a pessoa criou: nome, datas e cidades. Nunca quem foi, roteiro, custos ou anotações.
@@ -521,7 +491,7 @@ begin
   if auth.uid() is null or not (p_user = auth.uid() or private.sees_profile(p_user)) then return null; end if;
   return (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'startDate', coalesce(t.start_date::text, ''), 'endDate', coalesce(t.end_date::text, ''), 'status', t.journey ->> 'status',
       'locations', (select coalesce(jsonb_agg(jsonb_build_object('city', stop ->> 'city', 'region', stop ->> 'region', 'country', stop ->> 'country') order by place), '[]')
-                    from jsonb_array_elements(case when jsonb_typeof(t.journey -> 'locations') = 'array' then t.journey -> 'locations' else '[]' end) with ordinality as l(stop, place)))
+                    from jsonb_array_elements(private.list(t.journey -> 'locations')) with ordinality as l(stop, place)))
       order by t.start_date desc nulls first), '[]')
     from public.trips t join public.trip_members m on m.trip_id = t.id and m.user_id = p_user and m.role = 'dono'
     where (t.journey ->> 'secret') is distinct from 'true' and (t.journey ->> 'status') is distinct from 'cancelada');
@@ -571,7 +541,7 @@ end $$;
 -- o app recebe erro 42501. Visitante sem login (anon) não recebe nada.
 -- As colunas listadas são as únicas que dá para gravar.
 -- ---------------------------------------------------------------------
-revoke all on public.profiles, public.trips, public.trip_members, public.itinerary_items, public.people, public.trip_people, public.invites, public.notices, public.profile_hidden from public, anon, authenticated;
+revoke all on all tables in schema public from public, anon, authenticated;
 
 grant usage on schema public to authenticated;
 -- O código do convite fica de fora: participante não chama gente para o momento dos outros.
@@ -588,12 +558,9 @@ grant update (title, category, item_date, item_time, city, address, lat, lng, es
 
 revoke all on all functions in schema private from public, anon, authenticated;
 grant usage on schema private to authenticated;
-grant execute on function private.is_member(uuid), private.is_owner(uuid), private.shares_trip_with(uuid), private.sees_person(uuid) to authenticated;
+grant execute on function private.my_trips(), private.is_owner(uuid) to authenticated;
 
-revoke all on function public.save_moment(uuid, jsonb, integer, text), public.invite_person(uuid, uuid), public.join_trip(text),
-  public.share_with_person(uuid, uuid), public.unlink_person(uuid), public.renew_invite(uuid), public.trip_code(uuid),
-  public.rename_person(uuid, text), public.read_notices(), public.company(), public.profile_moments(uuid), public.hide_profile(uuid, boolean),
-  public.change_label(text, text[], text) from public, anon;
+revoke all on all functions in schema public from public, anon, authenticated;
 grant execute on function public.save_moment(uuid, jsonb, integer, text), public.invite_person(uuid, uuid), public.join_trip(text),
   public.share_with_person(uuid, uuid), public.unlink_person(uuid), public.renew_invite(uuid), public.trip_code(uuid),
   public.rename_person(uuid, text), public.read_notices(), public.company(), public.profile_moments(uuid), public.hide_profile(uuid, boolean),
@@ -615,7 +582,7 @@ alter table public.invites         enable row level security; -- sem regra de le
 -- Perfis: o meu e o de quem viaja comigo.
 drop policy if exists "ver perfis do grupo" on public.profiles;
 create policy "ver perfis do grupo" on public.profiles for select to authenticated
-  using (id = (select auth.uid()) or private.shares_trip_with(id));
+  using (id = (select auth.uid()) or id in (select user_id from public.trip_members)); -- só enxerga os participantes dos meus momentos
 drop policy if exists "mudar o meu nome" on public.profiles;
 create policy "mudar o meu nome" on public.profiles for update to authenticated
   using (id = (select auth.uid())) with check (id = (select auth.uid()));
@@ -623,8 +590,7 @@ create policy "mudar o meu nome" on public.profiles for update to authenticated
 -- Momentos: participantes veem; só quem criou edita e apaga.
 drop policy if exists "participantes veem a viagem" on public.trips;
 create policy "participantes veem a viagem" on public.trips for select to authenticated
-  using (private.is_member(id));
-drop policy if exists "dono edita a viagem" on public.trips; -- agora só por save_moment
+  using (id in (select private.my_trips()));
 drop policy if exists "dono apaga a viagem" on public.trips;
 create policy "dono apaga a viagem" on public.trips for delete to authenticated
   using (private.is_owner(id));
@@ -632,7 +598,7 @@ create policy "dono apaga a viagem" on public.trips for delete to authenticated
 -- Participantes: todos se veem; cada um pode sair e o dono pode tirar alguém.
 drop policy if exists "participantes se veem" on public.trip_members;
 create policy "participantes se veem" on public.trip_members for select to authenticated
-  using (private.is_member(trip_id));
+  using (trip_id in (select private.my_trips()));
 drop policy if exists "sair ou tirar alguem" on public.trip_members;
 create policy "sair ou tirar alguem" on public.trip_members for delete to authenticated
   using (role <> 'dono' and (user_id = (select auth.uid()) or private.is_owner(trip_id)));
@@ -640,10 +606,10 @@ create policy "sair ou tirar alguem" on public.trip_members for delete to authen
 -- Nomes fixos: quem cadastrou e quem participa do momento.
 drop policy if exists "ver nomes dos meus momentos" on public.people;
 create policy "ver nomes dos meus momentos" on public.people for select to authenticated
-  using (private.sees_person(id));
+  using (owner_id = (select auth.uid()) or id in (select person_id from public.trip_people)); -- idem
 drop policy if exists "participantes veem os nomes" on public.trip_people;
 create policy "participantes veem os nomes" on public.trip_people for select to authenticated
-  using (private.is_member(trip_id));
+  using (trip_id in (select private.my_trips()));
 
 -- Avisos: cada um vê os seus.
 drop policy if exists "ver os meus avisos" on public.notices;
@@ -653,16 +619,19 @@ create policy "ver os meus avisos" on public.notices for select to authenticated
 -- Roteiro: qualquer participante vê, adiciona, edita e apaga.
 drop policy if exists "participantes veem o roteiro" on public.itinerary_items;
 create policy "participantes veem o roteiro" on public.itinerary_items for select to authenticated
-  using (private.is_member(trip_id));
+  using (trip_id in (select private.my_trips()));
 drop policy if exists "participantes adicionam no roteiro" on public.itinerary_items;
 create policy "participantes adicionam no roteiro" on public.itinerary_items for insert to authenticated
-  with check (private.is_member(trip_id) and created_by = (select auth.uid()));
+  with check (trip_id in (select private.my_trips()) and created_by = (select auth.uid()));
 drop policy if exists "participantes editam o roteiro" on public.itinerary_items;
 create policy "participantes editam o roteiro" on public.itinerary_items for update to authenticated
-  using (private.is_member(trip_id)) with check (private.is_member(trip_id));
+  using (trip_id in (select private.my_trips())) with check (trip_id in (select private.my_trips()));
 drop policy if exists "participantes apagam do roteiro" on public.itinerary_items;
 create policy "participantes apagam do roteiro" on public.itinerary_items for delete to authenticated
-  using (private.is_member(trip_id));
+  using (trip_id in (select private.my_trips()));
+
+-- Sobras de versões anteriores.
+drop function if exists private.is_member(uuid), private.shares_trip_with(uuid), private.sees_person(uuid), private.swap_name(jsonb, text, text);
 
 -- Avisa a API que as tabelas mudaram.
 notify pgrst, 'reload schema';
