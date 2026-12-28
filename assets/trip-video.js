@@ -12,8 +12,8 @@ const TripVideo = (() => {
       // Without a word about it, moments one after the other are one trip.
       const soon = !Ways.said(journey) && next && !Ways.said(next) && (Date.parse(next.startDate) - Date.parse(end)) / 864e5 <= 2 && Ways.flat(last, Ways.stopsOf(next)[0]) > Ways.NEAR && Ways.flat(last, baseOf.get(journey)) > Ways.NEAR;
       let legs = Ways.chain(journey, baseOf.get(journey), { back: !soon, from: steps.at(-1)?.open ? here : null });
-      // In the video of all the years the stops on the way are left out: the longest stretch says the vehicle.
-      if (brief) legs = legs.reduce((kept, leg) => { const held = kept.at(-1); if (held && !held.stop && held.turn === leg.turn) kept[kept.length - 1] = { ...leg, from: held.from, way: Ways.flat(held.from, held.to) > Ways.flat(leg.from, leg.to) ? held.way : leg.way }; else kept.push(leg); return kept; }, []);
+      // In the video of all the years the stops on the way are left out: the longest stretch says the vehicle. A ship still leaves from its port.
+      if (brief) legs = legs.reduce((kept, leg) => { const held = kept.at(-1); if (held && !held.stop && held.turn === leg.turn && (held.way === 'ship') === (leg.way === 'ship')) kept[kept.length - 1] = { ...leg, from: held.from, way: Ways.flat(held.from, held.to) > Ways.flat(leg.from, leg.to) ? held.way : leg.way }; else kept.push(leg); return kept; }, []);
       const stay = id => { const stop = Ways.stopsOf(journey).find(one => one.id === id); if (stop && !stop.connection) steps.push({ kind: 'stay', to: stop, journey, at }); };
       const reached = new Set();
       if (!legs.some(leg => leg.stop)) stay(Ways.stopsOf(journey)[0].id);
