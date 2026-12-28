@@ -42,6 +42,7 @@ Quando o `supabase/schema.sql` mudar, abra o **SQL Editor** do Supabase, cole o 
 | `assets/journey-source.js` | Ler e gravar os momentos no Supabase |
 | `assets/social.js` | Pessoas, convites, roteiro, custos e cópias |
 | `assets/reach.js` | Quanto do Brasil (27 UFs) e do mundo (195 países) |
+| `assets/capitals.js` | A constelação das capitais |
 | `assets/retro.js` | Retrospectiva: os anos e cada ano |
 | `assets/` (o resto) | As telas do TravelHub |
 | `sw.js`, `manifest.json`, `icons/` | Instalar e abrir sem internet |
