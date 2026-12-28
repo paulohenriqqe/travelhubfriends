@@ -9,7 +9,8 @@ O TravelHub para usar em grupo: os mesmos momentos, mapa e calendário, com logi
 - O site é publicado pelo GitHub Pages: o que está na `main` é o que está no ar, sem etapa de montagem.
 - Os momentos ficam no Supabase. Cada pessoa só vê os momentos de que participa.
 - **Nome fixo e conta:** os acompanhantes de um momento são nomes fixos. Ao convidar um deles, quem abre o link passa a ser aquela pessoa, e aparecem o nome fixo e a conta.
-- Entrar por um convite abre **só aquele momento**. Os outros em que o nome aparece só são liberados quando você toca em *Mostrar*.
+- O convite é **da pessoa**: um link só, em *Conexões* ou no momento, que traz todos os momentos em que ela está com você. Quem abre vê quem chamou e o que já tem junto antes de criar a conta, e não digita código nenhum. Dá para deixar momentos de fora.
+- Momento **em sigilo** não entra nesse link: é convidado um por um. Depois que a pessoa já tem conta, um momento novo com ela só aparece quando você toca em *Mostrar*.
 - **Perfil, conexões e avisos:** o botão redondo abre o seu perfil, com quanto do Brasil e do mundo você já fez e as pessoas dos seus momentos; o sino mostra o que os outros fizeram. Os avisos aparecem dentro do app, não chegam como notificação no celular.
 - **Só em parte da viagem:** ao editar o momento, toque numa cidade e em *Quem vai*. Os custos daquela cidade são divididos só entre quem está nela. Quem tem conta continua vendo o momento inteiro.
 - **Retrospectiva:** todos os anos lado a lado (dias, artistas, tags e UFs novas) e, dentro de cada ano, só o que teve naquele ano.
