@@ -6,6 +6,9 @@ The screens come from TravelHub (`app_travelhub`) and follow the same rules. Wha
 - `config.js` has the public keys, the map addresses and `APP_VERSION`. Code lives in `assets/`, one file per subject. No build: what is in `main` is the site. The service worker asks the network first, so there is no `?v=`; a new file of `assets/` goes in the list of `sw.js`.
 - Cities and map outlines are read from `app_travelhub` (`SHARED`): both sites are on the same address.
 - That also means one `localStorage` for both. Keys here start with `thf:`. The ones of TravelHub are only read, never written. Cache names start with `thf-`.
+- One helper for each job, never a second copy: `cityKey` compares names, `countryIso`/`countryName` know the countries, `daysText`, `plural`, `andList`, `formatDateRange` and `longDay` write the words, `newestFirst` and `byName` sort, `sharedFile` reads the files of TravelHub, `buildPlaces` says where each moment is, for the map and the Home.
+- `renderMapLayer` draws only with Mapa open: hidden, the map has no size and framing it breaks it.
+- Read rules (RLS) compare with a list asked once (`trip_id in (select private.my_trips())`), never with a function called for each row.
 - Never publish a secret key, copies of moments or files with personal data. Tests use invented data.
 - Before publishing: `node --test tests/*.cjs`. A change in `supabase/schema.sql` must still run over the database that exists, and is run in Supabase before the site goes up.
 
@@ -18,7 +21,7 @@ The screens come from TravelHub (`app_travelhub`) and follow the same rules. Wha
 - Photos are cut to 320px on the device and kept in `profiles.avatar`.
 - Sobre mim shows how much of Brazil (27 UFs) and of the world (195 countries: UN members, Vatican and Palestine) with `Reach.markup`, the same one in an open profile. No stamps and no floating card: it must not look like Airbnb.
 - Retrospectiva (`#retrospectiva`, `#retrospectiva/2026`, `assets/retro.js`): all the years, then one. Counts concluded moments only, by the year they start; a block or a tag without data is not drawn. Marks of a chart carry `data-tip` for the label on hover.
-- One name per person, also in the stops: `TravelHubModel.normalize` splits joined names and `Social.tidy` saves the old ones again. Names are corrected and joined by `rename_person`.
+- One name per person, tag and artist, also in the stops: `TravelHubModel.normalize` splits joined names ("Praia,Show") and `Social.tidy` saves the old ones again. Names are corrected and joined by `rename_person`.
 - Who goes to each city: everyone, unless the stop has `onlySome` and its own `travelers` (empty is only who made the moment). `TravelHubModel.normalize` drops the list when it says nothing. Somebody added in a city goes only there; added in Acompanhantes, everywhere. A shared cost is split by who is in its city (`sharers`). This never changes who sees the moment: it is always seen whole.
 - Tags and artists are organised in `#perfil/tags`: change the name, delete, or put another in the place, in all of the owner's moments at once (`change_label`). The tag `Conexão` is a mark of the route and never appears there.
 - Faces (`face`): photo or two letters, in one of five colours that is always the same for the same person. In Conexões they stand without boxes, with room between them.

@@ -31,7 +31,7 @@ self.addEventListener('install', event => {
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
-    const old = (await caches.keys()).filter(name => (name.startsWith('thf-') || name.startsWith('bora-')) && name !== CACHE);
+    const old = (await caches.keys()).filter(name => name.startsWith('thf-') && name !== CACHE);
     await Promise.all(old.map(name => caches.delete(name)));
     await self.clients.claim();
   })());
