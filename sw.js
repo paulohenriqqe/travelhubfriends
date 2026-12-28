@@ -11,7 +11,7 @@ const APP = [
   'assets/account.js', 'assets/app.js', 'assets/calendar.js', 'assets/capitals.js', 'assets/cities-pt.js',
   'assets/city-search.js', 'assets/cover.js', 'assets/feed.js', 'assets/globe.js', 'assets/holidays.js', 'assets/home.js', 'assets/homes.js', 'assets/icons.js', 'assets/install.js',
   'assets/journey-model.js', 'assets/journey-period.js', 'assets/journey-route.js', 'assets/journey-source.js', 'assets/journeys.js',
-  'assets/map-look.js', 'assets/mp4.js', 'assets/pages.js', 'assets/pickers.js', 'assets/reach.js', 'assets/retro.js', 'assets/route-editor.js',
+  'assets/map-look.js', 'assets/mp4.js', 'assets/pages.js', 'assets/pickers.js', 'assets/plan.js', 'assets/reach.js', 'assets/retro.js', 'assets/route-editor.js',
   'assets/show-video.js', 'assets/social.js', 'assets/trip-video.js', 'assets/videos.js', 'assets/ways.js',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 // Mapas do TravelHub, no mesmo endereço: guardados para o Mapa abrir sem internet.

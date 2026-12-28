@@ -46,7 +46,8 @@ Quando o `supabase/schema.sql` mudar, abra o **SQL Editor** do Supabase, cole o 
 | `assets/account.js` | Login, convites abertos por link e início do app |
 | `assets/journey-source.js` | Ler e gravar os momentos no Supabase |
 | `assets/feed.js` | Momentos que chegam em lista: acha as cidades, evita repetidos e prepara para os amigos |
-| `assets/social.js` | Pessoas, convites, roteiro, custos e cópias |
+| `assets/social.js` | Pessoas, convites, avisos e cópias |
+| `assets/plan.js` | O roteiro por dia, o que falta reservar, os custos e o caminho do dia |
 | `assets/reach.js` | Quanto do Brasil (27 UFs) e do mundo (195 países) |
 | `assets/capitals.js` | As cidades visitadas acesas no mapa à noite |
 | `assets/homes.js` | Local de partida: onde a pessoa mora e onde já morou, com as datas |
@@ -92,11 +93,7 @@ Usar o login do Google não pede faturamento. Se o Google pedir cartão em algum
 
 - O projeto **pausa depois de uma semana sem uso**. Para voltar, abra o painel e toque em *Restore*. Os dados continuam lá.
 - Até 2 projetos ativos, 500 MB de banco e 50 mil usuários por mês.
-- **Sem recuperação de senha por e-mail.** Se alguém esquecer, troque você mesmo no SQL Editor:
-  ```sql
-  update auth.users set encrypted_password = extensions.crypt('nova-senha', extensions.gen_salt('bf'))
-  where email = 'pessoa@exemplo.com';
-  ```
+- **Esqueci a senha** manda um e-mail pelo Brevo (a chave fica só no Supabase, em Authentication). O e-mail pode cair no spam.
 - **Sem cópia automática dos dados.** De vez em quando, use *Pessoas e conta > Baixar uma cópia dos momentos*.
 - Qualquer pessoa com o endereço pode criar conta (sem ver momento nenhum). Quando a turma toda estiver dentro, desligue "Allow new users to sign up" em Authentication.
 

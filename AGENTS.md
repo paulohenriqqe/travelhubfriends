@@ -40,6 +40,7 @@ The screens come from TravelHub (`app_travelhub`) and follow the same rules. Wha
 - A `select` keeps its native behaviour; its open list is drawn by CSS (`appearance: base-select`) only with a mouse. Phones open their own list.
 - Any new rule of who sees what goes in the database (RLS or a function), not only on the screen.
 - `Panel` in `assets/social.js` is the window for forms and people; `Sheet` is for choices from a list.
+- The plan (`assets/plan.js`) is born with the days and cities of the moment: nothing is saved until somebody fills it. What is missing (way in, between cities, way home, where to sleep) is a dashed button that opens the form ready and goes away by itself once filled. A stay, a flight or a transport can end on another day (`end_date`, `end_time`), and that day shows the end. An edit sends only the fields that changed.
 - The street map is only in the plan of a moment. Address search only by a tap on "Achar no mapa", at most one per second.
 
 ## Look
