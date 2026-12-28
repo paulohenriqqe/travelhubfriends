@@ -98,7 +98,16 @@ create table if not exists public.trip_people (
 );
 create index if not exists trip_people_person on public.trip_people (person_id);
 
--- Convite feito para um nome fixo, num momento.
+-- O convite de uma pessoa: um link só, que traz todos os momentos em que o nome dela está.
+-- "skip" são os momentos que preferi deixar de fora.
+create table if not exists public.person_invites (
+  person_id  uuid primary key references public.people (id) on delete cascade,
+  code       text not null unique,
+  skip       uuid[] not null default '{}' check (cardinality(skip) <= 2000),
+  created_at timestamptz not null default now()
+);
+
+-- O jeito antigo: convite para um nome fixo, num momento. Fica para os links que já foram mandados.
 create table if not exists public.invites (
   code       text primary key,
   trip_id    uuid not null,
@@ -226,6 +235,23 @@ returns text language sql immutable set search_path = '' as $$
   select coalesce((select name from (values (1, p_meta ->> 'display_name'), (2, p_meta ->> 'full_name'), (3, p_meta ->> 'name')) as options(place, raw),
                    lateral (select nullif(btrim(left(btrim(raw), 60)), '') as name) clean
                    where name is not null order by place limit 1), 'Viajante');
+$$;
+
+-- Os momentos que o convite de uma pessoa traz: os meus em que ela está, menos os em sigilo, os cancelados e os que deixei de fora.
+create or replace function private.invite_trips(p_person uuid)
+returns setof uuid language sql stable security definer set search_path = '' as $$
+  select t.id from public.people p
+    join public.trip_people tp on tp.person_id = p.id
+    join public.trips t on t.id = tp.trip_id
+    join public.trip_members m on m.trip_id = t.id and m.user_id = p.owner_id and m.role = 'dono'
+  where p.id = p_person and (t.journey ->> 'secret') is distinct from 'true' and (t.journey ->> 'status') is distinct from 'cancelada'
+    and not exists (select 1 from public.person_invites i where i.person_id = p.id and t.id = any (i.skip));
+$$;
+
+-- O código que veio no link, sem traços nem espaços.
+create or replace function private.clean_code(p_code text)
+returns text language sql immutable set search_path = '' as $$
+  select upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g'));
 $$;
 
 -- Conta nova ganha um perfil sozinha.
@@ -368,7 +394,7 @@ create or replace function public.join_trip(p_code text)
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare
   me uuid := auth.uid();
-  clean text := upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g'));
+  clean text := private.clean_code(p_code);
   found_id uuid;
   person public.people;
 begin
@@ -389,6 +415,73 @@ begin
   insert into public.trip_members (trip_id, user_id) values (found_id, me) on conflict do nothing;
   if found then perform private.notify((select created_by from public.trips where id = found_id), 'entrou', found_id); end if;
   return found_id;
+end $$;
+
+-- O link de uma pessoa, sempre o mesmo. p_skip troca os momentos que ficam de fora; p_renew faz o link antigo parar de valer.
+create or replace function public.person_link(p_person uuid, p_skip uuid[] default null, p_renew boolean default false)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  perform 1 from public.people where id = p_person and owner_id = auth.uid() and user_id is null for update;
+  if not found then raise exception 'not_allowed'; end if;
+  insert into public.person_invites (person_id, code) values (p_person, private.new_invite_code()) on conflict do nothing;
+  update public.person_invites set skip = coalesce(p_skip, skip), code = case when p_renew then private.new_invite_code() else code end where person_id = p_person;
+  return (select jsonb_build_object('code', code, 'skip', skip) from public.person_invites where person_id = p_person);
+end $$;
+
+-- O que o convite traz, para mostrar antes do cadastro. É a única função aberta a quem não tem conta, e só responde a quem tem o link.
+create or replace function public.peek_invite(p_code text)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  clean text := private.clean_code(p_code);
+  person public.people;
+  owner uuid;
+  shown uuid[];
+begin
+  select p.* into person from public.people p join public.person_invites i on i.person_id = p.id where i.code = clean;
+  if found then
+    select array_agg(id) into shown from private.invite_trips(person.id) id;
+  else
+    select p.* into person from public.people p join public.invites i on i.person_id = p.id where i.code = clean;
+    if found then select array[trip_id] into shown from public.invites where code = clean;
+    else select array[id] into shown from public.trips where invite_code = clean;
+      if not found then return null; end if;
+    end if;
+  end if;
+  if person.user_id is not null and person.user_id is distinct from auth.uid() then return jsonb_build_object('used', true); end if;
+  owner := coalesce(person.owner_id, (select created_by from public.trips where id = shown[1]));
+  return jsonb_build_object('name', coalesce(person.name, ''), 'total', coalesce(cardinality(shown), 0),
+    'from', (select display_name from public.profiles where id = owner), 'avatar', (select avatar from public.profiles where id = owner),
+    'since', (select min(start_date) from public.trips where id = any (shown)),
+    'moments', (select coalesce(jsonb_agg(jsonb_build_object('name', t.name, 'startDate', coalesce(t.start_date::text, ''), 'endDate', coalesce(t.end_date::text, ''), 'cities',
+        (select coalesce(jsonb_agg(stop ->> 'city' order by place), '[]') from jsonb_array_elements(private.list(t.journey -> 'locations')) with ordinality as l(stop, place) where place <= 3))
+        order by t.start_date desc nulls first), '[]')
+      from (select * from public.trips where id = any (shown) order by start_date desc nulls first limit 3) t));
+end $$;
+
+-- Aceita qualquer convite. O de uma pessoa liga a conta ao nome dela e traz todos os momentos de uma vez.
+create or replace function public.accept_invite(p_code text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  me uuid := auth.uid();
+  person public.people;
+  shown uuid[];
+begin
+  if me is null then raise exception 'login_required'; end if;
+  select p.* into person from public.people p join public.person_invites i on i.person_id = p.id where i.code = private.clean_code(p_code) for update of p;
+  if not found then
+    shown := array[public.join_trip(p_code)];
+    return jsonb_build_object('total', 1, 'trip', shown[1], 'from', (select p.display_name from public.trips t join public.profiles p on p.id = t.created_by where t.id = shown[1]));
+  end if;
+  if person.owner_id = me then raise exception 'own_invite'; end if;
+  if person.user_id is not null and person.user_id <> me then raise exception 'invite_used'; end if;
+  select coalesce(array_agg(id), '{}') into shown from private.invite_trips(person.id) id;
+  -- Quem já aceitou e abre o link de novo não ganha o que foi tirado depois.
+  if person.user_id is null then
+    if not exists (select 1 from public.people where owner_id = person.owner_id and user_id = me) then update public.people set user_id = me where id = person.id; end if;
+    insert into public.trip_members (trip_id, user_id) select id, me from unnest(shown) id on conflict do nothing;
+    perform private.notify(person.owner_id, 'entrou', case when cardinality(shown) = 1 then shown[1] end, greatest(cardinality(shown), 1));
+  end if;
+  return jsonb_build_object('total', cardinality(shown), 'trip', case when cardinality(shown) = 1 then shown[1] end, 'from', (select display_name from public.profiles where id = person.owner_id));
 end $$;
 
 -- O código geral de um momento, só para quem criou.
@@ -445,6 +538,8 @@ begin
     return p_person;
   end if;
   insert into public.trip_people (trip_id, person_id) select trip_id, other.id from public.trip_people where person_id = p_person on conflict do nothing;
+  -- O link já mandado para um dos dois nomes continua valendo.
+  update public.person_invites set person_id = other.id where person_id = p_person and not exists (select 1 from public.person_invites where person_id = other.id);
   delete from public.people where id = p_person;
   update public.people set name = clean, user_id = coalesce(other.user_id, person.user_id) where id = other.id;
   return other.id;
@@ -522,6 +617,7 @@ begin
   if friend is null then raise exception 'not_allowed'; end if;
   delete from public.trip_members m where m.user_id = friend and m.role <> 'dono' and private.is_owner(m.trip_id);
   update public.people set user_id = null where id = p_person;
+  delete from public.person_invites where person_id = p_person; -- o link antigo não traz a pessoa de volta
 end $$;
 
 -- Troca o código, para o convite antigo parar de valer.
@@ -538,7 +634,7 @@ end $$;
 -- ---------------------------------------------------------------------
 -- 4. PERMISSÕES
 -- Desde 2026 o Supabase não publica tabela nova sozinho: sem estes "grant"
--- o app recebe erro 42501. Visitante sem login (anon) não recebe nada.
+-- o app recebe erro 42501. Visitante sem login (anon) só pode ver a prévia do convite que recebeu.
 -- As colunas listadas são as únicas que dá para gravar.
 -- ---------------------------------------------------------------------
 revoke all on all tables in schema public from public, anon, authenticated;
@@ -564,7 +660,9 @@ revoke all on all functions in schema public from public, anon, authenticated;
 grant execute on function public.save_moment(uuid, jsonb, integer, text), public.invite_person(uuid, uuid), public.join_trip(text),
   public.share_with_person(uuid, uuid), public.unlink_person(uuid), public.renew_invite(uuid), public.trip_code(uuid),
   public.rename_person(uuid, text), public.read_notices(), public.company(), public.profile_moments(uuid), public.hide_profile(uuid, boolean),
-  public.change_label(text, text[], text) to authenticated;
+  public.change_label(text, text[], text), public.person_link(uuid, uuid[], boolean), public.accept_invite(text) to authenticated;
+grant usage on schema public to anon;
+grant execute on function public.peek_invite(text) to anon, authenticated;
 
 -- ---------------------------------------------------------------------
 -- 5. ROW LEVEL SECURITY: quem enxerga e mexe em cada linha
@@ -578,6 +676,7 @@ alter table public.trip_people     enable row level security;
 alter table public.notices         enable row level security;
 alter table public.profile_hidden  enable row level security; -- sem regra: só as funções enxergam
 alter table public.invites         enable row level security; -- sem regra de leitura: só as funções enxergam
+alter table public.person_invites  enable row level security; -- idem
 
 -- Perfis: o meu e o de quem viaja comigo.
 drop policy if exists "ver perfis do grupo" on public.profiles;
