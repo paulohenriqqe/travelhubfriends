@@ -7,7 +7,7 @@ const CACHE = 'thf-v1'; // mude o número se um dia quiser limpar tudo
 const APP = [
   './', 'index.html', 'config.js', 'manifest.json', 'assets/app.css',
   'assets/account.js', 'assets/app.js', 'assets/calendar.js', 'assets/cities-pt.js',
-  'assets/city-search.js', 'assets/cover.js', 'assets/holidays.js', 'assets/home.js', 'assets/icons.js',
+  'assets/city-search.js', 'assets/cover.js', 'assets/holidays.js', 'assets/home.js', 'assets/icons.js', 'assets/install.js',
   'assets/journey-model.js', 'assets/journey-period.js', 'assets/journey-route.js', 'assets/journey-source.js', 'assets/journeys.js',
   'assets/map-look.js', 'assets/pages.js', 'assets/pickers.js', 'assets/reach.js', 'assets/retro.js', 'assets/route-editor.js', 'assets/social.js',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];

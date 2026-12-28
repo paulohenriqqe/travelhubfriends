@@ -54,7 +54,7 @@ As cidades e os contornos dos mapas são lidos do repositório `app_travelhub`, 
 node --test tests/*.cjs    # testes (com app_travelhub na pasta ao lado)
 ```
 
-**Instalar no celular:** no iPhone, abra no Safari e use Compartilhar > Adicionar à Tela de Início. No Android, abra no Chrome e use o menu > Instalar app.
+**Instalar no celular:** o próprio app mostra como, no Início e em *Perfil > Conta* (`assets/install.js`).
 
 ## Esqueci a senha: mandar e-mail para todo mundo
 

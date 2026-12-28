@@ -19,6 +19,7 @@ The screens come from TravelHub (`app_travelhub`) and follow the same rules. Wha
 - Perfil (`#perfil`, `/conexoes`, `/conta`, `/editar`), the page of a person (`#pessoa/id`) and Avisos (`#avisos`) are pages, never windows. A window (`Panel`) is only for an item of the plan, an invite and a code.
 - Notices are written by the database (`private.notify`), one per person, moment and kind until it is read. They live in the app; there are no messages to the phone.
 - Login: `Manter conectado` keeps the session for 60 days on the device (`thf:seen`), otherwise only in the tab. The password is never kept by the app, only offered to the browser. The link to change it comes back with `type=recovery` and opens in any browser (`fromLink`).
+- Installing (`assets/install.js`): one tap where the browser offers it, the steps on the iPhone. The line in the Home is only for phones and rests a month when put off; the way is always in Conta.
 - In somebody's open profile only the moments I am in too can be opened.
 - Photos are cut to 320px on the device and kept in `profiles.avatar`.
 - Sobre mim shows how much of Brazil (27 UFs) and of the world (195 countries: UN members, Vatican and Palestine) with `Reach.markup`, the same one in an open profile. No stamps and no floating card: it must not look like Airbnb.
