@@ -465,6 +465,43 @@ begin
   return other.id;
 end $$;
 
+-- Troca nomes de uma lista por outro (ou tira, sem p_to), sem repetir.
+create or replace function private.relabel(p_list jsonb, p_from text[], p_to text)
+returns jsonb language sql immutable set search_path = '' as $$
+  select coalesce(jsonb_agg(name order by place), '[]') from (
+    select name, min(place) as place from (
+      select case when lower(btrim(value)) = any (p_from) or lower(btrim(value)) = lower(p_to) then p_to else value end as name, ordinality as place
+      from jsonb_array_elements_text(case when jsonb_typeof(p_list) = 'array' then p_list else '[]' end) with ordinality) swapped
+    where name is not null group by name) names;
+$$;
+
+-- Apaga uma tag (ou artista) de todos os meus momentos, ou troca por outra. p_from traz as grafias da mesma tag.
+create or replace function public.change_label(p_field text, p_from text[], p_to text default null)
+returns integer language plpgsql security definer set search_path = '' as $$
+declare
+  clean text := nullif(btrim(regexp_replace(coalesce(p_to, ''), '\s+', ' ', 'g')), '');
+  old text[];
+  total integer;
+begin
+  if auth.uid() is null then raise exception 'login_required'; end if;
+  if p_field is null or p_field not in ('tags', 'artists') then raise exception 'not_allowed'; end if;
+  -- "Conexão" não é uma tag comum: marca a cidade em que só se passou.
+  select array_agg(lower(btrim(name))) into old from unnest(p_from) name where lower(btrim(name)) not in ('', 'conexão', 'conexao');
+  if old is null then raise exception 'bad_name'; end if;
+  if clean is not null and (char_length(clean) > 80 or clean ~ ';' or p_field = 'tags' and (clean ~ ',' or lower(clean) in ('conexão', 'conexao'))) then raise exception 'bad_name'; end if;
+
+  with changed as (
+    select t.id, t.journey
+        || case when t.journey ? p_field then jsonb_build_object(p_field, private.relabel(t.journey -> p_field, old, clean)) else '{}' end
+        || case when jsonb_typeof(t.journey -> 'locations') = 'array' then jsonb_build_object('locations', coalesce(
+             (select jsonb_agg(case when jsonb_typeof(stop -> p_field) = 'array' then stop || jsonb_build_object(p_field, private.relabel(stop -> p_field, old, clean)) else stop end order by place)
+              from jsonb_array_elements(t.journey -> 'locations') with ordinality as l(stop, place)), '[]')) else '{}' end as journey
+    from public.trips t where private.is_owner(t.id))
+  update public.trips t set journey = c.journey, version = t.version + 1 from changed c where c.id = t.id and c.journey is distinct from t.journey;
+  get diagnostics total = row_count;
+  return total;
+end $$;
+
 -- As pessoas que conheço no app. Cidade só de quem deixa ver o perfil.
 create or replace function public.company()
 returns table (id uuid, display_name text, avatar text, city text, is_private boolean, is_open boolean, is_hidden boolean)
@@ -555,10 +592,12 @@ grant execute on function private.is_member(uuid), private.is_owner(uuid), priva
 
 revoke all on function public.save_moment(uuid, jsonb, integer, text), public.invite_person(uuid, uuid), public.join_trip(text),
   public.share_with_person(uuid, uuid), public.unlink_person(uuid), public.renew_invite(uuid), public.trip_code(uuid),
-  public.rename_person(uuid, text), public.read_notices(), public.company(), public.profile_moments(uuid), public.hide_profile(uuid, boolean) from public, anon;
+  public.rename_person(uuid, text), public.read_notices(), public.company(), public.profile_moments(uuid), public.hide_profile(uuid, boolean),
+  public.change_label(text, text[], text) from public, anon;
 grant execute on function public.save_moment(uuid, jsonb, integer, text), public.invite_person(uuid, uuid), public.join_trip(text),
   public.share_with_person(uuid, uuid), public.unlink_person(uuid), public.renew_invite(uuid), public.trip_code(uuid),
-  public.rename_person(uuid, text), public.read_notices(), public.company(), public.profile_moments(uuid), public.hide_profile(uuid, boolean) to authenticated;
+  public.rename_person(uuid, text), public.read_notices(), public.company(), public.profile_moments(uuid), public.hide_profile(uuid, boolean),
+  public.change_label(text, text[], text) to authenticated;
 
 -- ---------------------------------------------------------------------
 -- 5. ROW LEVEL SECURITY: quem enxerga e mexe em cada linha
