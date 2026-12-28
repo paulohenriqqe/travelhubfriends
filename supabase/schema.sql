@@ -23,6 +23,17 @@ alter table public.profiles add constraint profiles_avatar_check check (avatar =
 alter table public.profiles drop constraint if exists profiles_city_check;
 alter table public.profiles add constraint profiles_city_check check (char_length(city) <= 80);
 
+-- Conta privada (o padrão): ninguém vê nada além dos momentos de que participa.
+-- Conta aberta: quem está ligado a mim vê também a cidade e um resumo dos momentos que criei, menos os em sigilo.
+alter table public.profiles add column if not exists is_private boolean not null default true;
+
+-- De quem eu escondo o meu perfil, mesmo com a conta aberta.
+create table if not exists public.profile_hidden (
+  owner_id uuid not null references public.profiles (id) on delete cascade,
+  user_id  uuid not null references public.profiles (id) on delete cascade,
+  primary key (owner_id, user_id)
+);
+
 -- Um momento. O cadastro completo (cidades, conexões, tags, artistas...) fica em "journey",
 -- no mesmo formato do TravelHub. As outras colunas são as que o banco precisa entender.
 create table if not exists public.trips (
@@ -151,6 +162,22 @@ returns boolean language sql stable security definer set search_path = '' as $$
                  where me.user_id = (select auth.uid()) and other.user_id = p_user);
 $$;
 
+-- Duas contas estão ligadas quando uma convidou a outra. Dois convidados do mesmo momento, não.
+create or replace function private.linked(p_a uuid, p_b uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.people where (owner_id = p_a and user_id = p_b) or (owner_id = p_b and user_id = p_a))
+      or exists (select 1 from public.trip_members a join public.trip_members b on b.trip_id = a.trip_id
+                 where a.user_id = p_a and b.user_id = p_b and 'dono' in (a.role, b.role));
+$$;
+
+-- Posso ver o perfil desta pessoa?
+create or replace function private.sees_profile(p_user uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.profiles where id = p_user and not is_private)
+     and private.linked(p_user, (select auth.uid()))
+     and not exists (select 1 from public.profile_hidden where owner_id = p_user and user_id = (select auth.uid()));
+$$;
+
 -- Vejo um nome fixo se fui eu que cadastrei ou se participo de um momento em que ele está.
 create or replace function private.sees_person(p_person uuid)
 returns boolean language sql stable security definer set search_path = '' as $$
@@ -277,6 +304,7 @@ returns integer language plpgsql security definer set search_path = '' as $$
 declare
   me uuid := auth.uid();
   saved public.trips;
+  was jsonb;
   names text[];
 begin
   if me is null then raise exception 'login_required'; end if;
@@ -294,6 +322,7 @@ begin
     if not private.is_owner(p_id) then raise exception 'not_allowed'; end if;
     if saved.last_request = p_request then return saved.version; end if; -- a mesma gravação chegou duas vezes
     if saved.version <> p_expected then raise exception 'stale_version'; end if;
+    was := saved.journey;
     -- Só o que muda o plano dos outros vira aviso: nome, datas, situação ou cidades.
     if (saved.journey ->> 'name', saved.journey ->> 'startDate', saved.journey ->> 'endDate', saved.journey ->> 'status', jsonb_path_query_array(saved.journey, '$.locations[*].city'))
        is distinct from (p_journey ->> 'name', p_journey ->> 'startDate', p_journey ->> 'endDate', p_journey ->> 'status', jsonb_path_query_array(p_journey, '$.locations[*].city')) then
@@ -302,6 +331,11 @@ begin
     update public.trips set name = btrim(p_journey ->> 'name'), start_date = nullif(p_journey ->> 'startDate', '')::date,
       end_date = nullif(p_journey ->> 'endDate', '')::date, journey = p_journey, version = saved.version + 1, last_request = p_request
     where id = p_id returning * into saved;
+    -- Entrou em sigilo: os convites já mandados param de funcionar.
+    if (p_journey ->> 'secret') = 'true' and (was ->> 'secret') is distinct from 'true' then
+      delete from public.invites where trip_id = p_id;
+      update public.trips set invite_code = private.new_invite_code() where id = p_id;
+    end if;
   end if;
 
   -- Os acompanhantes do momento e de cada parada viram nomes fixos.
@@ -378,6 +412,7 @@ begin
 end $$;
 
 -- Mostra a uma pessoa já conectada um momento (p_trip) ou todos em que o nome dela está.
+-- "Todos" nunca inclui os em sigilo: esses, só um por um.
 create or replace function public.share_with_person(p_person uuid, p_trip uuid default null)
 returns integer language plpgsql security definer set search_path = '' as $$
 declare
@@ -390,7 +425,8 @@ begin
   with added as (
     insert into public.trip_members (trip_id, user_id)
       select tp.trip_id, friend from public.trip_people tp
-      where tp.person_id = p_person and (p_trip is null or tp.trip_id = p_trip) and private.is_owner(tp.trip_id)
+      where tp.person_id = p_person and private.is_owner(tp.trip_id)
+        and (tp.trip_id = p_trip or p_trip is null and not exists (select 1 from public.trips t where t.id = tp.trip_id and t.journey ->> 'secret' = 'true'))
     on conflict do nothing returning trip_id)
   select coalesce(array_agg(trip_id), '{}') into shown from added;
   total := cardinality(shown);
@@ -429,6 +465,40 @@ begin
   return other.id;
 end $$;
 
+-- As pessoas que conheço no app. Cidade só de quem deixa ver o perfil.
+create or replace function public.company()
+returns table (id uuid, display_name text, avatar text, city text, is_private boolean, is_open boolean, is_hidden boolean)
+language sql stable security definer set search_path = '' as $$
+  select p.id, p.display_name, p.avatar, case when p.id = auth.uid() or v.seen then p.city else '' end,
+         case when p.id = auth.uid() then p.is_private end, v.seen,
+         exists (select 1 from public.profile_hidden h where h.owner_id = auth.uid() and h.user_id = p.id)
+  from public.profiles p, lateral (select private.sees_profile(p.id) as seen) v
+  where auth.uid() is not null and (p.id = auth.uid() or private.shares_trip_with(p.id) or private.linked(p.id, auth.uid()));
+$$;
+
+-- O resumo dos momentos que a pessoa criou: nome, datas e cidades. Nunca quem foi, roteiro, custos ou anotações.
+-- Para mim mesmo, responde o que os outros veriam com a conta aberta.
+create or replace function public.profile_moments(p_user uuid)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if auth.uid() is null or not (p_user = auth.uid() or private.sees_profile(p_user)) then return null; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'startDate', coalesce(t.start_date::text, ''), 'endDate', coalesce(t.end_date::text, ''), 'status', t.journey ->> 'status',
+      'locations', (select coalesce(jsonb_agg(jsonb_build_object('city', stop ->> 'city', 'region', stop ->> 'region', 'country', stop ->> 'country') order by place), '[]')
+                    from jsonb_array_elements(case when jsonb_typeof(t.journey -> 'locations') = 'array' then t.journey -> 'locations' else '[]' end) with ordinality as l(stop, place)))
+      order by t.start_date desc nulls first), '[]')
+    from public.trips t join public.trip_members m on m.trip_id = t.id and m.user_id = p_user and m.role = 'dono'
+    where (t.journey ->> 'secret') is distinct from 'true' and (t.journey ->> 'status') is distinct from 'cancelada');
+end $$;
+
+-- Esconde (ou volta a mostrar) o meu perfil para uma pessoa.
+create or replace function public.hide_profile(p_user uuid, p_hidden boolean)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null or p_user = auth.uid() then raise exception 'not_allowed'; end if;
+  if p_hidden then insert into public.profile_hidden (owner_id, user_id) values (auth.uid(), p_user) on conflict do nothing;
+  else delete from public.profile_hidden where owner_id = auth.uid() and user_id = p_user; end if;
+end $$;
+
 -- Marca todos os meus avisos como lidos.
 create or replace function public.read_notices()
 returns void language sql security definer set search_path = '' as $$
@@ -464,13 +534,15 @@ end $$;
 -- o app recebe erro 42501. Visitante sem login (anon) não recebe nada.
 -- As colunas listadas são as únicas que dá para gravar.
 -- ---------------------------------------------------------------------
-revoke all on public.profiles, public.trips, public.trip_members, public.itinerary_items, public.people, public.trip_people, public.invites, public.notices from public, anon, authenticated;
+revoke all on public.profiles, public.trips, public.trip_members, public.itinerary_items, public.people, public.trip_people, public.invites, public.notices, public.profile_hidden from public, anon, authenticated;
 
 grant usage on schema public to authenticated;
 -- O código do convite fica de fora: participante não chama gente para o momento dos outros.
 grant select (id, name, start_date, end_date, journey, version, created_by, created_at) on public.trips to authenticated;
-grant select on public.profiles, public.trip_members, public.itinerary_items, public.people, public.trip_people, public.notices to authenticated;
-grant update (display_name, avatar, city) on public.profiles to authenticated;
+-- Cidade e privacidade só saem pela função company(), que confere quem pergunta.
+grant select (id, display_name, avatar, created_at) on public.profiles to authenticated;
+grant select on public.trip_members, public.itinerary_items, public.people, public.trip_people, public.notices to authenticated;
+grant update (display_name, avatar, city, is_private) on public.profiles to authenticated;
 grant delete on public.trips, public.trip_members, public.itinerary_items to authenticated;
 grant insert (trip_id, title, category, item_date, item_time, city, address, lat, lng, estimated_cost, is_shared, url, notes)
   on public.itinerary_items to authenticated;
@@ -483,10 +555,10 @@ grant execute on function private.is_member(uuid), private.is_owner(uuid), priva
 
 revoke all on function public.save_moment(uuid, jsonb, integer, text), public.invite_person(uuid, uuid), public.join_trip(text),
   public.share_with_person(uuid, uuid), public.unlink_person(uuid), public.renew_invite(uuid), public.trip_code(uuid),
-  public.rename_person(uuid, text), public.read_notices() from public, anon;
+  public.rename_person(uuid, text), public.read_notices(), public.company(), public.profile_moments(uuid), public.hide_profile(uuid, boolean) from public, anon;
 grant execute on function public.save_moment(uuid, jsonb, integer, text), public.invite_person(uuid, uuid), public.join_trip(text),
   public.share_with_person(uuid, uuid), public.unlink_person(uuid), public.renew_invite(uuid), public.trip_code(uuid),
-  public.rename_person(uuid, text), public.read_notices() to authenticated;
+  public.rename_person(uuid, text), public.read_notices(), public.company(), public.profile_moments(uuid), public.hide_profile(uuid, boolean) to authenticated;
 
 -- ---------------------------------------------------------------------
 -- 5. ROW LEVEL SECURITY: quem enxerga e mexe em cada linha
@@ -498,6 +570,7 @@ alter table public.itinerary_items enable row level security;
 alter table public.people          enable row level security;
 alter table public.trip_people     enable row level security;
 alter table public.notices         enable row level security;
+alter table public.profile_hidden  enable row level security; -- sem regra: só as funções enxergam
 alter table public.invites         enable row level security; -- sem regra de leitura: só as funções enxergam
 
 -- Perfis: o meu e o de quem viaja comigo.
