@@ -15,7 +15,7 @@ const Account = (() => {
     email_not_confirmed: 'Falta confirmar o e-mail.', email_address_not_authorized: 'O cadastro está pedindo confirmação por e-mail. Quem criou o app precisa desligar "Confirm email" no Supabase.',
     invite_not_found: 'Este convite não existe ou não vale mais. Peça outro.', invite_used: 'Este convite já foi usado por outra conta. Peça outro.', own_invite: 'Este convite é para outra pessoa: mande o link para ela.',
     not_allowed: 'Isso não existe mais ou só quem criou o momento pode mudar.', stale_version: 'Este momento foi alterado em outro aparelho. Atualize a página antes de salvar.', too_big: 'Este momento ficou grande demais para salvar.',
-    bad_name: 'Este nome não vale: escreva uma pessoa só, sem vírgula.', both_linked: 'As duas pessoas já têm conta. Desligue uma delas antes de juntar.',
+    bad_name: 'Este nome não vale: escreva um só, sem vírgula.', both_linked: 'As duas pessoas já têm conta. Desligue uma delas antes de juntar.',
     42501: 'Você não tem permissão para isso.', PGRST205: 'O banco está desatualizado. Rode o schema.sql no Supabase.', PGRST202: 'O banco está desatualizado. Rode o schema.sql no Supabase.', 23514: 'Algum campo tem um valor que não é aceito.'
   };
   const offline = error => !navigator.onLine || /failed to fetch|load failed|networkerror|timed? ?out|aborted/i.test(error?.message || '') || ['AuthRetryableFetchError', 'TimeoutError', 'AbortError'].includes(error?.name);

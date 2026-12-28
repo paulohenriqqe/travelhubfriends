@@ -126,8 +126,8 @@ const Social = (() => {
   const items = new Map(), $ = id => document.getElementById(id), esc = value => escapeHtml(value ?? ''), db = () => Account.db();
   const owns = journey => !journey.share || journey.share.role === 'dono';
   let profiles = new Map(), notices = [], section = '', shownPerson = '', fresh = new Set();
-  /* The photo of the account or, without one, the first letter of the name. */
-  const face = (name, user, kind = '') => { const photo = profiles.get(user)?.avatar; return `<span class="tile avatar ${kind}">${photo ? `<img src="${esc(photo)}" alt="">` : esc(([...name.trim()][0] || '?').toUpperCase())}</span>`; };
+  /* The photo of the account or, without one, the first letters of the name, always in the same colour for the same person. */
+  const face = (name, user, kind = '') => { const photo = profiles.get(user)?.avatar; const words = name.trim().split(/\s+/), letters = [words[0], words.length > 1 ? words.at(-1) : ''].map(word => [...word.replace(/[^\p{L}\p{N}]/gu, '')][0] || '').join('').toUpperCase() || '?', tone = user && user === Account.me() ? '' : ` tone-${[...TravelHubModel.key(name)].reduce((sum, letter) => sum + letter.codePointAt(0), 0) % 5}`; return `<span class="tile avatar ${kind}${tone}">${photo ? `<img src="${esc(photo)}" alt="">` : esc(letters)}</span>`; };
   const act = (action, id, text, kind = 'link') => `<button type="button" class="${kind}" data-social="${action}" data-id="${esc(id)}">${text}</button>`;
   const row = (name, detail, end = '', user = '') => `<div class="row">${face(name, user)}<span class="row-text"><strong>${esc(name)}</strong>${detail ? `<small>${esc(detail)}</small>` : ''}</span>${end}</div>`;
   const fail = error => showToast(Account.explain(error), 'error');
@@ -320,13 +320,13 @@ const Social = (() => {
   const hiddenFrom = item => item.user && item.person ? item.moments.filter(journey => owns(journey) && !sees(item, journey)) : [];
   const shareable = item => hiddenFrom(item).filter(journey => !journey.secret);
   const accountOf = item => item.account && TravelHubModel.key(item.account) !== TravelHubModel.key(item.name) ? item.account : '';
-  const connectionCard = item => `<button type="button" class="person-card" data-social="person" data-id="${item.key}">${face(item.name, item.user, 'big')}<strong>${esc(item.name)}</strong><small>${plural(item.moments.length, 'momento', 'momentos')}</small>${item.user ? `<span class="connected">${icon('circle-check')}${esc(accountOf(item) || 'Tem conta')}</span>` : '<span class="invite-word">Convidar</span>'}</button>`;
+  const connectionCard = item => `<button type="button" class="person-card" data-social="person" data-id="${item.key}">${face(item.name, item.user, 'big')}<strong>${esc(item.name)}</strong><small>${plural(item.moments.length, 'momento', 'momentos')}</small>${item.user ? `<span class="connected">${icon('circle-check')}${esc(accountOf(item) || 'Tem conta')}</span>` : ''}</button>`;
 
   /* ---- The profile, with its sections in the side as pages of their own ---- */
-  const SECTIONS = { '': ['Sobre mim', 'circle-user-round'], conexoes: ['Conexões', 'users'], privacidade: ['Privacidade', 'lock'], conta: ['Conta', 'settings'] };
+  const SECTIONS = { '': ['Sobre mim', 'circle-user-round'], conexoes: ['Conexões', 'users'], tags: ['Tags', 'hash'], privacidade: ['Privacidade', 'lock'], conta: ['Conta', 'settings'] };
   function profilePage() {
     const active = section === 'editar' ? '' : section, nav = Object.entries(SECTIONS).map(([key, [text, picture]]) => `<button type="button" class="${key === active ? 'active' : ''}" ${key === active ? 'aria-current="page"' : ''} data-social="profile" data-id="${key}">${icon(picture)}${text}</button>`).join('');
-    $('view-profile').innerHTML = `<div class="profile"><nav class="profile-nav" aria-label="Perfil">${nav}</nav><div class="profile-body">${!Journeys.ready() ? '<p class="empty">Carregando…</p>' : { '': aboutMarkup, editar: editMarkup, conexoes: connectionsMarkup, privacidade: privacyMarkup, conta: accountMarkup }[section]()}</div></div>`;
+    $('view-profile').innerHTML = `<div class="profile"><nav class="profile-nav" aria-label="Perfil">${nav}</nav><div class="profile-body">${!Journeys.ready() ? '<p class="empty">Carregando…</p>' : { '': aboutMarkup, editar: editMarkup, conexoes: connectionsMarkup, tags: tagsMarkup, privacidade: privacyMarkup, conta: accountMarkup }[section]()}</div></div>`;
     refreshIcons();
   }
   function stamps(journeys = Journeys.records()) {
@@ -348,10 +348,58 @@ const Social = (() => {
       <section class="profile-part"><div class="profile-head"><h3>Quem esteve comigo</h3>${list.length > 4 ? `<button type="button" class="link" data-social="profile" data-id="conexoes">Ver as ${list.length}${icon('arrow-right')}</button>` : ''}</div>${list.length ? `<div class="people-cards few">${list.slice(0, 5).map(connectionCard).join('')}</div>` : '<p class="empty">Coloque quem foi com você nos momentos, e as pessoas aparecem aqui.</p>'}</section>`;
   }
   function connectionsMarkup() {
-    const list = connections(), linked = list.filter(item => item.user), free = list.filter(item => !item.user), block = (title, items) => items.length ? `<section class="profile-part"><h3>${title}<small>${items.length}</small></h3><div class="people-cards">${items.map(connectionCard).join('')}</div></section>` : '';
+    const list = connections(), linked = list.filter(item => item.user), free = list.filter(item => !item.user), block = (title, items, hint = '') => items.length ? `<section class="profile-part"><h3>${title}<small>${items.length}</small></h3>${hint ? `<p class="empty">${hint}</p>` : ''}<div class="people-cards">${items.map(connectionCard).join('')}</div></section>` : '';
     return `<div class="profile-head"><h2>Conexões</h2><button type="button" class="button soft" data-social="code">Tenho um código</button></div>
-      ${list.length ? '' : '<p class="empty">Coloque quem foi com você nos momentos, e as pessoas aparecem aqui para convidar.</p>'}${block('No TravelHub Friends', linked)}${block('Ainda sem conta', free)}`;
+      ${list.length ? '' : '<p class="empty">Coloque quem foi com você nos momentos, e as pessoas aparecem aqui para convidar.</p>'}${block('No TravelHub Friends', linked)}${block('Ainda sem conta', free, 'Toque em alguém para convidar.')}`;
   }
+  /* ---- Tags and artists: change the name, delete or put another in the place ---- */
+  const KINDS = { tags: ['Tags', 'hash', 'tag', 'esta tag', 'outra tag'], artists: ['Artistas', 'mic-vocal', 'artista', 'este artista', 'outro artista'] };
+  let kind = 'tags', openLabel = '', step = '';
+  function labels(field = kind) {
+    const list = new Map(), add = (name, journey) => { const key = TravelHubModel.key(name); if (!key || field === 'tags' && TravelHubModel.isMark(name)) return; if (!list.has(key)) list.set(key, { key, name, names: new Set(), moments: new Set() }); const item = list.get(key); item.names.add(name); if (journey) item.moments.add(journey); };
+    const all = Journeys.records(), others = new Set(all.filter(journey => !owns(journey)).flatMap(journey => journey[field].map(TravelHubModel.key)));
+    all.filter(owns).forEach(journey => [journey, ...journey.locations].forEach(part => (part[field] || []).forEach(name => add(name, journey))));
+    // Suggestions that no moment uses; the ones of a friend's moment are not mine to change.
+    state.lists[field].forEach(name => { if (!others.has(TravelHubModel.key(name))) add(name); });
+    return [...list.values()].sort((a, b) => b.moments.size - a.moments.size || a.name.localeCompare(b.name, 'pt-BR'));
+  }
+  function tagsMarkup() {
+    const list = labels(), [title, picture, , , other] = KINDS[kind], tab = key => `<button type="button" class="${key === kind ? 'active' : ''}" aria-pressed="${key === kind}" data-social="label-kind" data-id="${key}">${KINDS[key][0]}</button>`;
+    const body = item => {
+      const count = item.moments.size, names = [...item.moments].sort((a, b) => (b.startDate || '9').localeCompare(a.startDate || '9')).map(journey => journey.name), rest = list.filter(option => option !== item), buttons = text => `<p class="error" role="alert"></p><div class="form-buttons"><button type="button" class="button outlined" data-social="label-step" data-id="">Cancelar</button>${text}</div>`;
+      if (step === 'rename') return `<form class="label-form" data-label="rename" novalidate><label class="field"><span class="label">Nome</span><input class="form-input" name="to" maxlength="80" autocomplete="off" value="${esc(item.name)}"></label>${buttons('<button class="button">Salvar</button>')}</form>`;
+      if (step === 'delete') return `<form class="label-form" data-label="delete" novalidate><fieldset class="pick-one"><legend>${count === 1 ? 'O que fazer com o momento que usa' : `O que fazer com os ${count} momentos que usam`} “${esc(item.name)}”?</legend>
+        <label><input type="radio" name="how" value="drop" checked><span><strong>Só apagar</strong><small>${count === 1 ? 'Ele fica' : 'Eles ficam'} sem ${KINDS[kind][3]}</small></span></label>
+        ${rest.length ? `<label><input type="radio" name="how" value="swap"><span><strong>Trocar por ${other}</strong><small>${count === 1 ? 'Ele passa' : 'Eles passam'} a usar a que você escolher</small></span></label><div class="swap-to"><select class="form-input" name="to" aria-label="Trocar por">${rest.slice().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).map(option => `<option>${esc(option.name)}</option>`).join('')}</select></div>` : ''}</fieldset>${buttons('<button class="button danger"><span class="drop-word">Apagar</span><span class="swap-word">Trocar</span></button>')}</form>`;
+      return `${count ? `<p class="empty">${esc(names.slice(0, 5).join(', '))}${names.length > 5 ? ` e mais ${names.length - 5}` : ''}</p>` : ''}<div class="label-actions">${count ? `<button type="button" class="link" data-social="label-step" data-id="rename">${icon('pencil')}Mudar nome</button>` : ''}<button type="button" class="link danger" data-social="${count ? 'label-step' : 'label-forget'}" data-id="delete">${icon('trash')}Apagar</button></div>`;
+    };
+    return `<div class="profile-head"><h2>Tags</h2></div><div class="segmented label-kinds" role="group" aria-label="O que organizar">${Object.keys(KINDS).map(tab).join('')}</div>
+      ${list.length ? `<div class="labels">${list.map(item => { const open = item.key === openLabel; return `<div class="label-item${open ? ' open' : ''}"><button type="button" class="row" aria-expanded="${open}" data-social="label" data-id="${esc(item.key)}">${tile(icon(picture))}<span class="row-text"><strong>${esc(item.name)}</strong><small>${item.moments.size ? plural(item.moments.size, 'momento', 'momentos') : 'Em nenhum momento'}</small></span>${icon('chevron-down')}</button>${open ? `<div class="label-body">${body(item)}</div>` : ''}</div>`; }).join('')}</div>` : `<p class="empty">${title === 'Tags' ? 'As tags' : 'Os artistas'} dos seus momentos aparecem aqui.</p>`}`;
+  }
+  function drawLabels(focus) { const top = document.querySelector('.content').scrollTop; profilePage(); document.querySelector('.content').scrollTop = top; if (focus) document.querySelector(focus)?.focus({ preventScroll: true }); }
+  async function changeLabel(item, to) {
+    const field = kind;
+    await Account.run(db().rpc('change_label', { p_field: field, p_from: [...item.names], p_to: to || null }));
+    item.names.forEach(name => removeFromList(field, name)); if (to) addToList(field, to);
+    openLabel = to ? TravelHubModel.key(to) : ''; step = '';
+    await Journeys.load(true); drawLabels();
+  }
+  async function submitLabel(form) {
+    const item = labels().find(label => label.key === openLabel), message = form.querySelector('.error'), send = form.querySelector('.button:not([type])'), renaming = form.dataset.label === 'rename';
+    const to = renaming || form.elements.how.value === 'swap' ? form.elements.to.value.trim() : '', same = labels().find(label => label !== item && label.key === TravelHubModel.key(to));
+    message.textContent = renaming && !to ? 'Escreva o nome.' : kind === 'tags' && /[,;]/.test(to) ? 'Escreva uma tag só, sem vírgula.' : '';
+    if (message.textContent) return;
+    if (renaming && to === item.name) { step = ''; drawLabels(); return; }
+    if (renaming && same && !confirm(`“${same.name}” já existe. Juntar as duas?`)) return;
+    send.disabled = true;
+    try {
+      const where = plural(item.moments.size, 'momento', 'momentos');
+      await changeLabel(item, same && !renaming ? same.name : to);
+      showToast(renaming ? `Nome mudado em ${where}.` : to ? `${item.name} virou ${same?.name || to} em ${where}.` : `${item.name} saiu de ${where}.`, 'success');
+    } catch (error) { message.textContent = Account.explain(error); send.disabled = false; }
+  }
+  document.addEventListener('submit', event => { if (event.target.dataset.label) { event.preventDefault(); submitLabel(event.target); } });
+
   /* ---- Privacy: who sees what, in one page ---- */
   const isOpen = () => profiles.get(Account.me())?.is_private === false;
   let choosing = false, preview = null;
@@ -535,13 +583,13 @@ const Social = (() => {
   function take(data) { if (!data) return; profiles = new Map(data.profiles.map(item => [item.id, item])); notices = data.notices; drawAvatar(); drawBell(); redraw(); }
   /* What is being written is never drawn over. */
   function redraw() {
-    if (state.activeView === 'profile' && section !== 'editar') { profilePage(); Cover.stamp(); }
+    if (state.activeView === 'profile' && section !== 'editar' && !(section === 'tags' && step)) { profilePage(); Cover.stamp(); }
     if (state.activeView === 'person' && !$('person-name') && !document.querySelector('#invite-slot .invite-text')) personPage();
     if (state.activeView === 'notices') noticesPage();
   }
   const PAGES = { profile: profilePage, person: personPage, notices: noticesPage };
   function open(view, id = '') {
-    if (view === 'profile') { choosing = false; preview = null; }
+    if (view === 'profile') { choosing = false; preview = null; openLabel = step = ''; }
     if (view === 'profile') section = id in SECTIONS || id === 'editar' ? id : '';
     if (view === 'person') shownPerson = id;
     if (view === 'notices') fresh = new Set();
@@ -622,6 +670,10 @@ const Social = (() => {
     if (action === 'photo') pickPhoto();
     if (action === 'photo-clear') { photo = ''; showPhoto(); }
     if (action === 'send') await share(button.dataset.text);
+    if (action === 'label-kind') { kind = id; openLabel = step = ''; drawLabels(); }
+    if (action === 'label') { openLabel = openLabel === id ? '' : id; step = ''; drawLabels(`[data-social="label"][data-id="${CSS.escape(id)}"]`); }
+    if (action === 'label-step') { step = id; drawLabels(id === 'rename' ? '.label-form input' : id ? '.label-form [name="how"]' : '.label-item.open .row'); }
+    if (action === 'label-forget') { const item = labels().find(label => label.key === openLabel); item.names.forEach(name => removeFromList(kind, name)); openLabel = ''; drawLabels(); showToast(`${item.name} saiu da lista.`, 'success'); }
     if (action === 'private') await setPrivate();
     if (action === 'secret') await setSecret(Journeys.find(id));
     if (action === 'choose') { choosing = !choosing; profilePage(); Cover.stamp(); }

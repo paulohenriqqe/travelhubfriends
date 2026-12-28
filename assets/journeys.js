@@ -123,6 +123,7 @@ const Journeys = (() => {
       if (id !== 'j-year') values.sort((a, b) => a.localeCompare(b, 'pt-BR'));
       const select = $(id);
       select.replaceChildren(new Option(label, ''), ...values.map(value => new Option(value, value)));
+      if (id === 'j-tag') select.append(document.createElement('hr'), new Option('Organizar tags…', '*'));
       select.value = values.includes(selected) ? selected : '';
     }
     year = $('j-year').value;
@@ -455,7 +456,7 @@ const Journeys = (() => {
       const open=toggle.getAttribute('aria-expanded')!=='true';
       toggle.setAttribute('aria-expanded',open);
     });
-    $('j-year').addEventListener('change',e=>{year=e.target.value;render();});$('j-country').addEventListener('change',e=>{country=e.target.value;render();});$('j-tag').addEventListener('change',e=>{tagFilter=e.target.value;render();});
+    $('j-year').addEventListener('change',e=>{year=e.target.value;render();});$('j-country').addEventListener('change',e=>{country=e.target.value;render();});$('j-tag').addEventListener('change',e=>{if(e.target.value==='*'){e.target.value=tagFilter;Social.open('profile','tags');return;}tagFilter=e.target.value;render();});
     document.addEventListener('click',e=>{
       const status=e.target.closest('#journeys-status [data-status]');if(status){filter=status.dataset.status;render();return;}
       const target=e.target.closest('[data-journey-action]');if(!target)return;
