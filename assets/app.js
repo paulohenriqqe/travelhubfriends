@@ -116,6 +116,7 @@ function switchView(view) {
   Pages.arrive(view, view === "trip" ? Journeys.current() : ["profile", "person"].includes(view) ? Social.viewId(view) : view === "retro" ? Retro.current() : "");
   document.getElementById("account-button").classList.toggle("active", view === "profile" || view === "person");
   document.getElementById("notices-button").classList.toggle("active", view === "notices");
+  Account.refresh(4000);
   if (view === "calendar") Calendar.open();
   if (view === "map") {
     MapLook.open();

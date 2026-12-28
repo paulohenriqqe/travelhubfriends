@@ -2,6 +2,8 @@
    Every list in the app uses listRow and every ranking uses rankRow. */
 const stateName = code => state.ibgeUFs.find(uf => uf.sigla === code)?.nome || code;
 const icon = name => `<i data-lucide="${name}" aria-hidden="true"></i>`;
+/* What needs explaining waits behind an "i": the pointer, a tap or the keyboard shows it, with the same label of the charts. */
+const info = text => `<button type="button" class="info" data-tip="${escapeHtml(text)}" aria-label="${escapeHtml(text)}">${icon('info')}</button>`;
 /* "30/08 a 06/09": the year is already in the heading above. */
 function shortPeriod(start, end) {
   if (!start) return 'Sem data';
@@ -77,7 +79,7 @@ function momentCard(journey, { year = false, map = false } = {}) {
   const drawn = journey.locations.some(stop => stop.lat !== null && stop.lng !== null);
   return `<button type="button" class="card ${journey.status}" ${open}><span class="card-picture">${drawn ? `<span class="cover-map" data-cover="${escapeHtml(journey.id)}" aria-hidden="true"></span>` : ''}${flagOf(journey)}<span class="card-icon${drawn ? '' : ' alone'}">${icon(tripIcon(journey))}</span></span><span class="card-text"><strong>${secretMark(journey)}${escapeHtml(journey.name)}</strong>${line(where)}${line(when)}</span></button>`;
 }
-const heading = (iconName, text, link = '') => `<div class="panel-head"><h2>${icon(iconName)}${escapeHtml(text)}</h2>${link}</div>`;
+const heading = (iconName, text, link = '', about = '') => `<div class="panel-head"><h2>${icon(iconName)}${escapeHtml(text)}${about ? info(about) : ''}</h2>${link}</div>`;
 
 /* ---- Home: what comes next, what has been lived and where. Lists and rankings live in their own pages. ---- */
 function renderHome() {
@@ -96,15 +98,23 @@ function renderHomeSign() {
   if (!Journeys.ready()) { root.innerHTML = `<div class="cards strip" aria-hidden="true">${'<span class="card"><span class="card-picture"></span><span class="card-text"></span></span>'.repeat(3)}</div>`; return; }
   const late = Journeys.late(), upcoming = Journeys.records().filter(journey => journey.status === 'planejada' && !late.includes(journey) && ((journey.endDate || journey.startDate || '9') >= Journeys.today())).sort((a, b) => (a.startDate || '9').localeCompare(b.startDate || '9') || byName(a, b));
   const pending = late.length ? `<button type="button" class="tag soon" ${late.length === 1 ? `data-journey-action="complete" data-id="${escapeHtml(late[0].id)}" title="${escapeHtml(late[0].name)}" aria-label="Concluir ${escapeHtml(late[0].name)}"` : 'data-home="planned"'}>${late.length} para concluir</button>` : '';
-  if (!upcoming.length) { message('Para onde agora?', `<button type="button" class="button" onclick="Journeys.open()">${icon('plus')}Planejar momento</button>${pending}`); return; }
-  root.innerHTML = `<div class="strip-head"><h2>Vem aí</h2>${pending}${upcoming.length > 3 ? `<button type="button" class="link" data-home="planned">Ver os ${upcoming.length}${icon('arrow-right')}</button>` : ''}</div><div class="cards strip">${upcoming.slice(0, 3).map(journey => momentCard(journey, { year: farAhead(journey), map: true })).join('')}</div>`;
+  const plan = kind => `<button type="button" class="button ${kind}" onclick="Journeys.open()">${icon('plus')}Planejar momento</button>`;
+  const show = (title, link, cards, rest = '') => { root.innerHTML = `<div class="strip-head"><h2>${title}</h2>${pending}${link}</div><div class="cards strip">${cards}</div>${rest}`; };
+  const panel = (text, kind = '') => `<div class="card-plan ${kind}"><p>${text}</p>${plan('outlined')}</div>`, card = journey => momentCard(journey, { year: journey.status === 'concluida' || farAhead(journey), map: true });
+  const past = Journeys.records().filter(journey => journey.status === 'concluida').sort(newestFirst);
+  if (upcoming.length) {
+    show('Vem aí', upcoming.length > 3 ? `<button type="button" class="link on-computer" data-home="planned">Ver os ${upcoming.length}${icon('arrow-right')}</button>` : '', upcoming.slice(0, 3).map(card).join('') + (upcoming.length < 3 ? panel('E depois?', upcoming.length === 1 ? 'wide' : 'on-computer') : ''),
+      upcoming.length > 2 ? `<button type="button" class="strip-more" data-home="planned">Ver mais ${plural(upcoming.length - 2, 'momento', 'momentos')}${icon('arrow-right')}</button>` : '');
+  } else if (past.length) show('Últimos momentos', `<button type="button" class="link" data-home="done">Ver todos${icon('arrow-right')}</button>`, past.slice(0, 2).map(card).join('') + panel('Para onde agora?', past.length === 1 ? 'wide' : ''));
+  else root.innerHTML = `<div class="welcome"><span class="cover-map" data-cover-brazil aria-hidden="true"></span><div><h2>Seu mapa começa aqui</h2><p>Cada momento pinta um lugar.</p>${plan('')}<button type="button" class="button outlined" data-social="code">Tenho um convite</button></div></div>`;
+  refreshIcons();
   Cover.paint();
 }
 /* Each number opens the page that explains it. */
 function renderHomeTotals(places) {
   const done = Journeys.records().filter(journey => journey.status === 'concluida'), been = level => [...places[level].values()].filter(item => item.trips.length), cities = been('cities');
   const parts = [
-    ['Até hoje', ['trips', 'camera', done.length, 'momento', 'momentos'], ['days', 'calendar-days', done.reduce((sum, journey) => sum + TravelHubModel.travelDays(journey), 0), 'dia', 'dias']],
+    ['Até hoje', ['trips', 'tickets', done.length, 'momento', 'momentos'], ['days', 'calendar-days', done.reduce((sum, journey) => sum + TravelHubModel.travelDays(journey), 0), 'dia', 'dias']],
     ['No Brasil', ['states', 'map', been('states').length, 'UF', 'UFs'], ['brazil', 'map-pin', cities.filter(item => item.key.startsWith('BR|')).length, 'cidade', 'cidades']],
     ['No mundo', ['countries', 'globe', been('countries').length, 'país', 'países'], ['cities', 'map-pin', cities.length, 'cidade', 'cidades']]
   ];
@@ -145,6 +155,7 @@ document.addEventListener('click', event => {
     else if (value === 'brazil') openMapAt('cities', true);
     else openMapAt(value);
   }
+  if (action === 'done') Journeys.show({ status: 'concluida' });
   if (action === 'planned') Journeys.show({ status: 'planejada', order: 'oldest' });
   if (action === 'year') Journeys.show({ year: value });
   if (action === 'map') openMapAt('states');

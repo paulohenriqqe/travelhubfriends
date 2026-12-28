@@ -1,7 +1,7 @@
 /* Every screen is a page: the browser's back button and the phone's back gesture work, and #mapa, #momentos and #momento/id open directly (the old #viagens and #viagem/id too). */
 const Pages = (() => {
   const names = { dashboard: '', journeys: 'momentos', map: 'mapa', calendar: 'calendario', trip: 'momento', 'journey-editor': 'editar', profile: 'perfil', person: 'pessoa', notices: 'avisos', retro: 'retrospectiva' };
-  const looks = { dashboard: ['Início', 'house'], journeys: ['Momentos', 'camera'], map: ['Mapa', 'map'], calendar: ['Calendário', 'calendar-days'], trip: ['Momento', 'route'], profile: ['Perfil', 'circle-user-round'], person: ['Pessoa', 'users'], notices: ['Avisos', 'bell'], retro: ['Retrospectiva', 'sparkles'] };
+  const looks = { dashboard: ['Início', 'house'], journeys: ['Momentos', 'tickets'], map: ['Mapa', 'map'], calendar: ['Calendário', 'calendar-days'], trip: ['Momento', 'route'], profile: ['Perfil', 'circle-user-round'], person: ['Pessoa', 'users'], notices: ['Avisos', 'bell'], retro: ['Retrospectiva', 'sparkles'] };
   const trail = [{ view: 'dashboard', id: '', scroll: 0 }];
   let at = 0, moving = false, ignore = 0, wanted = '';
   const scroller = () => document.querySelector('.content');

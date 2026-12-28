@@ -18,7 +18,7 @@ const Retro = (() => {
   function firsts(pick) { const found = new Map(); lived().forEach(journey => placesOf(journey).forEach(place => { const id = pick(place); if (id && !found.has(id)) found.set(id, { place, year: yearOf(journey) }); })); return found; }
   const open = journey => `data-journey-action="detail" data-id="${esc(journey.id)}"`;
   const tipOf = journey => esc(`${journey.name}, ${shortPeriod(journey.startDate, journey.endDate)}`);
-  const part = (title, note, body) => `<section class="retro-part"><h3>${title}</h3>${note ? `<p>${note}</p>` : ''}${body}</section>`;
+  const part = (title, note, body, about = '') => `<section class="retro-part"><h3>${title}${about ? info(about) : ''}</h3>${note ? `<p>${note}</p>` : ''}${body}</section>`;
   const chips = () => `<div class="chips retro-years" role="group" aria-label="Ano">${['', ...years().reverse()].map(item => `<button type="button" class="${item === year ? 'active' : ''}" aria-pressed="${item === year}" data-retro="year" data-value="${item}">${item || 'Todos os anos'}</button>`).join('')}</div>`;
 
   /* ---- All the years ---- */
@@ -33,31 +33,37 @@ const Retro = (() => {
     return part('Seus anos, lado a lado', best && years().length > 1 ? `O mais cheio foi ${best[0]}, com ${daysText(best[1])} de momentos.` : '', `<div class="lanes"><div class="lane lane-months" aria-hidden="true"><span></span><div class="lane-track">${MONTHS.map((name, index) => `<span style="left:${(index / 12 * 100).toFixed(2)}%">${name.slice(0, 3).toLowerCase()}</span>`).join('')}</div><span></span></div>${list.map(row).join('')}</div>${all.some(journey => journey.status === 'planejada') ? '<p class="retro-legend"><span><i class="been"></i>Já foi</span><span><i class="next"></i>Vem aí</span></p>' : ''}`);
   }
   /* The artists as the poster of a festival: who was seen more comes bigger. */
-  function lineUp(list, title, note = '') {
+  function lineUp(list, title) {
     const artists = tally(list, 'artists');
     if (!artists.length) return '';
     const max = artists[0].list.length, size = count => max === 1 ? 1 : (count - 1) / (max - 1);
     const seen = item => year ? '' : `, ${andList([...new Set(item.list.map(yearOf))])}`;
-    return part(title, note, `<div class="poster">${artists.map(item => `<button type="button" style="--size:${size(item.list.length).toFixed(2)}" data-retro="artist" data-value="${esc(item.name)}" data-tip="${esc(`${plural(item.list.length, 'vez', 'vezes')}${seen(item)}`)}">${esc(item.name)}${item.list.length > 1 ? `<small>${item.list.length}×</small>` : ''}</button>`).join('')}</div>`);
+    return part(title, '', `<div class="poster">${artists.map(item => `<button type="button" style="--size:${size(item.list.length).toFixed(2)}" data-retro="artist" data-value="${esc(item.name)}" data-tip="${esc(`${plural(item.list.length, 'vez', 'vezes')}${seen(item)}`)}">${esc(item.name)}${item.list.length > 1 ? `<small>${item.list.length}×</small>` : ''}</button>`).join('')}</div>`, 'Quanto maior o nome, mais vezes você viu.');
   }
   function tagGrid(list) {
     const tags = tally(list, 'tags'), columns = years(), max = Math.max(...tags.flatMap(tag => columns.map(of => tag.list.filter(journey => yearOf(journey) === of).length)), 1);
     if (!tags.length || columns.length < 2) return tags.length ? tagTiles(list, []) : '';
     const cell = (tag, of) => { const count = tag.list.filter(journey => yearOf(journey) === of).length; return `<td>${count ? `<button type="button" style="--dot:${Math.sqrt(count / max).toFixed(3)}" data-retro="tag" data-value="${esc(tag.name)}" data-year="${of}" data-tip="${esc(`${tag.name} em ${of}: ${andList(tag.list.filter(journey => yearOf(journey) === of).map(journey => journey.name))}`)}"><i></i><b>${count}</b></button>` : '<span aria-label="nenhum"></span>'}</td>`; };
     const line = (tag, index) => `<tr${index > 7 ? ' class="extra"' : ''}><th scope="row">${esc(tag.name)}</th>${columns.map(of => cell(tag, of)).join('')}</tr>`;
-    return part('O que mais teve', 'Quantos momentos com cada tag, ano a ano.', `<div class="bubbles-box"><table class="bubbles"><thead><tr><th><span class="sr-only">Tag</span></th>${columns.map(of => `<th scope="col">${of}</th>`).join('')}</tr></thead><tbody>${tags.map(line).join('')}</tbody></table></div>${tags.length > 8 ? `<button type="button" class="link" data-retro="more">Ver as ${tags.length} tags${icon('chevron-down')}</button>` : ''}`);
+    return part('O que mais teve', '', `<div class="bubbles-box"><table class="bubbles"><thead><tr><th><span class="sr-only">Tag</span></th>${columns.map(of => `<th scope="col">${of}</th>`).join('')}</tr></thead><tbody>${tags.map(line).join('')}</tbody></table></div>${tags.length > 8 ? `<button type="button" class="link" data-retro="more">Ver as ${tags.length} tags${icon('chevron-down')}</button>` : ''}`, 'Quantos momentos com cada tag, ano a ano.');
   }
-  /* 27 squares per year: what was already known and what that year added. */
+  /* 27 squares per year: the UFs of that year for the first time, after the ones already known. The years ahead come too. */
   function growth() {
-    const found = [...firsts(place => place.uf).values()], columns = years();
-    if (!found.length || columns.length < 2) return '';
-    let before = 0;
-    const rows = columns.map(of => { const fresh = found.filter(item => item.year === of).map(item => item.place), old = before; before += fresh.length; return `<div class="grow"><button type="button" class="lane-year" data-retro="year" data-value="${of}">${of}</button><div class="grow-cells" role="img" aria-label="${before} de 27 UFs">${Array.from({ length: 27 }, (_, index) => { const place = fresh[index - old]; return `<i class="${index < old ? 'old' : place ? 'been' : ''}"${place ? ` data-tip="${esc(`${place.name}, primeira vez em ${of}`)}"` : ''}>${place ? place.uf : ''}</i>`; }).join('')}</div><span class="lane-side"><b>${Reach.percent(before, 27)}</b>do Brasil</span></div>`; }).join('');
-    return part('O mapa crescendo', 'As UFs que cada ano trouxe pela primeira vez.', `<div class="grows">${rows}</div>`);
+    const known = [...firsts(place => place.uf).values()].map(item => ({ uf: item.place.uf, year: item.year, kind: 'been' })), next = new Map();
+    Journeys.records().filter(journey => journey.status === 'planejada' && journey.startDate).sort((a, b) => a.startDate.localeCompare(b.startDate)).forEach(journey => placesOf(journey).forEach(({ uf }) => { if (uf && !next.has(uf) && !known.some(item => item.uf === uf)) next.set(uf, { uf, year: yearOf(journey), kind: 'next' }); }));
+    const all = [...known, ...next.values()], columns = [...new Set([...years(), ...all.map(item => item.year)])].sort();
+    if (!all.length || columns.length < 2) return '';
+    const words = { been: 'primeira vez', next: 'primeira vez, ainda vem', old: 'já conhecia' };
+    const cell = (item, of) => { const kind = item.year === of ? item.kind : item.kind === 'been' ? 'old' : 'old soon'; return `<i class="${kind}" data-tip="${esc(`${stateName(item.uf)}, ${words[kind] || 'já vou conhecer antes'}`)}">${item.uf}</i>`; };
+    const rows = columns.map(of => {
+      const seen = all.filter(item => item.year <= of).sort((a, b) => a.year.localeCompare(b.year) || (a.kind > b.kind) - (a.kind < b.kind)), name = years().includes(of) ? `<button type="button" class="lane-year" data-retro="year" data-value="${of}">${of}</button>` : `<span class="lane-year">${of}</span>`;
+      return `<div class="grow">${name}<div class="grow-cells" role="img" aria-label="${seen.length} de 27 UFs">${seen.map(item => cell(item, of)).join('')}${'<i></i>'.repeat(27 - seen.length)}</div><span class="lane-side"><b>${Reach.percent(seen.length, 27)}</b>do Brasil</span></div>`;
+    }).join('');
+    return part('Novas UFs a cada ano', '', `<div class="grows">${rows}</div><p class="retro-legend"><span><i class="been"></i>Primeira vez</span><span><i class="old"></i>Já conhecia</span>${next.size ? '<span><i class="next"></i>Primeira vez que vem aí</span>' : ''}</p>`);
   }
   function overview() {
     const list = lived();
-    return `${timeline()}${lineUp(list, 'Seu line-up', 'Quanto maior o nome, mais vezes você viu.')}${tagGrid(list)}${growth()}`;
+    return `${timeline()}${lineUp(list, 'Seu line-up')}${tagGrid(list)}${growth()}`;
   }
 
   /* ---- One year ---- */

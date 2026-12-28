@@ -335,7 +335,7 @@ const Social = (() => {
       ${latest ? `<button type="button" class="me-link" data-retro="year" data-value="${latest}"><span class="tile">${icon('sparkles')}</span><span class="row-text"><strong>Retrospectiva de ${latest}</strong><small>O ano em números, artistas e gente</small></span>${icon('chevron-right')}</button>` : ''}</div>`;
   }
   function connectionsMarkup() {
-    const list = connections(), linked = list.filter(item => item.user), free = list.filter(item => !item.user), block = (title, items, hint = '') => items.length ? `<section class="profile-part"><h3>${title}<small>${items.length}</small></h3>${hint ? `<p class="empty">${hint}</p>` : ''}<div class="people-cards">${items.map(connectionCard).join('')}</div></section>` : '';
+    const list = connections(), linked = list.filter(item => item.user), free = list.filter(item => !item.user), block = (title, items, hint = '') => items.length ? `<section class="profile-part"><h3>${title}<small>${items.length}</small>${hint ? info(hint) : ''}</h3><div class="people-cards">${items.map(connectionCard).join('')}</div></section>` : '';
     return `<div class="profile-head"><h2>Conexões</h2><button type="button" class="button soft" data-social="code">Tenho um código</button></div>
       ${list.length ? '' : '<p class="empty">Coloque quem foi com você nos momentos, e as pessoas aparecem aqui para convidar.</p>'}${block('No TravelHub Friends', linked)}${block('Ainda sem conta', free, 'Toque em alguém para convidar.')}`;
   }
@@ -395,19 +395,22 @@ const Social = (() => {
     const line = journey => toggle('secret', journey.id, Boolean(journey.secret), esc(journey.name), journey.startDate ? formatDateRange(journey.startDate, journey.endDate) : 'Sem data');
     const fact = (picture, title, text) => `<div class="row">${tile(icon(picture))}<span class="row-text"><strong>${title}</strong><small>${text}</small></span></div>`;
     return `<div class="profile-head"><h2>Privacidade</h2></div>${known ? toggle('private', '', !open, 'Conta privada', open ? 'Desligada: quem está ligado a você vê o seu perfil' : 'Cada pessoa vê só os momentos em que está') : ''}
-      <section class="profile-part"><h3>Quem vê o quê</h3><div class="rows">
+      <section class="profile-part"><h3>Quem vê o quê${open ? info('Está ligado a você quem entrou num momento seu ou chamou você para um. Na página de cada pessoa dá para esconder só dela.') : ''}</h3><div class="rows">
         ${fact('users', 'Quem participa de um momento', 'Vê aquele momento inteiro: quem foi, roteiro, custos e anotações')}
         ${open ? fact('circle-user-round', 'Quem está ligado a você', 'Vê sua cidade, quanto do Brasil e do mundo você já fez, e o nome, as datas e as cidades dos momentos que você criou. Não vê quem foi, roteiro, custos nem anotações') : ''}
         ${fact('lock', 'Qualquer outra pessoa', 'Não vê nada')}</div>
-        ${open ? `<p class="empty">Está ligado a você quem entrou num momento seu ou chamou você para um. Na página de cada pessoa dá para esconder só dela.</p>` : ''}
-        ${act('preview', '', `${icon('eye')}${preview ? 'Fechar' : open ? 'Ver como me veem' : 'Ver como ficaria aberta'}`)}${preview ? `<div class="preview">${face(Account.name(), Account.me(), 'big')}<strong>${esc(Account.name())}</strong>${profiles.get(Account.me())?.city ? `<small>${esc(profiles.get(Account.me()).city)}</small>` : ''}${openMoments(preview)}</div>` : ''}</section>
-      <section class="profile-part"><h3>Momentos em sigilo${secret.length ? `<small>${secret.length}</small>` : ''}</h3><p class="empty">Não aparecem no seu perfil, nem com a conta aberta, e ficam fora do “Mostrar todos”. Só vê quem você convidar um por um.</p>
+        ${act('preview', '', `${icon('eye')}${preview ? 'Fechar' : open ? 'Ver como me veem' : 'Ver como ficaria aberta'}`)}${preview ? `<div class="preview">${face(Account.name(), Account.me(), 'big')}<strong>${esc(Account.name())}</strong>${profiles.get(Account.me())?.city ? `<small>${esc(profiles.get(Account.me()).city)}</small>` : ''}${openMoments(preview, true)}</div>` : ''}</section>
+      <section class="profile-part"><h3>Momentos em sigilo${secret.length ? `<small>${secret.length}</small>` : ''}${info('Não aparecem no seu perfil, nem com a conta aberta, e ficam fora do “Mostrar todos”. Só vê quem você convidar um por um.')}</h3>
         <div class="check-list">${(choosing ? mine : secret).map(line).join('')}</div>${mine.length ? act('choose', '', choosing ? 'Pronto' : `${icon('plus')}Escolher momentos`) : ''}</section>`;
   }
-  /* What somebody's open profile shows: how much of Brazil and of the world, and the list, without anything to open. */
-  function openMoments(journeys) {
+  /* What somebody's open profile shows: how much of Brazil and of the world, and the list. A moment I am in too opens; of the others there is nothing more to see. */
+  function openMoments(journeys, mine = false) {
+    const line = journey => {
+      const ours = !mine && Journeys.find(journey.id), text = `${tile(icon(ours ? tripIcon(ours) : 'map-pin'))}<span class="row-text"><strong>${esc(journey.name)}</strong><small>${esc([[...new Set(journey.locations.map(stop => stop.city))].join(', '), journey.startDate ? formatDateRange(journey.startDate, journey.endDate) : 'Sem data'].filter(Boolean).join(', '))}</small></span>`;
+      return ours ? `<button type="button" class="row" data-journey-action="detail" data-id="${esc(journey.id)}">${text}<span class="row-side seen">${ours.status === 'concluida' ? 'Você também foi' : 'Você também vai'}</span>${icon('chevron-right')}</button>` : `<div class="row">${text}</div>`;
+    };
     return journeys.length ? `${Reach.markup(journeys)}
-      <div class="rows">${journeys.map(journey => `<div class="row">${tile(icon('map-pin'))}<span class="row-text"><strong>${esc(journey.name)}</strong><small>${esc([[...new Set(journey.locations.map(stop => stop.city))].join(', '), journey.startDate ? formatDateRange(journey.startDate, journey.endDate) : 'Sem data'].filter(Boolean).join(', '))}</small></span></div>`).join('')}</div>` : '<p class="empty">Nenhum momento.</p>';
+      <div class="rows">${journeys.map(line).join('')}</div>` : '<p class="empty">Nenhum momento.</p>';
   }
   const profileMoments = user => Account.run(db().rpc('profile_moments', { p_user: user }));
   async function setPrivate() {
@@ -492,9 +495,9 @@ const Social = (() => {
     root.innerHTML = `<div class="person"><button type="button" class="link person-back" data-social="profile" data-id="conexoes">${icon('arrow-left')}Conexões</button>
       <header class="person-head">${face(item.name, item.user, 'huge')}<div id="person-title"><h2>${esc(item.name)}</h2><p>${esc(item.user ? [accountOf(item) && `Conta: ${accountOf(item)}`, profiles.get(item.user)?.city].filter(Boolean).join(', ') || 'Tem conta' : 'Ainda sem conta')}</p></div></header>
       <div class="trip-facts">${number(item.moments.length, item.moments.length === 1 ? 'momento' : 'momentos')}${days ? number(days, days === 1 ? 'dia' : 'dias') : ''}${first ? number(first, 'primeiro ano') : ''}</div>
-      ${!item.user && next ? `<section class="part" id="invite-slot"><form id="person-invite"><h3>Convidar ${esc(item.name)}</h3><label class="field"><span class="label">Para qual momento</span><select class="form-input" name="moment">${sorted.filter(owns).map(journey => `<option value="${esc(journey.id)}"${journey === next ? ' selected' : ''}>${esc(journey.name)}${journey.secret ? ' (em sigilo)' : ''}</option>`).join('')}</select></label><button class="button">${icon('send')}Preparar convite</button><p class="empty">Quem abrir vê só este momento. Os outros, você escolhe depois se mostra.</p></form></section>` : ''}
+      ${!item.user && next ? `<section class="part" id="invite-slot"><form id="person-invite"><h3>Convidar ${esc(item.name)}${info('Quem abrir vê só este momento. Os outros, você escolhe depois se mostra.')}</h3><label class="field"><span class="label">Para qual momento</span><select class="form-input" name="moment">${sorted.filter(owns).map(journey => `<option value="${esc(journey.id)}"${journey === next ? ' selected' : ''}>${esc(journey.name)}${journey.secret ? ' (em sigilo)' : ''}</option>`).join('')}</select></label><button class="button">${icon('send')}Preparar convite</button></form></section>` : ''}
       ${free.length ? `<div class="notice"><span>${free.length === 1 ? '1 momento ainda não aparece' : `${free.length} momentos ainda não aparecem`} para ${esc(item.name)}</span><button type="button" data-social="show-all" data-id="${item.person}">Mostrar ${free.length === 1 ? 'este' : 'todos'}</button></div>` : ''}
-      <section class="part">${heading('camera', 'Momentos juntos')}<div class="rows">${sorted.map(line).join('')}</div></section>
+      <section class="part">${heading('tickets', 'Momentos juntos')}<div class="rows">${sorted.map(line).join('')}</div></section>
       ${item.user ? `<section class="part">${heading('circle-user-round', 'Perfil')}<div id="their-profile">${theirs?.is_open ? '<p class="empty">Carregando…</p>' : `<p class="empty closed">${icon('lock')}Conta privada</p>`}</div>${isOpen() ? toggle('hide', item.user, Boolean(theirs?.is_hidden), 'Esconder o meu perfil desta pessoa', 'Ela continua vendo os momentos em que está'.replace('Ela', esc(item.name))) : ''}</section>` : ''}
       ${item.person ? `<div class="more-actions"><button type="button" class="link" data-social="person-edit">${icon('pencil')}Corrigir nome</button>${item.user ? `<button type="button" class="link danger" data-social="unlink" data-id="${item.person}">${icon('unlink')}Desligar esta conta</button>` : ''}</div>` : ''}</div>`;
     refreshIcons();

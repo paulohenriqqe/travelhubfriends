@@ -55,7 +55,7 @@ svg.icon, i[data-lucide] { flex: none; width: 20px; height: 20px; }
 .sync { display: flex; align-items: center; justify-content: flex-end; gap: 4px; min-height: 44px; border-radius: 22px; color: var(--muted); font-size: var(--small); }
 .sync > svg { width: 44px; height: 20px; }
 @media (hover: hover) { .sync:hover { background: #f4f6f8; } }
-.sync.ok > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.sync:not(.warning) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .sync.warning > span { padding: 5px 10px; border-radius: 6px; background: var(--peach); color: var(--rust); font-weight: 700; }
 .sync.loading > svg { animation: turn 1s linear infinite; }
 @keyframes turn { to { transform: rotate(360deg); } }
@@ -611,11 +611,13 @@ dialog::backdrop { background: rgba(10, 47, 76, .55); }
   .card-icon svg { width: 15px; height: 15px; }
   .shelf h2, .strip-head h2 { font-size: 21px; }
   /* What is ahead slides sideways, with the next picture in sight. */
-  .strip { display: flex; gap: 12px; margin: 0 calc(var(--pad) * -1); padding: 0 var(--pad); overflow: auto hidden; overscroll-behavior-x: contain; scroll-padding: 0 var(--pad); scroll-snap-type: x mandatory; scrollbar-width: none; }
-  .strip::-webkit-scrollbar { display: none; }
-  .strip .card { flex: 0 0 min(74%, 300px); scroll-snap-align: start; }
-  .strip .card:only-child { flex-basis: 100%; }
-  .strip .card-picture { aspect-ratio: 2; }
+  /* One under the other: the map on the left and its words beside it. */
+  .strip { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .strip .card { flex-direction: row; align-items: center; gap: 14px; }
+  .strip .card:nth-child(n + 3) { display: none; }
+  .strip .card-picture { width: 46%; height: 112px; aspect-ratio: auto; }
+  .strip .card-text { flex: 1; padding: 0; }
+  .strip strong { display: -webkit-box; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .ahead-message { min-height: 120px; padding: 20px; }
   .ahead-message p { font-size: 22px; }
   .years button { min-height: 36px; }
@@ -737,11 +739,8 @@ dialog::backdrop { background: rgba(10, 47, 76, .55); }
   body[data-page="dashboard"] .content { padding: 8px var(--pad) 12px; }
   /* One screen here too: the pictures take the height left. */
   #view-dashboard.active { height: 100%; }
-  .home { grid-template-rows: minmax(min-content, 250px) auto; align-content: space-between; gap: 12px; min-height: 100%; }
+  .home { grid-template-rows: auto auto; align-content: space-between; gap: 12px; min-height: 100%; }
   #home-sign { display: flex; flex-direction: column; }
-  .home .strip { flex: 1; }
-  .home .strip .card-picture { flex: 1; min-height: 104px; aspect-ratio: auto; }
-  .home .card-text { align-content: start; min-height: 64px; }
   .strip-head { margin-bottom: 4px; }
   #home-years { padding: 12px 16px 8px; }
   #home-years .panel-head { min-height: 0; margin: 0 0 4px; }
@@ -895,7 +894,6 @@ body.signed-out .login { display: grid; min-height: 100dvh; place-items: center;
 .row > svg:last-child { flex: none; color: var(--muted); }
 @media (max-width: 900px) and (min-width: 769px) { .profile { grid-template-columns: 170px minmax(0, 1fr); gap: 28px; } }
 @media (max-width: 768px) {
-  .topbar .sync.ok { display: none; }
   .topbar { gap: 4px; }
   .profile { display: block; }
   .profile-nav { display: flex; gap: 4px; margin-bottom: 18px; padding: 4px; border-radius: 12px; background: var(--sky); }
@@ -1191,12 +1189,67 @@ input:focus-visible + .knob { outline: 2px solid var(--blue-2); outline-offset: 
   .bubbles td button { width: 44px; }
   .bubbles td i { width: calc(42px * var(--dot)); height: calc(42px * var(--dot)); }
   .grow { grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; }
-  .grow-cells { grid-row: 2; grid-column: 1 / -1; gap: 2px; }
-  .grow-cells i { height: 26px; border-radius: 4px; font-size: 0; }
+  .grow-cells { grid-row: 2; grid-column: 1 / -1; }
   .retro-hero { grid-template-columns: 1fr; gap: 8px; }
   .retro-say { padding-top: 14px; font-size: 18px; }
   .ring { max-width: 330px; margin: 0 auto; }
   .tag-tiles button { flex-basis: 104px; min-height: 96px; padding: 12px 14px; }
   .tag-tiles b { font-size: 34px; }
   .new-places b { font-size: 26px; }
+}
+
+/* ---- "i": what needs explaining, out of the way until asked ---- */
+.info { position: relative; display: inline-grid; flex: none; place-items: center; width: 28px; height: 28px; margin-left: 4px; border-radius: 50%; color: var(--muted); vertical-align: middle; }
+.info::after { content: ''; position: absolute; inset: -8px; }
+.info svg { width: 18px; height: 18px; color: inherit; }
+@media (hover: hover) { .info:hover { color: var(--blue-2); } }
+/* ---- Entrar: the password on sight, staying in and asking for another password ---- */
+.with-eye { position: relative; display: block; }
+.with-eye .form-input { padding-right: 52px; }
+.with-eye .icon-button { position: absolute; top: 3px; right: 4px; color: var(--muted); }
+.with-eye input::-ms-reveal { display: none; }
+.login-line { display: flex; align-items: center; min-height: 32px; }
+.tick { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.tick input { width: 20px; height: 20px; accent-color: var(--blue-2); }
+.login-box > .link { justify-self: center; margin-bottom: -8px; }
+/* ---- Início with little or nothing ahead: the room is never left blank ---- */
+.card-plan { display: grid; align-content: center; justify-items: center; gap: 16px; min-width: 0; min-height: 150px; padding: 20px; border-radius: var(--round); background: var(--sky); text-align: center; }
+.card-plan.wide { grid-column: span 2; }
+.card-plan p { color: var(--navy); font: 400 28px/1.15 var(--serif); }
+.strip-more { display: none; }
+.welcome { position: relative; display: grid; flex: 1; align-items: center; min-height: min(560px, 100dvh - 170px); overflow: hidden; border-radius: var(--round); background: var(--sea); }
+.welcome > div { position: relative; display: grid; justify-items: start; gap: 14px; width: min(440px, 100%); padding: 40px; }
+.welcome h2 { font-size: 44px; line-height: 1.05; }
+.welcome p { padding-bottom: 8px; font-size: 18px; }
+#home-sign:has(.welcome) { grid-row: 1 / -1; }
+#home-sign:has(.welcome) + .home-box { display: none; }
+@media (min-width: 769px) { .welcome .cover-map { left: 38%; } }
+@media (max-width: 768px) {
+  .card-plan { grid-column: auto; grid-template-columns: minmax(0, 1fr) auto; justify-items: start; min-height: 84px; padding: 16px 18px; text-align: left; }
+  .card-plan.wide { grid-column: auto; }
+  .card-plan p { font-size: 22px; }
+  .strip-more { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 12px; border-radius: 12px; background: var(--sky); color: var(--blue-2); font-weight: 700; }
+  .welcome { align-items: start; }
+  /* A single one takes the width. */
+  .strip:has(.wide) .card { flex-direction: column; align-items: stretch; gap: 8px; }
+  .strip:has(.wide) .card-picture { width: auto; height: 170px; }
+  .welcome > div { padding: 28px 22px; }
+  .welcome h2 { font-size: 32px; }
+  .welcome .cover-map { top: 42%; }
+}
+/* ---- UFs of each year ---- */
+.grow-cells .old, .retro-legend .old { color: var(--navy); }
+.retro-legend .old { background: #a9cfe6; }
+.grow-cells .next { background: var(--orange); color: #3a1602; font-weight: 700; }
+.grow-cells .old.soon { background: var(--peach); color: var(--rust); }
+@media (max-width: 768px) {
+  .grow-cells { display: flex; flex-wrap: wrap; gap: 4px; }
+  .grow-cells i { width: 32px; height: 28px; border-radius: 7px; font-size: 12px; }
+  .grow-cells i:empty { display: none; }
+  .retro-legend { flex-wrap: wrap; gap: 6px 18px; }
+}
+.row .seen + svg { flex: none; margin-left: 6px; color: var(--muted); }
+@media (max-width: 360px) {
+  .topbar h1 { font-size: 15px; white-space: nowrap; }
+  .card-plan { grid-template-columns: 1fr; gap: 10px; }
 }

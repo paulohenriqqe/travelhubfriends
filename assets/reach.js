@@ -27,7 +27,7 @@ const Reach = (() => {
   const say = { been: 'já fui', next: 'vou', '': 'ainda não' };
   function markup(journeys) {
     const { ufs, countries, nextUfs, nextCountries } = count(journeys), names = codes => andList([...codes].map(countryName).sort((a, b) => a.localeCompare(b, 'pt-BR')));
-    const head = (been, next, all, of, unit) => `<header><b>${percent(been, all)}</b><div><h3>${of}</h3><p>${been} de ${all} ${unit}</p>${next ? `<p class="reach-next">Com o que vem aí, ${percent(been + next, all)}</p>` : ''}</div></header>`;
+    const head = (been, next, all, of, unit, about = '') => `<header><b>${percent(been, all)}</b><div><h3>${of}${about ? info(about) : ''}</h3><p>${been} de ${all} ${unit}</p>${next ? `<p class="reach-next">Com o que vem aí, ${percent(been + next, all)}</p>` : ''}</div></header>`;
     const cell = (code, name, kind, text = '', place = '') => `<i class="${kind}" data-tip="${escapeHtml(`${name}, ${say[kind]}`)}"${place}>${text}</i>`;
     const brazil = Object.entries(UFS).map(([code, [column, row]]) => cell(code, stateName(code), state(code, ufs, nextUfs), code, ` style="grid-area:${row + 1}/${column + 1}"`)).join('');
     const order = { been: 0, next: 1, '': 2 };
@@ -37,7 +37,7 @@ const Reach = (() => {
     }).join('');
     const list = (codes, next) => [codes.size ? `<span><i class="been"></i>${escapeHtml(names(codes))}</span>` : '', next.size ? `<span><i class="next"></i>${escapeHtml(names(next))}</span>` : ''].join('');
     return `<div class="reach"><section>${head(ufs.size, nextUfs.size, 27, 'do Brasil', 'UFs')}<div class="uf-grid" role="img" aria-label="UFs onde já fui: ${escapeHtml([...ufs].map(stateName).join(', ') || 'nenhuma')}">${brazil}</div></section>
-      <section>${head(countries.size, nextCountries.size, COUNTRIES.size, 'do mundo', 'países')}<div class="world" role="img" aria-label="Países onde já fui: ${escapeHtml(names(countries) || 'nenhum')}">${world}</div><p class="reach-names">${list(countries, nextCountries)}</p></section></div>`;
+      <section>${head(countries.size, nextCountries.size, COUNTRIES.size, 'do mundo', 'países', 'Os 193 países da ONU, o Vaticano e a Palestina.')}<div class="world" role="img" aria-label="Países onde já fui: ${escapeHtml(names(countries) || 'nenhum')}">${world}</div><p class="reach-names">${list(countries, nextCountries)}</p></section></div>`;
   }
   return { UFS, COUNTRIES, count, percent, markup };
 })();
@@ -46,7 +46,9 @@ const Reach = (() => {
 if (typeof document !== 'undefined') {
   let tip;
   const show = target => {
-    tip ||= document.body.appendChild(Object.assign(document.createElement('div'), { className: 'chart-tip', role: 'status' }));
+    tip ||= Object.assign(document.createElement('div'), { className: 'chart-tip', role: 'status' });
+    // Over a window, the label goes inside it.
+    (target.closest('dialog') || document.body).append(tip);
     tip.textContent = target.dataset.tip; tip.hidden = false;
     const box = target.getBoundingClientRect(), own = tip.getBoundingClientRect(), left = Math.min(Math.max(box.left + box.width / 2 - own.width / 2, 8), innerWidth - own.width - 8), above = box.top - own.height - 8;
     tip.style.transform = `translate(${Math.round(left)}px, ${Math.round(above < 8 ? box.bottom + 8 : above)}px)`;
@@ -54,7 +56,9 @@ if (typeof document !== 'undefined') {
   const hide = () => { if (tip) tip.hidden = true; };
   document.addEventListener('pointerover', event => { const target = event.target.closest?.('[data-tip]'); if (target) show(target); else hide(); });
   document.addEventListener('focusin', event => { const target = event.target.closest?.('[data-tip]'); if (target?.matches(':focus-visible')) show(target); });
-  document.addEventListener('focusout', hide);
+  document.addEventListener('focusout', event => { if (event.target.closest?.('[data-tip]')) hide(); });
+  // A tap on the "i" comes last, after the touch has left everything else.
+  document.addEventListener('click', event => { const target = event.target.closest('.info'); if (target) show(target); });
   document.addEventListener('scroll', hide, true);
 }
 if (typeof module !== 'undefined') module.exports = { Reach };

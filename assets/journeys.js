@@ -37,8 +37,14 @@ const Journeys = (() => {
     if(changed){if(editor || busy){deferredProject=true;}else project(!cached);}
     if(!cached)sync('ok','Atualizado');
   }
-  /* Quiet when everything is fine; words appear only when there is something to know. */
-  function sync(tone,text) { $('sync-pill').className=`sync ${tone}`;$('sync-text').textContent=text;$('sync-pill').title=tone==='ok'?'Atualizado. Toque para buscar novidades.':text; }
+  /* While it asks, only the arrow turns. Words appear only when there is something to know. */
+  let turning=0;
+  function sync(tone,text) {
+    // The arrow always finishes its turn.
+    clearTimeout(sync.timer);
+    if(tone==='loading')turning=Date.now();else if(Date.now()-turning<900){sync.timer=setTimeout(()=>sync(tone,text),900-(Date.now()-turning));return;}
+    $('sync-pill').className=`sync ${tone}`;$('sync-text').textContent=text;$('sync-pill').title=tone==='ok'?'Atualizado. Toque para buscar novidades.':text;
+  }
   /* A save done while a load was on its way makes that load old: it is asked again. */
   async function load(fresh=false) {
     if(loading && !fresh)return;
@@ -147,7 +153,7 @@ const Journeys = (() => {
     const group = (title, items, picture, full) => `<section class="shelf">${title ? heading(picture, title, note(items)) : ''}<div class="tickets">${items.map(journey => momentCard(journey, { year: full === 'ahead' ? farAhead(journey) : full })).join('')}</div></section>`;
     const nothing = !loaded ? '<p>Carregando momentos…</p>' : narrowed ? `<p>Nada encontrado.</p>${button('Limpar busca e filtros', 'clear')}`
       : `<p>${filter ? `Nenhum momento ${labels[filter].toLowerCase()}.` : 'Nenhum momento ainda.'}</p>${filter === 'cancelada' ? '' : `<button type="button" class="button outlined" onclick="Journeys.open()">${icon('plus')}Novo momento</button>`}`;
-    $('journeys-list').innerHTML = (ahead.length ? group('Vem aí', ahead, 'calendar-clock', 'ahead') : '') + [...byYear].map(([title, items]) => group(title, items, 'calendar', !title)).join('') || (!loaded && error ? '' : `<div class="empty-panel">${icon(narrowed ? 'search' : 'camera')}${nothing}</div>`);
+    $('journeys-list').innerHTML = (ahead.length ? group('Vem aí', ahead, 'calendar-clock', 'ahead') : '') + [...byYear].map(([title, items]) => group(title, items, 'calendar', !title)).join('') || (!loaded && error ? '' : `<div class="empty-panel">${icon(narrowed ? 'search' : 'tickets')}${nothing}</div>`);
     refreshIcons();
   }
   function journeyListMarkup() {
