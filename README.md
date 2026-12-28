@@ -48,6 +48,7 @@ Quando o `supabase/schema.sql` mudar, abra o **SQL Editor** do Supabase, cole o 
 | `assets/social.js` | Pessoas, convites, roteiro, custos e cópias |
 | `assets/reach.js` | Quanto do Brasil (27 UFs) e do mundo (195 países) |
 | `assets/capitals.js` | As cidades visitadas acesas no mapa à noite |
+| `assets/homes.js` | Local de partida: onde a pessoa mora e onde já morou, com as datas |
 | `assets/ways.js` | Como foi a ida, as paradas e a volta de cada momento |
 | `assets/videos.js` | A janela que faz os vídeos, quadro a quadro, no próprio navegador |
 | `assets/mp4.js` | Junta os quadros num arquivo MP4 |
