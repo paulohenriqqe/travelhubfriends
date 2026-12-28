@@ -47,7 +47,7 @@ Quando o `supabase/schema.sql` mudar, abra o **SQL Editor** do Supabase, cole o 
 | `assets/journey-source.js` | Ler e gravar os momentos no Supabase |
 | `assets/feed.js` | Momentos que chegam em lista: acha as cidades, evita repetidos e prepara para os amigos |
 | `assets/social.js` | Pessoas, convites, avisos e cópias |
-| `assets/plan.js` | O roteiro por dia, o que falta reservar, os custos e o caminho do dia |
+| `assets/plan.js` | O roteiro, um dia por vez, o que falta reservar, os custos e o caminho do dia |
 | `assets/reach.js` | Quanto do Brasil (27 UFs) e do mundo (195 países) |
 | `assets/capitals.js` | As cidades visitadas acesas no mapa à noite |
 | `assets/homes.js` | Local de partida: onde a pessoa mora e onde já morou, com as datas |
