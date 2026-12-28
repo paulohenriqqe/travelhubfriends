@@ -159,14 +159,14 @@ const CityPicker = (() => {
 
 /* People, tags and artists: tick as many as needed, one name per line. */
 const NamePicker = (() => ({
-  open({ title, one, listKey, field, selected, onChange, closed }) {
+  open({ title, one, listKey, field, selected, first = [], onChange, closed }) {
     let chosen = TravelHubModel.list(selected);
     const has = name => chosen.some(item => cityKey(item) === cityKey(name));
     const counts = new Map();
     Journeys.records().forEach(j => j[field].forEach(name => { const id = cityKey(name); counts.set(id, { name, count: (counts.get(id)?.count || 0) + 1 }); }));
     const everyone = () => TravelHubModel.list([...chosen, ...[...counts.values()].map(item => item.name), ...state.lists[listKey]])
       .map(name => ({ name, count: counts.get(cityKey(name))?.count || 0 }));
-    const order = everyone().sort((a, b) => Number(has(b.name)) - Number(has(a.name)) || b.count - a.count || a.name.localeCompare(b.name, 'pt-BR')).map(item => cityKey(item.name));
+    const order = everyone().sort((a, b) => Number(has(b.name)) - Number(has(a.name)) || Number(first.includes(b.name)) - Number(first.includes(a.name)) || b.count - a.count || a.name.localeCompare(b.name, 'pt-BR')).map(item => cityKey(item.name));
     const position = name => { const index = order.indexOf(cityKey(name)); return index < 0 ? -1 : index; };
     const matches = query => { const wanted = cityKey(query); return everyone().filter(item => cityKey(item.name).includes(wanted)).sort((a, b) => position(a.name) - position(b.name)); };
     const missing = query => TravelHubModel.list(query).filter(name => !everyone().some(item => cityKey(item.name) === cityKey(name)));

@@ -98,17 +98,25 @@ const Money = {
     return /^\d+(\.\d{1,2})?$/.test(value) && Number(value) < 1e10 ? Number(value) : null;
   },
   /* Everyone in the moment shares what is shared, with or without an account. Always in cents, so nothing is lost. */
-  split(items, people) {
+  split(items, people, sharers = () => people) {
     const parts = people.map(person => ({ ...person, own: 0, shared: 0, total: 0 }));
+    const groups = new Map();
     let shared = 0, total = 0, gone = 0;
     for (const item of items) {
       const cents = Money.cents(item.estimated_cost), author = parts.find(person => person.user && person.user === item.created_by);
       total += cents;
-      if (item.is_shared) shared += cents; else if (author) author.own += cents; else gone += cents;
+      if (item.is_shared) {
+        shared += cents;
+        const who = sharers(item).map(person => people.indexOf(person)), id = who.join();
+        groups.set(id, { who, cents: (groups.get(id)?.cents || 0) + cents });
+      } else if (author) author.own += cents; else gone += cents;
     }
-    const each = parts.length ? Math.floor(shared / parts.length) : 0;
-    let left = shared - each * parts.length;
-    for (const person of parts) { person.shared = each + (left-- > 0 ? 1 : 0); person.total = person.own + person.shared; }
+    for (const { who, cents } of groups.values()) {
+      const each = who.length ? Math.floor(cents / who.length) : 0;
+      let left = cents - each * who.length;
+      for (const index of who) parts[index].shared += each + (left-- > 0 ? 1 : 0);
+    }
+    for (const person of parts) person.total = person.own + person.shared;
     return { people: parts, shared, total, gone };
   }
 };
@@ -163,13 +171,34 @@ const Social = (() => {
   }
 
   /* ---- The page of a moment ---- */
+  /* Who made the moment, and who came in without a name on the list, count in every city. */
+  const isHere = (person, stop) => !stop.onlySome || person.owner || !person.person || stop.travelers.some(name => TravelHubModel.key(name) === TravelHubModel.key(person.name));
+  const names = list => new Intl.ListFormat('pt-BR').format(list);
+  function hereMarkup(journey, stop) {
+    if (!stop.onlySome) return '';
+    const here = participants(journey).filter(person => isHere(person, stop)).map(person => person.user === Account.me() ? 'você' : person.name).sort((a, b) => Number(b === 'você') - Number(a === 'você')), text = here.length === 1 ? `só ${here[0]}` : names(here);
+    return `<small class="stop-who">${icon('users')}${esc(text[0].toUpperCase() + text.slice(1))}</small>`;
+  }
+  /* "Só em Roma" or "Menos em Nice", whichever is shorter; nothing for who goes to all of it. */
+  function partText(journey, person) {
+    const stays = journey.locations.filter(stop => !stop.connection), cities = list => names([...new Set(list.map(stop => stop.city))]), away = stays.filter(stop => !isHere(person, stop)), here = stays.filter(stop => isHere(person, stop));
+    return !away.length ? '' : !here.length ? 'Em nenhuma cidade' : away.length < here.length ? `Menos em ${cities(away)}` : `Só em ${cities(here)}`;
+  }
+  /* A shared cost is of who is in that city: by its name or, without it, by the day. */
+  function sharers(journey, item, everyone = participants(journey)) {
+    const stays = journey.locations.filter(stop => !stop.connection), at = stop => item.item_date && stop.startDate && item.item_date >= stop.startDate && item.item_date <= (stop.endDate || stop.startDate);
+    let where = stays.filter(stop => item.city && TravelHubModel.key(stop.city) === TravelHubModel.key(item.city));
+    if (where.length > 1 && where.some(at)) where = where.filter(at);
+    if (!where.length) where = stays.filter(at);
+    return where.length ? everyone.filter(person => where.some(stop => isHere(person, stop))) : everyone;
+  }
   function participantsMarkup(journey) {
     const mine = owns(journey), me = Account.me();
     const rows = participants(journey).map(person => {
       const self = person.user === me, other = person.account && TravelHubModel.key(person.account) !== TravelHubModel.key(person.name) ? person.account : '';
       const detail = person.owner ? (self ? 'Você, criou o momento' : [other, 'criou o momento'].filter(Boolean).join(', ')) : self ? 'Você' : person.sees ? [other, 'vê este momento'].filter(Boolean).join(', ') : person.user ? [other, 'ainda não vê este momento'].filter(Boolean).join(', ') : '';
       const end = !mine || self ? '' : person.sees ? act('expel', person.user, 'Tirar', 'link quiet') : person.user ? act('show-one', person.person, 'Mostrar') : act('invite', person.person, `${icon('send')}Convidar`);
-      const inside = `${face(person.name, person.user)}<span class="row-text"><strong>${esc(person.name)}</strong>${detail ? `<small>${esc(detail)}</small>` : ''}</span>`, open = self ? ['profile', ''] : person.user ? ['person', `c-${person.user}`] : people().some(item => item.id === person.person) ? ['person', `n-${person.person}`] : null;
+      const part = partText(journey, person), inside = `${face(person.name, person.user)}<span class="row-text"><strong>${esc(person.name)}</strong>${part ? `<small class="part-of">${esc(part)}</small>` : ''}${detail ? `<small>${esc(detail)}</small>` : ''}</span>`, open = self ? ['profile', ''] : person.user ? ['person', `c-${person.user}`] : people().some(item => item.id === person.person) ? ['person', `n-${person.person}`] : null;
       return `<div class="plan-item">${open ? `<button type="button" class="row" data-social="${open[0]}" data-id="${open[1]}">${inside}</button>` : `<div class="row">${inside}</div>`}${end}</div>`;
     }).join('');
     return `<section class="part">${heading('users', journey.status === 'planejada' ? 'Quem vai' : 'Quem foi', mine ? act('invite-any', journey.id, `${icon('user-plus')}Convidar outra pessoa`) : '')}<div class="rows">${rows}</div>${mine ? secretSwitch(journey) : ''}</section>`;
@@ -182,7 +211,7 @@ const Social = (() => {
     const day = iso => { const text = iso ? new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${iso}T00:00Z`)) : 'Sem data'; return text[0].toUpperCase() + text.slice(1); };
     const line = item => {
       const place = [item.address, item.city].filter(Boolean).join(', '), cost = Money.cents(item.estimated_cost), who = author(journey, item);
-      return `<div class="plan-item"><button type="button" class="row" data-social="item" data-id="${item.id}">${tile(icon(CATEGORIES[item.category][1]))}<span class="row-text"><strong>${esc(item.title)}</strong>${item.item_time || place ? `<small>${esc([item.item_time?.slice(0, 5), place].filter(Boolean).join(', '))}</small>` : ''}${who && participants(journey).length > 1 ? `<small>Por ${esc(who)}</small>` : ''}</span>${cost ? `<span class="row-side">${Money.show(cost)}${item.is_shared ? '' : '<small>individual</small>'}</span>` : ''}</button>
+      return `<div class="plan-item"><button type="button" class="row" data-social="item" data-id="${item.id}">${tile(icon(CATEGORIES[item.category][1]))}<span class="row-text"><strong>${esc(item.title)}</strong>${item.item_time || place ? `<small>${esc([item.item_time?.slice(0, 5), place].filter(Boolean).join(', '))}</small>` : ''}${who && participants(journey).length > 1 ? `<small>Por ${esc(who)}</small>` : ''}</span>${cost ? `<span class="row-side">${Money.show(cost)}${item.is_shared ? sharers(journey, item).length < participants(journey).length ? `<small>dividido por ${sharers(journey, item).length}</small>` : '' : '<small>individual</small>'}</span>` : ''}</button>
         ${item.url ? `<a class="icon-button" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir o link de ${esc(item.title)}" title="Abrir link">${icon('external-link')}</a>` : ''}${place || item.lat !== null ? `<a class="icon-button" href="${Streets.link(item)}" target="_blank" rel="noopener" aria-label="Abrir ${esc(item.title)} no Google Maps" title="Abrir no Google Maps">${icon('map-pin')}</a>` : ''}</div>`;
     };
     const body = !list ? '<p class="empty">Carregando…</p>' : !list.length ? '<p class="empty">Voos, hospedagem, passeios e contas, num lugar só. Todos daqui podem adicionar.</p>'
@@ -190,7 +219,7 @@ const Social = (() => {
     return `${heading('calendar-range', 'Roteiro', list ? act('item-new', journey.id, `${icon('plus')}Adicionar`) : '')}${body}`;
   }
   function costsMarkup(journey) {
-    const sum = Money.split(items.get(journey.id) || [], participants(journey));
+    const everyone = participants(journey), sum = Money.split(items.get(journey.id) || [], everyone, item => sharers(journey, item, everyone));
     if (!sum.total) return '';
     const several = sum.people.length > 1;
     return `<section class="part">${heading('wallet', 'Custos', `<span class="note">${Money.show(sum.total)}</span>`)}<div class="rows">${sum.people.map(person => row(person.name, several && person.own ? `${Money.show(person.shared)} da divisão e ${Money.show(person.own)} individual` : '', `<span class="row-side">${Money.show(person.total)}</span>`, person.user)).join('')}</div>${sum.gone ? `<p class="empty">${Money.show(sum.gone)} são de quem já saiu.</p>` : ''}</section>`;
@@ -223,7 +252,7 @@ const Social = (() => {
         <div class="pair">${field('Cidade', 'city', 'maxlength="120" autocomplete="off"', item ? item.city : first?.city)}${field('Endereço ou lugar', 'address', 'maxlength="200" autocomplete="off"', item?.address)}</div>
         <div class="place"><div>${act('place-find', '', `${icon('search')}Achar no mapa`)}${act('place-mark', '', `${icon('map-pin')}Marcar no mapa`)}<button type="button" class="link danger" data-social="place-clear" hidden>Tirar do mapa</button></div><p class="empty" id="place-status" role="status"></p><div id="place-results" class="rows"></div><div id="place-map" class="plan-map" hidden></div></div>
         <div class="pair">${field('Valor (R$)', 'cost', 'inputmode="decimal" autocomplete="off" placeholder="0,00"', item && Number(item.estimated_cost) ? Number(item.estimated_cost).toFixed(2).replace('.', ',') : '')}
-          <fieldset class="field"><legend class="label">Quem paga</legend>${choices('is_shared', [['1', 'Todos'], ['', writer ? `Só ${esc(writer)}` : 'Só eu']], (item?.is_shared ?? true) ? '1' : '')}</fieldset></div>
+          <fieldset class="field"><legend class="label">Quem paga</legend>${choices('is_shared', [['1', 'Todos'], ['', writer ? `Só ${esc(writer)}` : 'Só eu']], (item?.is_shared ?? true) ? '1' : '')}</fieldset></div><p class="empty" id="share-note" role="status"></p>
         ${field('Link', 'url', 'inputmode="url" maxlength="500" autocomplete="off" autocapitalize="none" placeholder="https://"', item?.url)}
         <label class="field"><span class="label">Anotações</span><textarea class="control" name="notes" rows="2" maxlength="1000">${esc(item?.notes)}</textarea></label>
         ${item ? `<button type="button" class="link danger" data-social="item-delete" data-id="${item.id}">${icon('trash')}Apagar item</button>` : ''}`,
@@ -242,6 +271,9 @@ const Social = (() => {
     });
     const find = selector => form.querySelector(selector), status = find('#place-status'), results = find('#place-results'), area = find('#place-map'), clear = find('[data-social="place-clear"]');
     const tell = text => { clear.hidden = !point; status.textContent = text ?? (point ? 'Está no mapa. Toque ou arraste o pino para ajustar.' : ''); };
+    /* Says who shares, when not everyone is in that city. */
+    const note = () => { const { city, item_date: date, is_shared: all } = form.elements, everyone = participants(journey), who = sharers(journey, { city: city.value.trim(), item_date: date.value }, everyone); find('#share-note').textContent = all.value && who.length < everyone.length ? `Divide entre quem está nessa parte: ${names(who.map(person => person.user === Account.me() ? 'você' : person.name))}.` : ''; };
+    form.addEventListener('input', note); note();
     const openMap = zoom => { area.hidden = false; picker ||= Streets.picker(area, point, value => { point = value; tell(); }); if (point) picker.put(point, zoom); };
     if (point) { openMap(); tell(); }
     form.addEventListener('click', async event => {
@@ -407,12 +439,18 @@ const Social = (() => {
     send.disabled = false;
   });
 
+  /* The days together: only the ones of the cities where the person was. */
+  function daysWith(item, journey) {
+    const person = participants(journey).find(other => other.person === item.person && item.person || other.user && other.user === item.user), stays = journey.locations.filter(stop => !stop.connection);
+    return !person || stays.every(stop => isHere(person, stop)) ? TravelHubModel.travelDays(journey) : stays.filter(stop => isHere(person, stop)).reduce((sum, stop) => sum + (TravelHubModel.destinationDays(journey, stop) || 0), 0);
+  }
+
   /* ---- The page of a person ---- */
   function personPage() {
     const item = connections().find(person => person.key === shownPerson), root = $('view-person');
     if (!item) { root.innerHTML = `<div class="person"><p class="empty">${Journeys.ready() ? 'Esta pessoa não está em nenhum momento seu.' : 'Carregando…'}</p>${Journeys.ready() ? act('profile', 'conexoes', 'Ver conexões', 'button outlined') : ''}</div>`; return; }
     const sorted = item.moments.slice().sort((a, b) => (b.startDate || '9').localeCompare(a.startDate || '9')), done = sorted.filter(journey => journey.status === 'concluida'), hidden = hiddenFrom(item), free = shareable(item), theirs = profiles.get(item.user), today = Journeys.today();
-    const next = sorted.filter(journey => owns(journey) && !journey.secret && journey.status === 'planejada' && (journey.endDate || journey.startDate || '9') >= today).at(-1) || sorted.find(journey => owns(journey) && !journey.secret) || sorted.find(owns), days = done.reduce((sum, journey) => sum + TravelHubModel.travelDays(journey), 0), first = done.at(-1)?.startDate.slice(0, 4);
+    const next = sorted.filter(journey => owns(journey) && !journey.secret && journey.status === 'planejada' && (journey.endDate || journey.startDate || '9') >= today).at(-1) || sorted.find(journey => owns(journey) && !journey.secret) || sorted.find(owns), days = done.reduce((sum, journey) => sum + daysWith(item, journey), 0), first = done.at(-1)?.startDate.slice(0, 4);
     const number = (value, text) => `<div><b>${value}</b><span>${text}</span></div>`, line = journey => {
       const end = hidden.includes(journey) ? `<button type="button" class="link" data-social="show-one" data-id="${item.person}" data-trip="${esc(journey.id)}">Mostrar</button>` : item.user && owns(journey) ? '<span class="row-side seen">Vê</span>' : '';
       return `<div class="plan-item"><button type="button" class="row" data-journey-action="detail" data-id="${esc(journey.id)}">${tile(icon(tripIcon(journey)))}<span class="row-text"><strong>${secretMark(journey)}${esc(journey.name)}</strong><small>${journey.startDate ? formatDateRange(journey.startDate, journey.endDate) : 'Sem data'}</small></span></button>${end}</div>`;
@@ -624,7 +662,7 @@ const Social = (() => {
   // What friends do shows up by itself while the app is open.
   const watch = () => { company(); setInterval(() => { if (!document.hidden && navigator.onLine) company(); }, 90000); };
   return {
-    owns, open, watch, company, redraw, tidy, viewId: view => view === 'profile' ? section : shownPerson, titleOf: () => connections().find(item => item.key === shownPerson)?.name || 'Pessoa', speller, participants, participantsMarkup, drawAvatar, renderImport, drawPlan, loadPlan,
+    owns, hereMarkup, open, watch, company, redraw, tidy, viewId: view => view === 'profile' ? section : shownPerson, titleOf: () => connections().find(item => item.key === shownPerson)?.name || 'Pessoa', speller, participants, participantsMarkup, drawAvatar, renderImport, drawPlan, loadPlan,
     names: journey => (journey.share?.members || []).map(member => member.name),
     refresh() { company(); if (state.activeView === 'trip' && Journeys.current()) loadPlan(Journeys.current()); },
     forget(id) { items.delete(id); }

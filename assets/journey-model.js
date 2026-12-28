@@ -94,6 +94,13 @@ var TravelHubModel = (() => {
       return l;
     });
     if (j.status === 'concluida' && (!j.startDate || !j.locations.length)) throw new Error('Para concluir, informe a data inicial e pelo menos uma cidade.');
+    // Everyone goes to every city, unless the stop says who (onlySome). An empty list there is only the one who made the moment.
+    j.travelers = list([...j.travelers, ...j.locations.flatMap(l => l.travelers || [])]);
+    const several = j.locations.filter(l => !l.connection).length > 1;
+    j.locations.forEach(l => {
+      const some = l.onlySome === true && several && !l.connection && j.travelers.some(name => !(l.travelers || []).some(other => key(other) === key(name)));
+      if (some) l.travelers = l.travelers || []; else { delete l.travelers; delete l.onlySome; }
+    });
     if (j.secret !== true) delete j.secret;
     j.itinerary = j.itinerary || {days: [], slots: {}, notes: ''};
     return j;

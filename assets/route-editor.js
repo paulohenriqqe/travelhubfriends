@@ -1,6 +1,6 @@
 /* Destinations as a visible route: order, days in each city and dates that follow each other. */
 const RouteEditor = (() => {
-  let root, opened = '', onChange = () => {}, pickPeriod = () => {};
+  let root, opened = '', onChange = () => {}, pickPeriod = () => {}, pickPeople = () => {};
   const byId = id => state.formPlanCities.find(stop => String(stop.id) === String(id));
   const period = () => [document.getElementById('plan-start').value, document.getElementById('plan-end').value];
   const dayMonth = iso => iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '';
@@ -22,12 +22,13 @@ const RouteEditor = (() => {
     const where = [isBrazilCountry(stop.country) ? stop.region : stop.country, dates].filter(Boolean).join(', ');
     const count = stop.destinationDays || (stop.stopStart && !whole ? JourneyRoute.daysOf(stop) : '');
     const placeholder = whole ? JourneyRoute.span(start, end) : '0';
+    const some = !stop.connection && !single && stop.stopMetadata?.onlySome, who = some ? `<small class="stop-who"><i data-lucide="users" aria-hidden="true"></i>${escapeHtml(stop.stopMetadata.travelers.length ? new Intl.ListFormat('pt-BR').format(['Você', ...stop.stopMetadata.travelers]) : 'Só você')}</small>` : '';
     const isOpen = opened === String(stop.id);
     const tool = (action, label, icon = '', disabled = false) => `<button type="button" data-route="${action}" data-id="${id}"${disabled ? ' disabled' : ''}${icon ? ` aria-label="${label} ${escapeHtml(stop.city)}"` : ''}>${icon ? `<i data-lucide="${icon}" aria-hidden="true"></i>` : `<span>${label}</span>`}</button>`;
     return `<li class="stop${stop.connection ? ' via' : ''}">
-      <button type="button" class="stop-line" data-route="open" data-id="${id}" aria-expanded="${isOpen}"><span class="row-text"><strong>${escapeHtml(stop.city || 'Cidade a definir')}</strong><small>${escapeHtml(where)}</small></span></button>
+      <button type="button" class="stop-line" data-route="open" data-id="${id}" aria-expanded="${isOpen}"><span class="row-text"><strong>${escapeHtml(stop.city || 'Cidade a definir')}</strong><small>${escapeHtml(where)}</small>${who}</span></button>
       ${stop.connection ? `<div class="stepper" role="group" aria-label="${escapeHtml(stop.city)}"><button type="button" disabled aria-label="Menos um dia"><i data-lucide="minus"></i></button><span>conexão</span><button type="button" data-route="more" data-id="${id}" aria-label="Fiquei um dia"><i data-lucide="plus"></i></button></div>` : sameAsTrip(stop, stops) ? `<span class="row-side">${days(placeholder)}</span>` : `<div class="stepper" role="group" aria-label="Dias em ${escapeHtml(stop.city)}"><button type="button" data-route="less" data-id="${id}" aria-label="${Number(count) === 1 && !single ? 'Só conexão' : 'Menos um dia'}"${count > 1 || Number(count) === 1 && !single ? '' : ' disabled'}><i data-lucide="minus"></i></button><label><input type="text" inputmode="numeric" maxlength="3" data-route-days="${id}" value="${count}" placeholder="${placeholder}" aria-label="Dias"><span>${Number(count) === 1 ? 'dia' : 'dias'}</span></label><button type="button" data-route="more" data-id="${id}" aria-label="Mais um dia"><i data-lucide="plus"></i></button></div>`}
-      ${isOpen ? `${single ? '' : `<button type="button" class="switch" role="switch" aria-checked="${Boolean(stop.connection)}" data-route="via" data-id="${id}"><span>Só conexão</span><i></i></button>`}<div class="stop-tools">${stops.length === 1 ? '' : tool('up', 'Subir', 'arrow-up', !index) + tool('down', 'Descer', 'arrow-down', index === stops.length - 1)}${stop.connection ? '' : tool('dates', 'Datas')}${tool('swap', 'Trocar')}${tool('remove', 'Remover', 'trash')}</div>` : ''}
+      ${isOpen ? `${single ? '' : `<button type="button" class="switch" role="switch" aria-checked="${Boolean(stop.connection)}" data-route="via" data-id="${id}"><span>Só conexão</span><i></i></button>`}<div class="stop-tools">${stops.length === 1 ? '' : tool('up', 'Subir', 'arrow-up', !index) + tool('down', 'Descer', 'arrow-down', index === stops.length - 1)}${stop.connection ? '' : tool('dates', 'Datas')}${stop.connection || single ? '' : tool('who', 'Quem vai')}${tool('swap', 'Trocar')}${tool('remove', 'Remover', 'trash')}</div>` : ''}
     </li>`;
   }
   function balance(stops) {
@@ -109,6 +110,7 @@ const RouteEditor = (() => {
       setStops(moved.map(item => item === stop ? { ...item, stopDateOverride: false } : item)); refocus(action);
     }
     if (action === 'dates') pickPeriod(stop, trigger);
+    if (action === 'who') pickPeople(stop);
     if (action === 'swap') CityPicker.open({ title: `Trocar ${stop.city}`, trigger, onPick: location => { Object.assign(stop, location, { uf: isBrazilCountry(location.country) ? location.region : '' }); setStops(state.formPlanCities); } });
     if (action === 'remove') {
       opened = '';
@@ -124,7 +126,7 @@ const RouteEditor = (() => {
   }
   return {
     install(options) {
-      root = document.getElementById('plan-city-blocks'); onChange = options.onChange; pickPeriod = options.pickPeriod;
+      root = document.getElementById('plan-city-blocks'); onChange = options.onChange; pickPeriod = options.pickPeriod; pickPeople = options.pickPeople;
       root.addEventListener('click', event => { const target = event.target.closest('[data-route]'); if (target) act(target.dataset.route, target.dataset.id, target); });
       root.addEventListener('focusin', event => { if (event.target.dataset.routeDays) event.target.select(); });
       root.addEventListener('change', event => { const id = event.target.dataset.routeDays; if (id) changeDays(byId(id), event.target.value); });

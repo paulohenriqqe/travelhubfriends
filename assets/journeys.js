@@ -181,7 +181,7 @@ const Journeys = (() => {
     const days=j.startDate?formatCountLabel(M.travelDays(j),basis?'dia registrado':'dia',basis?'dias registrados':'dias'):'';
     const stop=l=>{
       const n=M.destinationDays(j,l),region=isBrazilCountry(l.country)?stateName(l.region):l.region,place=[M.key(region)===M.key(l.city)?'':region,isBrazilCountry(l.country)?'':l.country].filter(Boolean);
-      return `<li class="stop${l.connection?' via':''}"><span class="row-text"><strong>${esc(l.city)}</strong><small>${esc([place.at(-1),several && l.startDate?RouteEditor.range(l.startDate,l.endDate):''].filter(Boolean).join(', '))}</small></span><span class="row-side">${l.connection?'conexão':n==null?'':formatCountLabel(n,'dia','dias')}</span></li>`;
+      return `<li class="stop${l.connection?' via':''}"><span class="row-text"><strong>${esc(l.city)}</strong><small>${esc([place.at(-1),several && l.startDate?RouteEditor.range(l.startDate,l.endDate):''].filter(Boolean).join(', '))}</small>${Social.hereMarkup(j,l)}</span><span class="row-side">${l.connection?'conexão':n==null?'':formatCountLabel(n,'dia','dias')}</span></li>`;
     };
     const missing=several && j.locations.some(l=>M.destinationDays(j,l)==null);
     const first=stays[0],people=`${fact(j.artists,'mic-vocal','Artistas')}${fact(j.tags,'hash','Tags')}${j.itinerary?.notes?fact([j.itinerary.notes],'sticky-note','Anotações'):''}`;
@@ -201,6 +201,7 @@ const Journeys = (() => {
         ${closing?button('Concluir momento','complete',j.id,'button'):''}${mine?`<button type="button" class="button${closing?' outlined':''} trip-change" data-journey-action="edit" data-id="${esc(j.id)}">${icon('pencil')}Editar momento</button>`:''}</aside>
       <div class="trip-body">
       ${only?'':`<section class="part">${heading('route','Rota')}${j.locations.length?`<ol class="road">${j.locations.map(stop).join('')}</ol>`:`<p class="empty">Nenhuma cidade ainda.</p>${mine?button(`${icon('map-pin-plus')}Escolher cidades`,'edit',j.id):''}`}
+        ${mine && several && j.travelers.length && !j.locations.some(l=>l.onlySome)?button(`${icon('users')}Dizer quem vai em cada cidade`,'edit',j.id):''}
         ${missing && mine?`<div class="notice"><span>Falta dizer os dias de cada cidade</span>${button('Definir','edit',j.id,'link')}</div>`:''}</section>`}
       ${Social.participantsMarkup(j)}<section class="part" id="trip-plan"></section>${itineraryMarkup(j)}<div id="trip-costs"></div>
       ${people?`<section class="part">${heading('info','Detalhes')}<div class="rows">${people}</div></section>`:''}${historyMarkup(j)}
@@ -240,7 +241,7 @@ const Journeys = (() => {
     const stays=form.locations.filter(l=>!l.connection),lone=stays.length===1 ? stays[0] : null;
     RouteEditor.load(form.locations.map(location=>({...location,stopId:location.id || uuid(),stopStart:location.startDate || '',stopEnd:location.endDate || '',
       stopDateOverride:location===lone && Boolean(lone.startDate) && !(lone.startDate===form.startDate && (lone.endDate || lone.startDate)===(form.endDate || form.startDate)),
-      stopMetadata:{tags:location.tags,artists:location.artists,travelers:location.travelers}})),form.startDate);
+      stopMetadata:{tags:location.tags,artists:location.artists,travelers:location.travelers,onlySome:location.onlySome}})),form.startDate);
     $('j-editor-title').textContent=status==='concluida' && existing?.status==='planejada'?'Concluir momento':existing?'Editar momento':'Novo momento';
     $('j-editor-mode').innerHTML=existing?'':`<input type="hidden" id="j-create-status"><div class="segmented" role="group" aria-label="Situação"><button type="button" data-journey-action="set-status" data-id="planejada">${icon('plane-takeoff')}Vai acontecer</button><button type="button" data-journey-action="set-status" data-id="concluida">${icon('circle-check')}Já aconteceu</button></div>`;
     if(!existing)setStatus(form.status);
@@ -318,8 +319,26 @@ const Journeys = (() => {
   function pickNames(key) {
     const meta=peopleFields[key];
     NamePicker.open({title:meta.title,one:meta.one,listKey:key,field:meta.field,selected:state[meta.state],
-      onChange:values=>{state[meta.state]=values;renderPeople();},
+      onChange:values=>{
+        // Who comes in or leaves here does it in every city.
+        if(key==='companions'){const old=state[meta.state],inside=(list,name)=>list.some(other=>M.key(other)===M.key(name)),added=values.filter(name=>!inside(old,name));
+          state.formPlanCities.forEach(stop=>{if(stop.stopMetadata?.onlySome)stop.stopMetadata={...stop.stopMetadata,travelers:M.list([...stop.stopMetadata.travelers.filter(name=>inside(values,name)),...added])};});}
+        state[meta.state]=values;renderPeople();RouteEditor.render();},
       closed:()=>document.querySelector(`[data-journey-action="pick-names"][data-id="${key}"]`)?.focus({preventScroll:true})});
+  }
+  /* Who goes to one city of the route. Somebody new there is also in the moment, but only in that city. */
+  function pickStopPeople(stop) {
+    const had=[...state.formPlanCompanions],same=(a,b)=>M.key(a)===M.key(b),meta=stop.stopMetadata={...stop.stopMetadata};
+    const before=JourneyRoute.stays(state.formPlanCities).filter(other=>other!==stop).map(other=>({other,meta:{...other.stopMetadata}}));
+    NamePicker.open({title:`Quem vai em ${stop.city}`,one:'uma pessoa',listKey:'companions',field:'travelers',first:had,selected:meta.onlySome?meta.travelers:had,
+      onChange:values=>{
+        const fresh=values.some(value=>!had.some(name=>same(name,value)));
+        before.forEach(({other,meta:old})=>{other.stopMetadata=old.onlySome || !fresh?{...old}:{...old,onlySome:true,travelers:[...had]};});
+        state.formPlanCompanions=M.list([...had,...values]);
+        meta.onlySome=state.formPlanCompanions.some(name=>!values.some(value=>same(value,name)));meta.travelers=[...values];
+        renderPeople();RouteEditor.render();
+      },
+      closed:()=>document.querySelector(`[data-route="who"][data-id="${stop.id}"]`)?.focus({preventScroll:true})});
   }
   function draft(applyInheritedDates=false) {
     const j=M.clone(editor.journey);
@@ -332,7 +351,9 @@ const Journeys = (() => {
         startDate:inherited ? j.startDate : l.stopStart || '',
         endDate:inherited ? j.endDate || j.startDate : l.stopEnd || ''};
       ['stopId','stopStart','stopEnd','stopDateOverride','stopMetadata'].forEach(field=>delete result[field]);
-      ['tags','artists','travelers'].forEach(field=>{if(JSON.stringify(j[field])!==JSON.stringify(editor.journey[field]))result[field]=[...j[field]];});
+      // Who left the moment leaves its cities too.
+      if(result.onlySome)result.travelers=result.travelers.filter(name=>j.travelers.some(other=>M.key(other)===M.key(name)));else{delete result.travelers;delete result.onlySome;}
+      ['tags','artists'].forEach(field=>{if(JSON.stringify(j[field])!==JSON.stringify(editor.journey[field]))result[field]=[...j[field]];});
       return result;
     });
     j.itinerary=M.clone(state.currentPlanDraftItinerary || j.itinerary);j.itinerary.notes=$('j-editor-notes').value;
@@ -424,7 +445,7 @@ const Journeys = (() => {
     document.querySelector('.content').appendChild(editorPage);
     periodPicker=createJourneyPeriodPicker();
     $('plan-name').addEventListener('input',unmark);
-    RouteEditor.install({onChange:()=>{if(editor)message('');},pickPeriod:editStopPeriod});
+    RouteEditor.install({onChange:()=>{if(editor)message('');},pickPeriod:editStopPeriod,pickPeople:pickStopPeople});
     $('plan-add-city-btn').addEventListener('click',RouteEditor.add);
     $('save-plan-btn').addEventListener('click',()=>save());
     $('j-search').addEventListener('input',e=>{query=e.target.value;render();});

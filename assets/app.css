@@ -1005,3 +1005,11 @@ input:focus-visible + .knob { outline: 2px solid var(--blue-2); outline-offset: 
 .closed svg { width: 16px; height: 16px; }
 @media (max-width: 420px) { .profile-nav button { padding: 0 2px; font-size: 13px; } }
 @media (prefers-reduced-motion: reduce) { .knob, .knob::after { transition: none; } }
+
+/* ---- Who goes to each city ---- */
+.stop-who { display: flex; align-items: center; gap: 6px; padding-top: 3px; color: var(--blue-2); }
+.stop-who svg { flex: none; width: 14px; height: 14px; }
+.row-text > .part-of { color: var(--rust); }
+#share-note { padding: 0; }
+#share-note:empty { display: none; }
+.road > .stop:has(.stop-who) { padding-block: 9px; }
