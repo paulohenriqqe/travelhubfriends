@@ -30,100 +30,8 @@ const Panel = (() => {
   return { open, close: () => dialog?.open && dialog.close() };
 })();
 
-/* The street map of the plan, the search of an address and the Google Maps link. */
-const Streets = (() => {
-  const CREDIT = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>', found = new Map();
-  let shown = null, last = 0;
-  function base(node) {
-    const map = L.map(node, { scrollWheelZoom: false, zoomControl: false });
-    L.control.zoom({ position: 'topright', zoomInTitle: 'Aproximar', zoomOutTitle: 'Afastar' }).addTo(map);
-    map.attributionControl.setPosition('bottomleft').setPrefix('');
-    L.tileLayer(TILE_URL, { maxZoom: 19, attribution: CREDIT }).addTo(map);
-    return map;
-  }
-  const pin = (name, title = '') => L.divIcon({ className: '', iconSize: [34, 34], iconAnchor: [17, 34], popupAnchor: [0, -32], html: `<span class="street-pin" title="${escapeHtml(title)}">${icon(name)}</span>` });
-  /* Written address first, because it shows the name of the place; without it, the point of the map. */
-  function link(item) {
-    const text = [item.address, item.city].filter(Boolean).join(', ');
-    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.address ? text : item.lat !== null ? `${item.lat},${item.lng}` : text)}`;
-  }
-  function show(node, items) {
-    shown?.remove(); shown = null;
-    const places = items.filter(item => item.lat !== null);
-    if (!node || !places.length) return;
-    shown = base(node);
-    places.forEach(item => L.marker([item.lat, item.lng], { icon: pin(CATEGORIES[item.category][1], item.title), alt: item.title }).addTo(shown)
-      .bindPopup(`<strong>${escapeHtml(item.title)}</strong><br>${escapeHtml([item.address, item.city].filter(Boolean).join(', '))}<br><a href="${link(item)}" target="_blank" rel="noopener">Abrir no Google Maps</a>`));
-    shown.fitBounds(places.map(item => [item.lat, item.lng]), { padding: [40, 40], maxZoom: 14 });
-    refreshIcons();
-  }
-  function picker(node, point, onPick) {
-    const map = base(node).setView(point || [-15.8, -47.9], point ? 15 : 3);
-    let marker = null;
-    const tell = at => { const place = at.wrap(); onPick([place.lat, place.lng]); };
-    const put = (at, zoom) => {
-      if (marker) marker.setLatLng(at); else marker = L.marker(at, { icon: pin('map-pin', 'Lugar escolhido'), draggable: true }).addTo(map).on('dragend', () => tell(marker.getLatLng()));
-      if (zoom) map.setView(at, zoom);
-      refreshIcons();
-    };
-    if (point) put(point);
-    map.on('click', event => { put(event.latlng); tell(event.latlng); });
-    return { put, remove: () => map.remove() };
-  }
-  /* Nominatim allows one search per second for the whole app, never while typing. The place is kept in the item. */
-  async function find(text) {
-    const key = text.toLowerCase();
-    if (found.has(key)) return found.get(key);
-    const wait = last + 1100 - Date.now();
-    last = Math.max(Date.now(), last + 1100);
-    if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
-    const response = await fetch(`${GEOCODER_URL}?${new URLSearchParams({ q: text, format: 'jsonv2', limit: '5', 'accept-language': 'pt-BR' })}`);
-    if (!response.ok) throw new Error('geocoder');
-    const places = (await response.json()).map(place => ({ label: place.display_name, point: [Number(place.lat), Number(place.lon)] }));
-    found.set(key, places);
-    return places;
-  }
-  return { show, picker, find, link };
-})();
-
-const CATEGORIES = { voo: ['Voo', 'plane'], hospedagem: ['Hospedagem', 'bed-double'], passeio: ['Passeio', 'footprints'], restaurante: ['Restaurante', 'utensils'], evento: ['Evento', 'ticket'], custo: ['Custo', 'wallet'] };
-const Money = {
-  cents: value => Math.round(Number(value || 0) * 100),
-  show: cents => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100),
-  /* "1.250,50", "1250,5" and "1250.50" are 1250.5; null when it is not a value. */
-  read(text) {
-    let value = String(text || '').replace(/[R$\s]/g, '');
-    if (!value) return 0;
-    if (value.includes(',')) value = value.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(value)) value = value.replace(/\./g, '');
-    return /^\d+(\.\d{1,2})?$/.test(value) && Number(value) < 1e10 ? Number(value) : null;
-  },
-  /* Everyone in the moment shares what is shared, with or without an account. Always in cents, so nothing is lost. */
-  split(items, people, sharers = () => people) {
-    const parts = people.map(person => ({ ...person, own: 0, shared: 0, total: 0 }));
-    const groups = new Map();
-    let shared = 0, total = 0, gone = 0;
-    for (const item of items) {
-      const cents = Money.cents(item.estimated_cost), author = parts.find(person => person.user && person.user === item.created_by);
-      total += cents;
-      if (item.is_shared) {
-        shared += cents;
-        const who = sharers(item).map(person => people.indexOf(person)), id = who.join();
-        groups.set(id, { who, cents: (groups.get(id)?.cents || 0) + cents });
-      } else if (author) author.own += cents; else gone += cents;
-    }
-    for (const { who, cents } of groups.values()) {
-      const each = who.length ? Math.floor(cents / who.length) : 0;
-      let left = cents - each * who.length;
-      for (const index of who) parts[index].shared += each + (left-- > 0 ? 1 : 0);
-    }
-    for (const person of parts) person.total = person.own + person.shared;
-    return { people: parts, shared, total, gone };
-  }
-};
-
 const Social = (() => {
-  const ITEM = 'id, trip_id, title, category, item_date, item_time, city, address, lat, lng, estimated_cost, is_shared, url, notes, created_by, created_at';
-  const items = new Map(), $ = id => document.getElementById(id), esc = value => escapeHtml(value ?? ''), db = () => Account.db();
+  const $ = id => document.getElementById(id), esc = value => escapeHtml(value ?? ''), db = () => Account.db();
   const owns = journey => !journey.share || journey.share.role === 'dono';
   let profiles = new Map(), prepared = [], waiting = [], asked = [], linked = [], helpers = [], notices = [], section = '', shownPerson = '', fresh = new Set();
   /* The photo of the account or, without one, the first letters of the name. Who has an account is in a bright colour; who is only a name is grey. */
@@ -192,14 +100,6 @@ const Social = (() => {
     const stays = TravelHubModel.stays(journey), cities = list => andList([...new Set(list.map(stop => stop.city))]), away = stays.filter(stop => !isHere(person, stop)), here = stays.filter(stop => isHere(person, stop));
     return !away.length ? '' : !here.length ? 'Em nenhuma cidade' : away.length < here.length ? `Menos em ${cities(away)}` : `Só em ${cities(here)}`;
   }
-  /* A shared cost is of who is in that city: by its name or, without it, by the day. */
-  function sharers(journey, item, everyone = participants(journey)) {
-    const stays = TravelHubModel.stays(journey), at = stop => item.item_date && stop.startDate && item.item_date >= stop.startDate && item.item_date <= (stop.endDate || stop.startDate);
-    let where = stays.filter(stop => item.city && TravelHubModel.key(stop.city) === TravelHubModel.key(item.city));
-    if (where.length > 1 && where.some(at)) where = where.filter(at);
-    if (!where.length) where = stays.filter(at);
-    return where.length ? everyone.filter(person => where.some(stop => isHere(person, stop))) : everyone;
-  }
   function participantsMarkup(journey) {
     const mine = owns(journey), me = Account.me();
     const rows = participants(journey).map(person => {
@@ -210,96 +110,6 @@ const Social = (() => {
       return `<div class="plan-item">${open ? `<button type="button" class="row" data-social="${open[0]}" data-id="${open[1]}">${inside}</button>` : `<div class="row">${inside}</div>`}${end}</div>`;
     }).join('');
     return `<section class="part">${heading('users', journey.status === 'planejada' ? 'Quem vai' : 'Quem foi', mine ? act('invite-any', journey.id, `${icon('user-plus')}Convidar outra pessoa`) : `<button type="button" class="link" data-journey-action="edit" data-id="${esc(journey.id)}">${icon('user-plus')}Adicionar</button>`)}<div class="rows">${rows}</div>${mine ? secretSwitch(journey) : ''}</section>`;
-  }
-  const author = (journey, item) => participants(journey).find(person => person.user === item.created_by)?.name || '';
-  function planMarkup(journey) {
-    const list = items.get(journey.id), groups = new Map();
-    (list || []).slice().sort((a, b) => (a.item_date || '9').localeCompare(b.item_date || '9') || (a.item_time || '99').localeCompare(b.item_time || '99') || a.created_at.localeCompare(b.created_at))
-      .forEach(item => { const key = item.item_date || ''; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(item); });
-    const line = item => {
-      const place = [item.address, item.city].filter(Boolean).join(', '), cost = Money.cents(item.estimated_cost), who = author(journey, item);
-      return `<div class="plan-item"><button type="button" class="row" data-social="item" data-id="${item.id}">${tile(icon(CATEGORIES[item.category][1]))}<span class="row-text"><strong>${esc(item.title)}</strong>${item.item_time || place ? `<small>${esc([item.item_time?.slice(0, 5), place].filter(Boolean).join(', '))}</small>` : ''}${who && participants(journey).length > 1 ? `<small>Por ${esc(who)}</small>` : ''}</span>${cost ? `<span class="row-side">${Money.show(cost)}${item.is_shared ? sharers(journey, item).length < participants(journey).length ? `<small>dividido por ${sharers(journey, item).length}</small>` : '' : '<small>individual</small>'}</span>` : ''}</button>
-        ${item.url ? `<a class="icon-button" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir o link de ${esc(item.title)}" title="Abrir link">${icon('external-link')}</a>` : ''}${place || item.lat !== null ? `<a class="icon-button" href="${Streets.link(item)}" target="_blank" rel="noopener" aria-label="Abrir ${esc(item.title)} no Google Maps" title="Abrir no Google Maps">${icon('map-pin')}</a>` : ''}</div>`;
-    };
-    const body = !list ? '<p class="empty">Carregando…</p>' : !list.length ? '<p class="empty">Voos, hospedagem, passeios e contas, num lugar só. Todos daqui podem adicionar.</p>'
-      : [...groups].map(([date, group]) => `<h3 class="plan-day">${longDay(date)}</h3><div class="rows">${group.map(line).join('')}</div>`).join('') + (list.some(item => item.lat !== null) ? '<div id="plan-map" class="plan-map"></div>' : '');
-    return `${heading('calendar-range', 'Roteiro', list ? act('item-new', journey.id, `${icon('plus')}Adicionar`) : '')}${body}`;
-  }
-  function costsMarkup(journey) {
-    const everyone = participants(journey), sum = Money.split(items.get(journey.id) || [], everyone, item => sharers(journey, item, everyone));
-    if (!sum.total) return '';
-    const several = sum.people.length > 1;
-    return `<section class="part">${heading('wallet', 'Custos', `<span class="note">${Money.show(sum.total)}</span>`)}<div class="rows">${sum.people.map(person => row(person.name, several && person.own ? `${Money.show(person.shared)} da divisão e ${Money.show(person.own)} individual` : '', `<span class="row-side">${Money.show(person.total)}</span>`, person.user)).join('')}</div>${sum.gone ? `<p class="empty">${Money.show(sum.gone)} são de quem já saiu.</p>` : ''}</section>`;
-  }
-  /* The plan is drawn apart from the rest, so new items never move the page. */
-  function drawPlan(id) {
-    const journey = Journeys.find(id);
-    if (!journey || Journeys.current() !== id || !$('trip-plan')) return;
-    $('trip-plan').innerHTML = planMarkup(journey); $('trip-costs').innerHTML = costsMarkup(journey);
-    refreshIcons();
-    if (state.activeView === 'trip') Streets.show($('plan-map'), items.get(id) || []);
-  }
-  async function loadPlan(id) {
-    if (!items.has(id)) { const kept = Cache.read(`plan:${id}`); if (kept) { items.set(id, kept); drawPlan(id); } }
-    try {
-      const fresh = await allRows(() => db().from('itinerary_items').select(ITEM).eq('trip_id', id).order('created_at').order('id'));
-      items.set(id, fresh); Cache.write(`plan:${id}`, fresh); drawPlan(id);
-    } catch (error) { if (!items.has(id) && $('trip-plan') && Journeys.current() === id) $('trip-plan').innerHTML = `${heading('calendar-range', 'Roteiro')}<p class="empty">${esc(Account.explain(error))}</p>`; refreshIcons(); }
-  }
-  function itemForm(journey, item) {
-    const field = (label, name, attributes = '', value = '') => `<label class="field"><span class="label">${label}</span><input class="form-input" name="${name}" value="${esc(value)}" ${attributes}></label>`;
-    const choices = (name, list, chosen, kind = '') => `<div class="choices ${kind}">${list.map(([value, text, picture]) => `<label><input type="radio" name="${name}" value="${value}"${value === chosen ? ' checked' : ''}><span>${picture ? icon(picture) : ''}${text}</span></label>`).join('')}</div>`;
-    const writer = item && item.created_by !== Account.me() ? author(journey, item) : '', first = TravelHubModel.stays(journey)[0];
-    let point = item?.lat != null ? [item.lat, item.lng] : null, picker = null;
-    const form = Panel.open({
-      title: item ? 'Editar item' : 'Adicionar ao roteiro', button: item ? 'Salvar' : 'Adicionar', onClose: () => picker?.remove(),
-      body: `<fieldset class="field"><legend class="label">Categoria</legend>${choices('category', Object.entries(CATEGORIES).map(([value, [text, picture]]) => [value, text, picture]), item?.category || 'passeio', 'three')}</fieldset>
-        ${field('Título', 'title', 'maxlength="120" autocomplete="off" placeholder="Ex: Jantar no Mercado"', item?.title)}
-        <div class="pair">${field('Data', 'item_date', 'type="date"', item ? item.item_date : journey.startDate)}${field('Hora', 'item_time', 'type="time"', item?.item_time?.slice(0, 5))}</div>
-        <div class="pair">${field('Cidade', 'city', 'maxlength="120" autocomplete="off"', item ? item.city : first?.city)}${field('Endereço ou lugar', 'address', 'maxlength="200" autocomplete="off"', item?.address)}</div>
-        <div class="place"><div>${act('place-find', '', `${icon('search')}Achar no mapa`)}${act('place-mark', '', `${icon('map-pin')}Marcar no mapa`)}<button type="button" class="link danger" data-social="place-clear" hidden>Tirar do mapa</button></div><p class="empty" id="place-status" role="status"></p><div id="place-results" class="rows"></div><div id="place-map" class="plan-map" hidden></div></div>
-        <div class="pair">${field('Valor (R$)', 'cost', 'inputmode="decimal" autocomplete="off" placeholder="0,00"', item && Number(item.estimated_cost) ? Number(item.estimated_cost).toFixed(2).replace('.', ',') : '')}
-          <fieldset class="field"><legend class="label">Quem paga</legend>${choices('is_shared', [['1', 'Todos'], ['', writer ? `Só ${esc(writer)}` : 'Só eu']], (item?.is_shared ?? true) ? '1' : '')}</fieldset></div><p class="empty" id="share-note" role="status"></p>
-        ${field('Link', 'url', 'inputmode="url" maxlength="500" autocomplete="off" autocapitalize="none" placeholder="https://"', item?.url)}
-        <label class="field"><span class="label">Anotações</span><textarea class="control" name="notes" rows="2" maxlength="1000">${esc(item?.notes)}</textarea></label>
-        ${item ? `<button type="button" class="link danger" data-social="item-delete" data-id="${item.id}">${icon('trash')}Apagar item</button>` : ''}`,
-      async submit(sent) {
-        const values = Object.fromEntries(new FormData(sent)), cost = Money.read(values.cost);
-        let url = values.url.trim();
-        if (url && !/^[a-z][a-z0-9+.-]*:/i.test(url)) url = `https://${url}`;
-        if (!values.title.trim()) return 'Escreva o título.';
-        if (values.item_time && !values.item_date) return 'Escolha também a data.';
-        if (cost === null) return 'Confira o valor. Exemplo: 1.250,50';
-        if (url && !/^https?:\/\/\S+$/i.test(url)) return 'O link precisa começar com https://';
-        const next = { title: values.title.trim(), category: values.category, item_date: values.item_date || null, item_time: values.item_time || null, city: values.city.trim(), address: values.address.trim(), lat: point?.[0] ?? null, lng: point?.[1] ?? null, estimated_cost: cost, is_shared: Boolean(values.is_shared), url, notes: values.notes.trim() };
-        if (item) await changed(db().from('itinerary_items').update(next).eq('id', item.id).select('id')); else await Account.run(db().from('itinerary_items').insert({ trip_id: journey.id, ...next }));
-        await loadPlan(journey.id); showToast(item ? 'Item salvo.' : 'Item adicionado.', 'success');
-      }
-    });
-    const find = selector => form.querySelector(selector), status = find('#place-status'), results = find('#place-results'), area = find('#place-map'), clear = find('[data-social="place-clear"]');
-    const tell = text => { clear.hidden = !point; status.textContent = text ?? (point ? 'Está no mapa. Toque ou arraste o pino para ajustar.' : ''); };
-    /* Says who shares, when not everyone is in that city. */
-    const note = () => { const { city, item_date: date, is_shared: all } = form.elements, everyone = participants(journey), who = sharers(journey, { city: city.value.trim(), item_date: date.value }, everyone); find('#share-note').textContent = all.value && who.length < everyone.length ? `Divide entre quem está nessa parte: ${andList(who.map(person => person.user === Account.me() ? 'você' : person.name))}.` : ''; };
-    form.addEventListener('input', note); note();
-    const openMap = zoom => { area.hidden = false; picker ||= Streets.picker(area, point, value => { point = value; tell(); }); if (point) picker.put(point, zoom); };
-    if (point) { openMap(); tell(); }
-    form.addEventListener('click', async event => {
-      const action = event.target.closest('[data-social]')?.dataset.social, choice = event.target.closest('[data-point]');
-      if (choice) { point = JSON.parse(choice.dataset.point); results.innerHTML = ''; openMap(15); tell(); }
-      if (action === 'place-mark') { results.innerHTML = ''; openMap(); tell(point ? undefined : 'Aproxime e toque no lugar.'); }
-      if (action === 'place-clear') { point = null; picker?.remove(); picker = null; area.hidden = true; tell(''); }
-      if (action !== 'place-find') return;
-      const text = [form.elements.address.value, form.elements.city.value].map(value => value.trim()).filter(Boolean).join(', ');
-      results.innerHTML = '';
-      if (!text) { status.textContent = 'Escreva a cidade ou o endereço primeiro.'; return; }
-      status.textContent = 'Procurando…';
-      try {
-        const places = await Streets.find(text);
-        status.textContent = places.length ? 'Qual destes?' : 'Não achei. Tente o nome do lugar com a cidade ou marque no mapa.';
-        results.innerHTML = places.map(place => `<button type="button" class="row" data-point="${esc(JSON.stringify(place.point))}">${icon('map-pin')}<span class="row-text">${esc(place.label)}</span></button>`).join('');
-        refreshIcons();
-      } catch { status.textContent = 'A busca não respondeu. Tente de novo ou marque no mapa.'; }
-    });
   }
 
   /* ---- Invites ---- */
@@ -387,8 +197,8 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
   const later = () => asked.map(row => ({ ...row, journey: Journeys.find(row.trip_id) })).filter(row => row.journey && row.journey.status !== 'cancelada' && (row.from_id === Account.me() || owns(row.journey)));
   function renderPending() {
     const list = toAnswer(), root = $('home-pending');
-    if (root) root.innerHTML = list.length ? `<div class="notice"><span>${list.length === 1 ? `${esc(list[0].name)} te chamou para ${esc(list[0].journey.name)}` : `${list.length} momentos esperam você aceitar`}</span><button type="button" data-social="notices" data-id="pendentes">Ver</button></div>`
-      : Homes.waiting() ? `<div class="notice"><span>De onde você sai para viajar?</span><button type="button" data-homes="open">${Homes.guessed() ? 'Conferir' : 'Dizer'}</button></div>` : '';
+    if (root) root.innerHTML = Plan.todayMarkup() + (list.length ? `<div class="notice"><span>${list.length === 1 ? `${esc(list[0].name)} te chamou para ${esc(list[0].journey.name)}` : `${list.length} momentos esperam você aceitar`}</span><button type="button" data-social="notices" data-id="pendentes">Ver</button></div>`
+      : Homes.waiting() ? `<div class="notice"><span>De onde você sai para viajar?</span><button type="button" data-homes="open">${Homes.guessed() ? 'Conferir' : 'Dizer'}</button></div>` : '');
   }
   function pendingMarkup() {
     const list = toAnswer(), groups = new Map(), sent = later();
@@ -692,7 +502,7 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
     try { data = await loadCompany(); } catch { if (!profiles.size) take(Cache.read('company')); return; }
     const before = new Set(notices.map(notice => notice.id + notice.amount)), news = met && data.notices.some(notice => !before.has(notice.id + notice.amount));
     met = true; take(data); Cache.write('company', data);
-    if (news && !Journeys.isEditing()) { Journeys.load(); if (state.activeView === 'trip') loadPlan(Journeys.current()); }
+    if (news && !Journeys.isEditing()) { Journeys.load(); if (state.activeView === 'trip') Plan.load(Journeys.current()); }
   }
   function take(data) { if (!data) return; profiles = new Map(data.profiles.map(item => [item.id, item])); prepared = data.prepared || []; waiting = data.waiting || []; asked = data.asked || []; linked = data.linked || []; helpers = data.helpers || []; Homes.use(data.homes); notices = data.notices; drawAvatar(); renderPending(); drawBell(); redraw(); if (state.activeView === 'trip') Journeys.renderTrip(); }
   /* What is being written is never drawn over. */
@@ -754,7 +564,7 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
     else showToast(saved ? `${plural(saved, 'momento veio', 'momentos vieram')} para cá.` : 'Já estava tudo aqui.', 'success');
   }
   async function backup() {
-    const moments = Journeys.records().map(({ share, ...journey }) => journey), plans = await allRows(() => db().from('itinerary_items').select(ITEM).order('id'));
+    const moments = Journeys.records().map(({ share, ...journey }) => journey), plans = await allRows(() => db().from('itinerary_items').select(Plan.ITEM).order('id'));
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'travelhub-friends', savedAt: new Date().toISOString(), journeys: moments, items: plans }, null, 1)], { type: 'application/json' }));
     link.download = `travelhub-friends-${Journeys.today()}.json`; link.click();
@@ -813,9 +623,6 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
     }
     if (action === 'exit' && confirm('Sair deste momento? Para voltar, você vai precisar de outro convite.')) { await changed(db().from('trip_members').delete().eq('trip_id', journey.id).eq('user_id', Account.me()).select('trip_id')); await again('Você saiu do momento.'); switchView('journeys'); }
     if (action === 'erase' && confirm(`Apagar "${journey.name}" para todo mundo? Não dá para desfazer.`)) { await changed(db().from('trips').delete().eq('id', journey.id).select('id')); await again('Momento apagado.'); switchView('journeys'); }
-    if (action === 'item-new') itemForm(journey, null);
-    if (action === 'item') itemForm(journey, items.get(journey.id).find(item => item.id === id));
-    if (action === 'item-delete' && confirm('Apagar este item?')) { const trip = Journeys.current(); await changed(db().from('itinerary_items').delete().eq('id', id).select('id')); Panel.close(); await loadPlan(trip); showToast('Item apagado.', 'success'); }
     if (action === 'import') { Panel.close(); await bring(importable()); }
     if (action === 'backup') await backup();
     if (action === 'restore') restore();
@@ -825,7 +632,7 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
   }
   document.addEventListener('click', async event => {
     const button = event.target.closest('[data-social]');
-    if (!button || busy || button.dataset.social.startsWith('place-')) return;
+    if (!button || busy) return;
     busy = true; button.setAttribute('aria-busy', 'true');
     try { await run(button.dataset.social, button.dataset.id, button); } catch (error) { fail(error); }
     busy = false; button.removeAttribute('aria-busy');
@@ -835,9 +642,8 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
   const watch = () => { company(); setInterval(() => { if (!document.hidden && navigator.onLine) company(); }, 90000); };
   return {
     peopleCards(journeys, max) { const list = connections(journeys).slice(0, max); return list.length ? `<div class="people-cards few">${list.map(connectionCard).join('')}</div>` : ''; },
-    owns, welcome, toAnswer, renderPending, personNamed, letsMe, prepare, together, openPerson, calledIn, linkedNames: () => linked.map(person => person.name), userOf, face, city: () => profiles.get(Account.me())?.city || '', hereMarkup, open, watch, company, redraw, tidy, viewId: view => view === 'profile' ? section : view === 'notices' ? tab : shownPerson, titleOf: () => connections().find(item => item.key === shownPerson)?.name || 'Pessoa', speller, participants, participantsMarkup, drawAvatar, renderImport, drawPlan, loadPlan,
+    owns, welcome, toAnswer, renderPending, personNamed, letsMe, prepare, together, openPerson, calledIn, linkedNames: () => linked.map(person => person.name), userOf, face, city: () => profiles.get(Account.me())?.city || '', hereMarkup, isHere, changed, share, open, watch, company, redraw, tidy, viewId: view => view === 'profile' ? section : view === 'notices' ? tab : shownPerson, titleOf: () => connections().find(item => item.key === shownPerson)?.name || 'Pessoa', speller, participants, participantsMarkup, drawAvatar, renderImport,
     names: journey => (journey.share?.members || []).map(member => member.name),
-    refresh() { company(); if (state.activeView === 'trip' && Journeys.current()) loadPlan(Journeys.current()); }
+    refresh() { company(); if (state.activeView === 'trip' && Journeys.current()) Plan.load(Journeys.current()); }
   };
 })();
-if (typeof module !== 'undefined') module.exports = { Money };

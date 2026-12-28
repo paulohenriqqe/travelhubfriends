@@ -1434,3 +1434,48 @@ body[data-from="retro"] #j-return { display: inline-flex; }
 @media (max-width: 768px) { .homes h2 { font-size: 28px; } }
 .plain-list { display: grid; gap: 8px; list-style: none; }
 .link.danger[data-social="delete-me"] { margin-top: 28px; }
+
+/* ---- The plan of a moment: the cities, their days and what is still missing ---- */
+.plan-tools { display: flex; align-items: center; gap: 4px; }
+.plan-tools .icon-button { color: var(--blue-2); }
+.lack { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border: 1px dashed var(--field); border-radius: 10px; color: var(--blue-2); }
+.lack svg { width: 17px; height: 17px; }
+.plan-city { border-top: 1px solid var(--line); }
+.plan-city summary { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 0; list-style: none; cursor: pointer; }
+.plan-city summary::-webkit-details-marker { display: none; }
+.plan-city summary > svg { flex: none; width: 20px; height: 20px; color: var(--muted); transition: transform .2s; }
+.plan-city[open] summary > svg { transform: rotate(180deg); }
+.plan-city[open] { padding-bottom: 16px; }
+.plan-city summary strong { color: var(--navy); font-size: 18px; }
+.plan-date { padding: 4px 0 4px 16px; border-left: 2px solid var(--line); }
+.plan-date.today { border-left-color: var(--orange); }
+.plan-date-head { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.plan-date-head h4 { flex: none; margin: 0; color: var(--navy); font: 700 var(--text)/1.4 'DM Sans', system-ui, sans-serif; }
+.plan-date-head small { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.plan-date-head > span { display: flex; margin-left: auto; }
+.plan-date-head .icon-button { color: var(--blue-2); }
+.plan-date .plan-item:first-child { border-top: 0; }
+.plan-date .plan-item { min-height: 60px; }
+.plan-item.ends .row-text > span { color: var(--muted); }
+.plan-time { color: var(--navy) !important; font-weight: 700; }
+.plan-note { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.plan-wants { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0 10px; }
+.want { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 14px; border: 1px dashed var(--field); border-radius: 12px; color: var(--blue); text-align: left; }
+.want svg { flex: none; width: 18px; height: 18px; }
+.want:hover { border-color: var(--blue-2); background: var(--sky); }
+.plan-rest { margin-top: 22px; }
+.plan-rest h3 { margin-bottom: 4px; color: var(--navy); font: 700 18px/1.4 'DM Sans', system-ui, sans-serif; }
+.th-panel .pair.when { grid-template-columns: minmax(0, 1fr) 124px; align-items: start; }
+.th-panel .pair[hidden] { display: none; }
+.pair.when .field > input[type="date"]:not([hidden]) { margin-top: 0; }
+.pair.when select + input:not([hidden]) { margin-top: 8px; }
+.choices.four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.choices.four span { flex-direction: column; gap: 4px; min-height: 66px; padding: 6px 2px; font-size: 13px; }
+.more-fields { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.more-fields summary { display: flex; align-items: center; justify-content: space-between; min-height: 52px; color: var(--navy); font-weight: 700; list-style: none; cursor: pointer; }
+.more-fields summary::-webkit-details-marker { display: none; }
+.more-fields summary svg { width: 20px; height: 20px; color: var(--muted); }
+.more-fields[open] summary svg { transform: rotate(180deg); }
+.more-fields[open] { padding-bottom: 16px; }
+.more-fields > * + * { margin-top: 14px; }
+@media (max-width: 480px) { .choices.four { gap: 6px; } .choices.four span { font-size: 12px; } }

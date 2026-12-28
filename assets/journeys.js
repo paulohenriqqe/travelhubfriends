@@ -55,7 +55,7 @@ const Journeys = (() => {
     if(!loaded)document.body.classList.add('journeys-loading');
     try {
       const list=await loadJourneyData();
-      if(current===revision){acceptData(list);Social.tidy();}
+      if(current===revision){acceptData(list);Social.tidy();Plan.gather();}
     } catch(e) {
       if(current!==revision)return;
       const away=Account.offline(e);
@@ -176,7 +176,7 @@ const Journeys = (() => {
   /* A trip is a page of its own. */
   function detail(id) {
     const j=find(id);if(!j)return;
-    tripId=j.id;renderTrip();switchView('trip');Social.drawPlan(j.id);Social.loadPlan(j.id);
+    tripId=j.id;renderTrip();switchView('trip');Plan.draw(j.id);Plan.load(j.id);
   }
   function renderTrip() {
     const j=find(tripId);if(!j)return;
@@ -194,6 +194,8 @@ const Journeys = (() => {
     const where=only?[first.city,isBrazilCountry(first.country)?stateName(first.region):first.country].filter((name,i,all)=>name && all.indexOf(name)===i).join(', '):places.join(', ');
     const count=countOf(j),cities=new Set(j.locations.map(l=>l.city)).size,number=(value,words,kind='')=>`<div class="${kind}"><b>${value}</b><span>${words}</span></div>`;
     const facts=[planned && count?number(...count,'on-phone'):'',j.startDate && M.travelDays(j)>1?number(M.travelDays(j),'dias'):'',cities>1?number(cities,'cidades'):'',places.length>1?number(places.length,abroad?'países':'UFs'):''].filter(Boolean);
+    // For who is planning, the plan comes right after the route; during the trip, before everything.
+    const live=planned && j.startDate && j.startDate<=today() && (j.endDate || j.startDate)>=today(),plan=where=>(where==='first')===Boolean(live)?'<section class="part" id="trip-plan"></section>':'';
     const late=(j.endDate || j.startDate)<today(),closing=finish && j.startDate,date=(text,iso)=>`<div><small>${text}</small><b>${iso?formatDateShort(iso):'A definir'}</b></div>`;
     const lead=closing?(late?'Já aconteceu?':'Já terminou?'):planned && count?`<b>${count[0]}</b> ${count[1]}`:mark.tag?mark.tag[0].toUpperCase()+mark.tag.slice(1):facts.length<2 && count?`<b>${count[0]}</b> ${count[1]}`:'';
     $('view-trip').innerHTML=`<div class="trip ${j.status}">
@@ -202,14 +204,14 @@ const Journeys = (() => {
       ${facts.length>1?`<div class="trip-facts">${facts.join('')}</div>`:''}
       <aside class="trip-box">${lead?`<p class="trip-lead${closing?' ask':''}">${lead}</p>`:''}<div class="trip-dates">${!j.startDate || (j.endDate && j.endDate!==j.startDate)?`${date('Ida',j.startDate)}${date('Volta',j.endDate)}`:date('Dia',j.startDate)}</div>
         ${closing?button('Concluir momento','complete',j.id,'button'):''}<button type="button" class="button${closing?' outlined':''} trip-change" data-journey-action="edit" data-id="${esc(j.id)}">${icon('pencil')}Editar momento</button></aside>
-      <div class="trip-body">
+      <div class="trip-body">${plan('first')}
       ${only?'':`<section class="part">${heading('route','Rota')}${j.locations.length?`<ol class="road">${j.locations.map(stop).join('')}</ol>`:`<p class="empty">Nenhuma cidade ainda.</p>${button(`${icon('map-pin-plus')}Escolher cidades`,'edit',j.id)}`}
         ${several && j.travelers.length && !j.locations.some(l=>l.onlySome)?button(`${icon('users')}Dizer quem vai em cada cidade`,'edit',j.id):''}
         ${missing?`<div class="notice"><span>Falta dizer os dias de cada cidade</span>${button('Definir','edit',j.id,'link')}</div>`:''}</section>`}
-      ${Ways.markup(j)}${Social.participantsMarkup(j)}<section class="part" id="trip-plan"></section>${itineraryMarkup(j)}<div id="trip-costs"></div>
+      ${plan('after')}${Ways.markup(j)}${Social.participantsMarkup(j)}${itineraryMarkup(j)}<div id="trip-costs"></div>
       ${people?`<section class="part">${heading('info','Detalhes')}<div class="rows">${people}</div></section>`:''}${historyMarkup(j)}
         <div class="more-actions">${!mine?`${j.status==='concluida'?act('Reabrir planejamento','reopen','rotate-ccw','link'):''}<button type="button" class="link danger" data-social="exit" data-id="${esc(j.id)}">${icon('log-out')}Sair deste momento</button>`:`${planned?act(j.unlisted?'Mostrar na retrospectiva':'Não mostrar na retrospectiva','unlist',j.unlisted?'eye':'eye-off','link'):''}${planned?act('Cancelar momento','cancel','circle-x','link danger'):''}${j.status==='concluida'?act('Reabrir planejamento','reopen','rotate-ccw','link'):''}${j.status==='cancelada'?act('Retomar planejamento','reopen','rotate-ccw','link'):''}<button type="button" class="link danger" data-social="erase" data-id="${esc(j.id)}">${icon('trash')}Apagar momento</button>`}</div></div></div>`;
-    refreshIcons();Social.drawPlan(j.id);
+    refreshIcons();Plan.draw(j.id);
   }
   /* Morning, afternoon and night of each day, as TravelHub kept them. */
   function itineraryMarkup(j) {
