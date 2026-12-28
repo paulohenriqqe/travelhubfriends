@@ -56,7 +56,7 @@ create table if not exists public.itinerary_items (
   id             uuid primary key default gen_random_uuid(),
   trip_id        uuid not null references public.trips (id) on delete cascade,
   title          text not null check (char_length(btrim(title)) between 1 and 120),
-  category       text not null check (category in ('voo', 'hospedagem', 'passeio', 'restaurante', 'evento', 'custo')),
+  category       text not null,
   -- Data e hora do lugar, sem fuso: voo das 10h continua às 10h para todo mundo.
   item_date      date,
   item_time      time,
@@ -76,6 +76,13 @@ create table if not exists public.itinerary_items (
   constraint items_point check ((lat is null) = (lng is null)),
   constraint items_time  check (item_time is null or item_date is not null)
 );
+-- Quando termina: a saída do hotel ou a chegada do voo. Sem end_date, termina no mesmo dia.
+alter table public.itinerary_items add column if not exists end_date date;
+alter table public.itinerary_items add column if not exists end_time time;
+alter table public.itinerary_items drop constraint if exists items_end;
+alter table public.itinerary_items add constraint items_end check ((end_date is null or (item_date is not null and end_date > item_date)) and (end_time is null or item_date is not null));
+alter table public.itinerary_items drop constraint if exists itinerary_items_category_check;
+alter table public.itinerary_items add constraint itinerary_items_category_check check (category in ('voo', 'transporte', 'hospedagem', 'passeio', 'restaurante', 'evento', 'custo'));
 
 -- Os nomes fixos de cada pessoa que cadastra momentos ("Bia", "Léo").
 -- Quando a Bia aceita um convite, user_id aponta para a conta dela e o nome fixo continua.
@@ -909,9 +916,9 @@ grant select (id, display_name, avatar, created_at) on public.profiles to authen
 grant select on public.trip_members, public.itinerary_items, public.people, public.trip_people, public.notices, public.helpers, public.pending, public.homes to authenticated;
 grant update (display_name, avatar, city, is_private) on public.profiles to authenticated;
 grant delete on public.trips, public.trip_members, public.itinerary_items, public.pending to authenticated;
-grant insert (trip_id, title, category, item_date, item_time, city, address, lat, lng, estimated_cost, is_shared, url, notes)
+grant insert (trip_id, title, category, item_date, item_time, end_date, end_time, city, address, lat, lng, estimated_cost, is_shared, url, notes)
   on public.itinerary_items to authenticated;
-grant update (title, category, item_date, item_time, city, address, lat, lng, estimated_cost, is_shared, url, notes)
+grant update (title, category, item_date, item_time, end_date, end_time, city, address, lat, lng, estimated_cost, is_shared, url, notes)
   on public.itinerary_items to authenticated;
 
 revoke all on all functions in schema private from public, anon, authenticated;
