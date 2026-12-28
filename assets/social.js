@@ -131,7 +131,6 @@ const Social = (() => {
   const act = (action, id, text, kind = 'link') => `<button type="button" class="${kind}" data-social="${action}" data-id="${esc(id)}">${text}</button>`;
   const row = (name, detail, end = '', user = '') => `<div class="row">${face(name, user)}<span class="row-text"><strong>${esc(name)}</strong>${detail ? `<small>${esc(detail)}</small>` : ''}</span>${end}</div>`;
   const fail = error => showToast(Account.explain(error), 'error');
-  const showCode = code => `${code.slice(0, 5)}-${code.slice(5)}`;
   /* Something changed only if a row comes back: without permission the database answers "nothing", not an error. */
   const changed = async query => { if (!(await Account.run(query)).length) throw new Error('not_allowed'); };
 
@@ -293,15 +292,45 @@ const Social = (() => {
   }
 
   /* ---- Invites ---- */
-  const inviteText = (journey, code, name) => `${name ? `${name}, entre` : 'Entre'} em "${journey.name}" no TravelHub Friends: ${Account.link(code)}`;
-  const inviteMarkup = (journey, code, name) => `<p>${name ? `Quem abrir este link passa a ser ${esc(name)} em ${esc(journey.name)}. Não mande para mais ninguém.` : `Quem abrir este link entra em ${esc(journey.name)}.`}</p><p class="invite-text">${esc(inviteText(journey, code, name))}</p>
-    <div class="stack"><button type="button" class="button" data-social="send" data-text="${esc(inviteText(journey, code, name))}">${icon(navigator.share ? 'send' : 'copy')}${navigator.share ? 'Mandar convite' : 'Copiar convite'}</button>${name ? '' : act('renew', journey.id, 'Trocar o código', 'link')}</div><p class="empty">Quem preferir pode digitar o código <b>${showCode(code)}</b> em Conexões.</p>`;
-  const send = (journey, code, name) => Panel.open({ title: name ? `Convite para ${name}` : 'Convite', body: inviteMarkup(journey, code, name) });
+  /* The person's own link brings every moment with them. The ones in secret stay out: each has a link of its own. */
+  const sending = (text, more = '') => `<p class="invite-text">${esc(text)}</p><div class="stack"><a class="button" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">${icon('send')}Mandar no WhatsApp</a>
+    <button type="button" class="button outlined" data-social="send" data-text="${esc(text)}">${icon(navigator.share ? 'share-2' : 'copy')}${navigator.share ? 'Mandar de outro jeito' : 'Copiar o convite'}</button>${more}</div>`;
+  const inviteFor = (journey, code, name) => `${name ? `${name}, entra` : 'Entra'} em "${journey.name}" no TravelHub Friends: ${Account.link(code)}`;
+  async function invitePerson(id) {
+    const item = connections().find(other => other.person === id && !other.user), mine = item.moments.filter(journey => owns(journey) && !journey.secret).sort(newestFirst), secret = item.moments.filter(journey => owns(journey) && journey.secret).length;
+    const ask = more => Account.run(db().rpc('person_link', { p_person: id, ...more }));
+    let { code, skip } = await ask({});
+    const draw = () => {
+      const count = mine.filter(journey => !skip.includes(journey.id)).length, together = count === 1 ? 'temos um momento juntos' : `temos ${count} momentos juntos`;
+      return `<p>${count ? `Quando ${esc(item.name)} abrir o link, já encontra <b>${plural(count, 'momento', 'momentos')}</b> com você.` : `O link liga ${esc(item.name)} a você, sem nenhum momento.`} Mande só para ${esc(item.name)}.</p>
+        ${sending(`${item.name}, ${count ? `${together} no TravelHub Friends. Entra aqui que já está tudo lá` : 'entra comigo no TravelHub Friends'}: ${Account.link(code)}`)}`;
+    };
+    const line = journey => `<label class="tick"><input type="checkbox" value="${esc(journey.id)}"${skip.includes(journey.id) ? '' : ' checked'}><span class="row-text"><strong>${esc(journey.name)}</strong><small>${journey.startDate ? formatDateRange(journey.startDate, journey.endDate) : 'Sem data'}</small></span></label>`;
+    Panel.open({ title: `Convidar ${item.name}`, body: `<div id="invite-ready">${draw()}</div>${mine.length > 1 || secret ? `<details class="invite-choose"><summary>Escolher os momentos${icon('chevron-down')}</summary>${mine.map(line).join('')}${secret ? `<p class="empty">${secret === 1 ? '1 em sigilo fica de fora. Para mostrar, convide' : `${secret} em sigilo ficam de fora. Para mostrar, convide`} pela página do momento.</p>` : ''}</details>` : ''}` });
+    refreshIcons();
+    const list = document.querySelector('.invite-choose');
+    list?.addEventListener('change', async event => {
+      const before = skip;
+      skip = [...list.querySelectorAll('input:not(:checked)')].map(box => box.value);
+      try { await ask({ p_skip: skip }); } catch (error) { skip = before; event.target.checked = !event.target.checked; fail(error); }
+      if ($('invite-ready')) { $('invite-ready').innerHTML = draw(); refreshIcons(); }
+    });
+  }
   async function share(text) {
     try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); showToast('Convite copiado.', 'success'); } } catch (error) { if (error.name !== 'AbortError') showToast('Copie o texto do convite.', 'error'); }
   }
-  async function invite(journey, person) { await send(journey, await Account.run(db().rpc('invite_person', { p_trip: journey.id, p_person: person.id })), person.name); }
-  async function general(journey) { await send(journey, await Account.run(db().rpc('trip_code', { p_trip: journey.id })), ''); }
+  /* From a moment in secret the link opens only that moment. */
+  async function invite(journey, person) {
+    if (!journey.secret) { await invitePerson(person.id); return; }
+    const code = await Account.run(db().rpc('invite_person', { p_trip: journey.id, p_person: person.id }));
+    Panel.open({ title: `Convidar ${person.name}`, body: `<p>Este momento está em sigilo: o link abre só ele. Mande só para ${esc(person.name)}.</p>${sending(inviteFor(journey, code, person.name))}` });
+  }
+  async function general(journey) {
+    const code = await Account.run(db().rpc('trip_code', { p_trip: journey.id }));
+    Panel.open({ title: 'Convidar outra pessoa', body: `<p>Quem abrir este link entra em ${esc(journey.name)}.</p>${sending(inviteFor(journey, code, ''), act('renew', journey.id, 'Trocar o link'))}` });
+  }
+  /* Everything the invite brought is already in the map of the home page. */
+  function welcome(from, total) { switchView('dashboard'); showToast(total ? `Pronto! ${plural(total, 'momento', 'momentos')} com ${from} já estão no seu mapa.` : `Pronto! Você e ${from} estão ligados.`, 'success'); }
 
   /* ---- Connections: every person I share moments with, with or without an account ---- */
   function connections(journeys = Journeys.records()) {
@@ -336,7 +365,7 @@ const Social = (() => {
   }
   function connectionsMarkup() {
     const list = connections(), linked = list.filter(item => item.user), free = list.filter(item => !item.user), block = (title, items, hint = '') => items.length ? `<section class="profile-part"><h3>${title}<small>${items.length}</small>${hint ? info(hint) : ''}</h3><div class="people-cards">${items.map(connectionCard).join('')}</div></section>` : '';
-    return `<div class="profile-head"><h2>Conexões</h2><button type="button" class="button soft" data-social="code">Tenho um código</button></div>
+    return `<div class="profile-head"><h2>Conexões</h2><button type="button" class="button soft" data-social="code">Recebi um convite</button></div>
       ${list.length ? '' : '<p class="empty">Coloque quem foi com você nos momentos, e as pessoas aparecem aqui para convidar.</p>'}${block('No TravelHub Friends', linked)}${block('Ainda sem conta', free, 'Toque em alguém para convidar.')}`;
   }
   /* ---- Tags and artists: change the name, delete or put another in the place ---- */
@@ -462,7 +491,6 @@ const Social = (() => {
   function showPhoto() { $('photo-now').innerHTML = `<span class="tile avatar huge">${photo ? `<img src="${photo}" alt="">` : esc((Account.name()[0] || '?').toUpperCase())}</span>`; document.querySelector('[data-social="photo-clear"]').hidden = !photo; }
   document.addEventListener('submit', async event => {
     if (event.target.id === 'person-name') { event.preventDefault(); await renamePerson(event.target); return; }
-    if (event.target.id === 'person-invite') { event.preventDefault(); await prepareInvite(event.target); return; }
     if (event.target.id !== 'profile-form') return;
     event.preventDefault();
     const form = event.target, name = form.elements.name.value.trim(), city = form.elements.city.value.trim(), message = form.querySelector('.error'), send = form.querySelector('.button:not([type])');
@@ -487,7 +515,7 @@ const Social = (() => {
     const item = connections().find(person => person.key === shownPerson), root = $('view-person');
     if (!item) { root.innerHTML = `<div class="person"><p class="empty">${Journeys.ready() ? 'Esta pessoa não está em nenhum momento seu.' : 'Carregando…'}</p>${Journeys.ready() ? act('profile', 'conexoes', 'Ver conexões', 'button outlined') : ''}</div>`; return; }
     const sorted = item.moments.slice().sort(newestFirst), done = sorted.filter(journey => journey.status === 'concluida'), hidden = hiddenFrom(item), free = shareable(item), theirs = profiles.get(item.user), today = Journeys.today();
-    const next = sorted.filter(journey => owns(journey) && !journey.secret && journey.status === 'planejada' && (journey.endDate || journey.startDate || '9') >= today).at(-1) || sorted.find(journey => owns(journey) && !journey.secret) || sorted.find(owns), days = done.reduce((sum, journey) => sum + daysWith(item, journey), 0), first = done.at(-1)?.startDate.slice(0, 4);
+    const days = done.reduce((sum, journey) => sum + daysWith(item, journey), 0), first = done.at(-1)?.startDate.slice(0, 4);
     const number = (value, text) => `<div><b>${value}</b><span>${text}</span></div>`, line = journey => {
       const end = hidden.includes(journey) ? `<button type="button" class="link" data-social="show-one" data-id="${item.person}" data-trip="${esc(journey.id)}">Mostrar</button>` : item.user && owns(journey) ? '<span class="row-side seen">Vê</span>' : '';
       return `<div class="plan-item"><button type="button" class="row" data-journey-action="detail" data-id="${esc(journey.id)}">${tile(icon(tripIcon(journey)))}<span class="row-text"><strong>${secretMark(journey)}${esc(journey.name)}</strong><small>${journey.startDate ? formatDateRange(journey.startDate, journey.endDate) : 'Sem data'}</small></span></button>${end}</div>`;
@@ -495,7 +523,7 @@ const Social = (() => {
     root.innerHTML = `<div class="person"><button type="button" class="link person-back" data-social="profile" data-id="conexoes">${icon('arrow-left')}Conexões</button>
       <header class="person-head">${face(item.name, item.user, 'huge')}<div id="person-title"><h2>${esc(item.name)}</h2><p>${esc(item.user ? [accountOf(item) && `Conta: ${accountOf(item)}`, profiles.get(item.user)?.city].filter(Boolean).join(', ') || 'Tem conta' : 'Ainda sem conta')}</p></div></header>
       <div class="trip-facts">${number(item.moments.length, item.moments.length === 1 ? 'momento' : 'momentos')}${days ? number(days, days === 1 ? 'dia' : 'dias') : ''}${first ? number(first, 'primeiro ano') : ''}</div>
-      ${!item.user && next ? `<section class="part" id="invite-slot"><form id="person-invite"><h3>Convidar ${esc(item.name)}${info('Quem abrir vê só este momento. Os outros, você escolhe depois se mostra.')}</h3><label class="field"><span class="label">Para qual momento</span><select class="form-input" name="moment">${sorted.filter(owns).map(journey => `<option value="${esc(journey.id)}"${journey === next ? ' selected' : ''}>${esc(journey.name)}${journey.secret ? ' (em sigilo)' : ''}</option>`).join('')}</select></label><button class="button">${icon('send')}Preparar convite</button></form></section>` : ''}
+      ${!item.user && sorted.some(owns) ? `<button type="button" class="button person-invite" data-social="invite-person" data-id="${item.person}">${icon('send')}Convidar ${esc(item.name)}</button>` : ''}
       ${free.length ? `<div class="notice"><span>${free.length === 1 ? '1 momento ainda não aparece' : `${free.length} momentos ainda não aparecem`} para ${esc(item.name)}</span><button type="button" data-social="show-all" data-id="${item.person}">Mostrar ${free.length === 1 ? 'este' : 'todos'}</button></div>` : ''}
       <section class="part">${heading('tickets', 'Momentos juntos')}<div class="rows">${sorted.map(line).join('')}</div></section>
       ${item.user ? `<section class="part">${heading('circle-user-round', 'Perfil')}<div id="their-profile">${theirs?.is_open ? '<p class="empty">Carregando…</p>' : `<p class="empty closed">${icon('lock')}Conta privada</p>`}</div>${isOpen() ? toggle('hide', item.user, Boolean(theirs?.is_hidden), 'Esconder o meu perfil desta pessoa', 'Ela continua vendo os momentos em que está'.replace('Ela', esc(item.name))) : ''}</section>` : ''}
@@ -530,11 +558,6 @@ const Social = (() => {
       open('person', shownPerson); showToast('Nome corrigido.', 'success');
     } catch (error) { message.textContent = Account.explain(error); }
   }
-  async function prepareInvite(form) {
-    const item = connections().find(person => person.key === shownPerson), journey = Journeys.find(form.elements.moment.value);
-    try { const code = await Account.run(db().rpc('invite_person', { p_trip: journey.id, p_person: item.person })); $('invite-slot').innerHTML = `<h3>Convite pronto</h3>${inviteMarkup(journey, code, item.name)}`; refreshIcons(); } catch (error) { fail(error); }
-  }
-
   /* ---- Notices ---- */
   const unread = () => notices.filter(notice => !notice.read_at && noticeText(notice));
   function ago(iso) {
@@ -547,6 +570,7 @@ const Social = (() => {
   function noticeText(notice) {
     const journey = notice.trip_id && Journeys.find(notice.trip_id), name = journey && `<strong>${esc(journey.name)}</strong>`, who = `<strong>${esc(actorOf(notice))}</strong>`;
     if (notice.kind === 'mostrou') return !notice.trip_id ? `${who} mostrou ${plural(notice.amount, 'momento', 'momentos')} para você` : name ? `${who} mostrou ${name} para você` : '';
+    if (notice.kind === 'entrou' && !notice.trip_id) return `${who} entrou e já vê ${plural(notice.amount, 'momento', 'momentos')} com você`;
     if (!name) return '';
     return { entrou: `${who} entrou em ${name}`, saiu: `${who} saiu de ${name}`, roteiro: `${who} adicionou ${notice.amount === 1 ? '1 item' : `${notice.amount} itens`} no roteiro de ${name}`, mudou: `${who} mudou ${name}` }[notice.kind] || '';
   }
@@ -573,7 +597,7 @@ const Social = (() => {
   /* What is being written is never drawn over. */
   function redraw() {
     if (state.activeView === 'profile' && section !== 'editar' && !(section === 'tags' && step)) profilePage();
-    if (state.activeView === 'person' && !$('person-name') && !document.querySelector('#invite-slot .invite-text')) personPage();
+    if (state.activeView === 'person' && !$('person-name')) personPage();
     if (state.activeView === 'notices') noticesPage();
   }
   const PAGES = { profile: profilePage, person: personPage, notices: noticesPage };
@@ -668,9 +692,10 @@ const Social = (() => {
     if (action === 'choose') { choosing = !choosing; profilePage(); }
     if (action === 'preview') { preview = preview ? null : await profileMoments(Account.me()); profilePage(); }
     if (action === 'hide') { await Account.run(db().rpc('hide_profile', { p_user: id, p_hidden: !profiles.get(id)?.is_hidden })); await company(); }
+    if (action === 'invite-person') await invitePerson(id);
     if (action === 'invite') await invite(journey, person());
     if (action === 'invite-any') await general(journey);
-    if (action === 'renew' && confirm('Trocar o código? O link geral antigo para de funcionar.')) { await Account.run(db().rpc('renew_invite', { p_trip: id })); await general(journey); }
+    if (action === 'renew' && confirm('Trocar o link? O antigo para de funcionar.')) { await Account.run(db().rpc('renew_invite', { p_trip: id })); await general(journey); }
     if (action === 'show-one' || action === 'show-all') {
       const trip = action === 'show-all' ? null : button.dataset.trip || journey.id;
       if (trip && Journeys.find(trip).secret && !confirm(`"${Journeys.find(trip).name}" está em sigilo. Mostrar mesmo assim para ${people().find(item => item.id === id)?.name || 'esta pessoa'}?`)) return;
@@ -689,7 +714,7 @@ const Social = (() => {
     if (action === 'import') { Panel.close(); await bring(importable()); }
     if (action === 'backup') await backup();
     if (action === 'restore') restore();
-    if (action === 'code') Panel.open({ title: 'Código de convite', button: 'Entrar', body: '<label class="field"><span class="label">Código</span><input class="form-input" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE-23456"></label>', async submit(form) { const code = Account.clean(form.elements.code.value); if (code.length !== 10) return 'O código tem 10 letras e números.'; await Account.join(code); } });
+    if (action === 'code') Panel.open({ title: 'Recebi um convite', button: 'Entrar', body: '<label class="field"><span class="label">Cole o link que mandaram para você</span><input class="form-input" name="code" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="url"></label>', async submit(form) { const text = form.elements.code.value; if (Account.clean(text).length !== 10) return 'Este link não parece um convite. Copie inteiro, do jeito que chegou.'; await Account.join(text); } });
     if (action === 'leave' && confirm('Sair da conta neste aparelho?')) await Account.leave();
   }
   document.addEventListener('click', async event => {
@@ -704,7 +729,7 @@ const Social = (() => {
   const watch = () => { company(); setInterval(() => { if (!document.hidden && navigator.onLine) company(); }, 90000); };
   return {
     peopleCards(journeys, max) { const list = connections(journeys).slice(0, max); return list.length ? `<div class="people-cards few">${list.map(connectionCard).join('')}</div>` : ''; },
-    owns, city: () => profiles.get(Account.me())?.city || '', hereMarkup, open, watch, company, redraw, tidy, viewId: view => view === 'profile' ? section : shownPerson, titleOf: () => connections().find(item => item.key === shownPerson)?.name || 'Pessoa', speller, participants, participantsMarkup, drawAvatar, renderImport, drawPlan, loadPlan,
+    owns, welcome, city: () => profiles.get(Account.me())?.city || '', hereMarkup, open, watch, company, redraw, tidy, viewId: view => view === 'profile' ? section : shownPerson, titleOf: () => connections().find(item => item.key === shownPerson)?.name || 'Pessoa', speller, participants, participantsMarkup, drawAvatar, renderImport, drawPlan, loadPlan,
     names: journey => (journey.share?.members || []).map(member => member.name),
     refresh() { company(); if (state.activeView === 'trip' && Journeys.current()) loadPlan(Journeys.current()); }
   };

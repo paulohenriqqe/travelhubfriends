@@ -783,6 +783,27 @@ body.signed-out .login { display: grid; min-height: 100dvh; place-items: center;
 .login-box h1 { font: 400 32px/1.1 var(--serif); color: var(--navy); text-align: center; }
 .login-box > p:not(.notice) { color: var(--muted); text-align: center; }
 .login-box form { display: grid; gap: 14px; }
+.login-box h2 { font: 400 26px/1.15 var(--serif); color: var(--navy); }
+/* Opened by an invite: who is calling and what is already there, beside the form (above it on the phone). */
+body.signed-out .login.with-invite { grid-template-columns: minmax(0, 420px) minmax(0, 420px); place-content: center; align-items: center; gap: 56px; }
+.invite-card { display: grid; gap: 14px; justify-items: start; color: var(--navy); }
+.invite-card h1 { font: 400 40px/1.08 var(--serif); }
+.invite-card .avatar { box-shadow: 0 0 0 4px var(--white); }
+.invite-card ul { display: grid; width: 100%; padding: 6px 16px; border-radius: 18px; background: var(--white); list-style: none; }
+.invite-card li { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.invite-card li + li { border-top: 1px solid var(--line); }
+.invite-card .invite-rest { font-weight: 700; }
+@media (max-width: 860px) {
+  body.signed-out .login.with-invite { grid-template-columns: minmax(0, 420px); gap: 22px; place-content: start center; }
+  .invite-card h1 { font-size: 32px; }
+  .invite-card .tile.avatar.huge { width: 64px; height: 64px; font-size: 26px; }
+}
+.invite-choose summary { display: flex; align-items: center; gap: 6px; min-height: 44px; color: var(--blue-2); font-weight: 700; list-style: none; cursor: pointer; }
+.invite-choose summary::-webkit-details-marker { display: none; }
+.invite-choose[open] summary > svg { transform: rotate(180deg); }
+.invite-choose .tick { padding: 6px 0; border-top: 1px solid var(--line); }
+#invite-ready { display: grid; gap: 14px; }
+a.button { text-decoration: none; }
 .login-box .error:empty, .th-panel .error:empty { display: none; }
 .account { display: grid; flex: none; place-items: center; width: 46px; height: 46px; border-radius: 50%; }
 .account .tile { border-radius: 50%; }
@@ -879,8 +900,8 @@ body.signed-out .login { display: grid; min-height: 100dvh; place-items: center;
 .person-head h2 { font-size: 32px; }
 .person-head p { padding-top: 4px; color: var(--muted); }
 #person-title { flex: 1; min-width: 0; }
-#person-name, #person-invite { display: grid; gap: 12px; }
-#person-invite .button { justify-self: start; }
+#person-name { display: grid; gap: 12px; }
+.person-invite { margin-top: 20px; }
 #invite-slot { display: grid; gap: 12px; }
 .person .part, .notices .part { padding: 26px 0; border-bottom: 1px solid var(--line); }
 .notices .part:last-child, .person .part:has(+ .more-actions) { border-bottom: 0; }
