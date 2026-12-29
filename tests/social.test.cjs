@@ -31,6 +31,11 @@ test('a payment between two people is not a cost, and closes the debt',()=>{
  // Who left the moment and paid is still counted.
  const left=Split.sums(items,three,all,[{estimated_cost:30,paid_by:'saiu',paid_to:'a'}]).people;assert.deepEqual([left.length,left[3].name,left[3].balance],[4,'Quem saiu',3000]);
 });
+test('the rate written by the group counts before the one of the day',()=>{
+ Money.own={EUR:7};assert.equal(Money.of({estimated_cost:10,currency:'EUR'},'BRL'),7000);assert.equal(Money.turn(7000,'BRL','EUR'),1000);
+ assert.equal(Money.of({estimated_cost:10,currency:'EUR',paid_rate:6},'BRL'),6000);Money.own={};
+ assert.deepEqual([Money.hear('6,35'),Money.hear('6.0478'),Money.hear('0'),Money.hear('seis')],[6.35,6.0478,null,null]);
+});
 test('a debt stays in the rate of its day, and always adds up to zero',()=>{
  const item={estimated_cost:100,currency:'EUR',paid_by:'a',paid_rate:6},was=Money.rates;
  const before=Split.sums([item],three,all).people.map(one=>one.balance);Money.rates={...was,BRL:9};assert.deepEqual(Split.sums([item],three,all).people.map(one=>one.balance),before);Money.rates=was;assert.deepEqual(before,[40000,-20000,-20000]);
