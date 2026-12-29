@@ -44,6 +44,9 @@ The screens come from TravelHub (`app_travelhub`) and follow the same rules. Wha
 - The plan (`assets/plan.js`) shows one day at a time under a strip of days, and is born with the days and cities of the moment: nothing is saved until somebody fills it. What is missing (way in, between cities, way home, where to sleep) has a dashed picture, in its day and in Reservas (Resumo), and goes away by itself once filled. A stay, a flight or a transport can end on another day (`end_date`, `end_time`).
 - The order of the cities changes in Rota (`ordering` in `journeys.js`, `JourneyRoute.reorder`): each city keeps its days, and its items of the plan go with it if the person wants (`Plan.following`); flights and transports stay on their date.
 - An item is written in its own place, never in a window: `form` puts a `.plan-edit` where the item goes. While it is open nothing redraws the page (`Plan.busy`), and leaving it with something written asks first. "Jantar 20h" fills the hour and the kind (`understand`). An edit sends only the fields that changed.
+- The way there, between the cities and home is one road in Resumo (`Ways.road` inside `routeMarkup`), with the vehicle between two places. The dates are in the top of the moment.
+- A flight, a transport or a stay is "A reservar" until somebody turns on "Já está reservado" (`booked`): Reservas counts only what is booked.
+- Each cost keeps its currency (`currency`); `Money.of` converts it to the one on the screen (`Money.shown`) with the rates of the day from Frankfurter (free, no key), kept on the device.
 - The plan is only written, with no map in it: hour, picture, words and cost, each in its column. Places open in Google Maps from the open item and from the foot of the day.
 - The top of a moment (name, places, tabs) is the same in its four parts: same sizes, same heights.
 
