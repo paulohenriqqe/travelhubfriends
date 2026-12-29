@@ -42,6 +42,7 @@ The screens come from TravelHub (`app_travelhub`) and follow the same rules. Wha
 - `Panel` in `assets/social.js` is the window for forms and people; `Sheet` is for choices from a list.
 - A moment has four parts, one at a time (`Journeys.tab`, `data-tab`): Resumo, Roteiro, Pessoas and Custos. The part goes in the address (`#momento/id/roteiro`); going back leaves the moment. During the trip it opens in Roteiro.
 - The plan (`assets/plan.js`) shows one day at a time under a strip of days, and is born with the days and cities of the moment: nothing is saved until somebody fills it. What is missing (way in, between cities, way home, where to sleep) has a dashed picture, in its day and in Reservas (Resumo), and goes away by itself once filled. A stay, a flight or a transport can end on another day (`end_date`, `end_time`).
+- The order of the cities changes in Rota (`ordering` in `journeys.js`, `JourneyRoute.reorder`): each city keeps its days, and its items of the plan go with it if the person wants (`Plan.following`); flights and transports stay on their date.
 - An item is written in its own place, never in a window: `form` puts a `.plan-edit` where the item goes. While it is open nothing redraws the page (`Plan.busy`), and leaving it with something written asks first. "Jantar 20h" fills the hour and the kind (`understand`). An edit sends only the fields that changed.
 - The street map is only in the plan of a moment. Address search only by a tap on "Achar no mapa", at most one per second.
 
