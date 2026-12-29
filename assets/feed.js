@@ -32,7 +32,7 @@ const Feed = (() => {
       const next = await moment(row, owner), twin = [...known, ...ready].find(other => other.id === next.id ? !again : same(other, next));
       if (twin) skipped.push(`${next.name}: já está como ${twin.name}`); else ready.push(next);
     } catch (error) { wrong.push(`${row.name || 'Sem nome'}: ${error.message}`); }
-    return { done: ready.length ? await save(ready) : 0, skipped, wrong };
+    return { done: ready.length ? await save(ready) : 0, skipped, wrong, ready };
   }
   const mine = rows => feed(rows, Account.me(), Journeys.records(), async ready => { for (const next of ready) await saveJourney(null, next, crypto.randomUUID()); await Journeys.load(true); return ready.length; });
   function to(name, rows) {
@@ -40,5 +40,5 @@ const Feed = (() => {
     if (!person) throw new Error(`${name} não está nas suas conexões.`);
     return feed(rows, person.id, [...person.moments, ...person.prepared], ready => Social.prepare(person.id, ready), true);
   }
-  return { mine, to, same };
+  return { mine, to, same, place };
 })();

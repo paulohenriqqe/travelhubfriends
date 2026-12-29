@@ -42,6 +42,9 @@ const Plan = (() => {
     }
     return days;
   }
+  /* The first day in a city, and the plan open on it. */
+  const firstDay = (journey, stop) => calendar(journey).find(day => day.stay?.id === stop.id)?.date || '';
+  function show(journey, date) { if (!clean()) return false; shut(); chosen.set(journey.id, date); draw(journey.id, true); return true; }
   /* The days in a row in one city. "leave" is the day of going to the next one. */
   function blocks(days) {
     const list = [];
@@ -188,7 +191,7 @@ const Plan = (() => {
     const now = status(journey);
     if (!now?.all) return '';
     const idea = item => act('item', item.id, `${kindTile(item.category)}<span class="row-text">${esc(item.title)}</span><span class="row-side">${dayMonth(item.item_date)}</span>`, 'row');
-    const first = matchMedia('(min-width: 769px)').matches ? 9 : 3, order = [...now.missing.map(gap => ({ date: gap.date, last: Boolean(gap.nights), text: want(gap) })), ...now.ideas.map(item => ({ date: item.item_date, last: sleeps(item), text: idea(item) }))].sort((a, b) => a.date.localeCompare(b.date) || a.last - b.last).map(one => one.text);
+    const first = matchMedia('(min-width: 769px)').matches ? Math.max(3, Math.min(9, Math.floor((innerHeight - 350) / 51))) : 3, order = [...now.missing.map(gap => ({ date: gap.date, last: Boolean(gap.nights), text: want(gap) })), ...now.ideas.map(item => ({ date: item.item_date, last: sleeps(item), text: idea(item) }))].sort((a, b) => a.date.localeCompare(b.date) || a.last - b.last).map(one => one.text);
     return `<section class="part">${heading('Reservas', `<span class="note">${now.done} de ${now.all} ${now.all === 1 ? 'feita' : 'feitas'}</span>`)}<div class="ready-bar" role="img" aria-label="${now.done} de ${now.all} prontas"><span style="width:${now.done / now.all * 100}%"></span></div>
       ${order.length ? `<div class="rows needs">${order.slice(0, first).join('')}</div>${order.length > first ? `<details class="needs-more"><summary>Ver mais ${order.length - first}${icon('chevron-down')}</summary><div class="rows needs">${order.slice(first).join('')}</div></details>` : ''}` : '<p class="empty">Tudo pronto.</p>'}</section>`;
   }
@@ -602,6 +605,6 @@ const Plan = (() => {
     try { await run(button.dataset.plan, button.dataset.id); } catch (error) { showToast(Account.explain(error), 'error'); }
     running = false;
   });
-  return { following, carry, fixed: id => (items.get(id) || []).some(item => item.item_date && moves(item)), ITEM, calendar, blocks, gaps, dayList, status, understand, draw, settle, busy, shut, load, gather, todayMarkup, asText };
+  return { firstDay, show, following, carry, fixed: id => (items.get(id) || []).some(item => item.item_date && moves(item)), ITEM, calendar, blocks, gaps, dayList, status, understand, draw, settle, busy, shut, load, gather, todayMarkup, asText };
 })();
 if (typeof module !== 'undefined') module.exports = { Plan, Streets };

@@ -1,6 +1,6 @@
 /* Retrospectiva: all the years side by side and, inside, one year at a time. Only what has something to show is shown. */
 const Retro = (() => {
-  let year = '', every = false;
+  let year = '', every = false, tab = 0;
   const root = () => document.getElementById('view-retro'), esc = escapeHtml, key = TravelHubModel.key;
   const listed = () => Journeys.records().filter(journey => !journey.unlisted);
   const lived = () => listed().filter(journey => journey.status === 'concluida' && journey.startDate).sort((a, b) => a.startDate.localeCompare(b.startDate));
@@ -31,7 +31,7 @@ const Retro = (() => {
       return `<button type="button" class="${journey.status === 'planejada' ? 'next' : ''}" style="left:min(${((start - 1) / length(of) * 100).toFixed(2)}%, calc(100% - 9px));width:${((end - start + 1) / length(of) * 100).toFixed(2)}%" ${open(journey)} data-tip="${tipOf(journey)}" aria-label="${tipOf(journey)}"></button>`;
     };
     const row = of => { const mine = all.filter(journey => yearOf(journey) === of), done = mine.filter(journey => journey.status === 'concluida'), days = daysOf(done.length ? done : mine); return `<div class="lane">${done.length ? `<button type="button" class="lane-year" data-retro="year" data-value="${of}">${of}</button>` : `<span class="lane-year">${of}</span>`}<div class="lane-track">${mine.map(journey => pill(journey, of)).join('')}</div><span class="lane-side"><b>${plural(done.length || mine.length, 'momento', 'momentos')}</b>${daysText(days)}</span></div>`; };
-    return part('Seus anos, lado a lado', best && years().length > 1 ? `O mais cheio foi ${best[0]}, com ${daysText(best[1])} de momentos.` : '', `<div class="lanes"><div class="lane lane-months" aria-hidden="true"><span></span><div class="lane-track">${MONTHS.map((name, index) => `<span style="left:${(index / 12 * 100).toFixed(2)}%">${name.slice(0, 3).toLowerCase()}</span>`).join('')}</div><span></span></div>${list.map(row).join('')}</div>${all.some(journey => journey.status === 'planejada') ? '<p class="retro-legend"><span><i class="been"></i>Já foi</span><span><i class="next"></i>Vem aí</span></p>' : ''}`);
+    return part('Seus anos, lado a lado', best && years().length > 1 ? `O mais cheio foi ${best[0]}, com ${daysText(best[1])} de momentos.` : '', `<div class="lanes" style="--n:${list.length + 1}"><div class="lane lane-months" aria-hidden="true"><span></span><div class="lane-track">${MONTHS.map((name, index) => `<span style="left:${(index / 12 * 100).toFixed(2)}%">${name.slice(0, 3).toLowerCase()}</span>`).join('')}</div><span></span></div>${list.map(row).join('')}</div>${all.some(journey => journey.status === 'planejada') ? '<p class="retro-legend"><span><i class="been"></i>Já foi</span><span><i class="next"></i>Vem aí</span></p>' : ''}`);
   }
   /* The artists as the poster of a festival: who was seen more comes bigger. */
   function lineUp(list, title) {
@@ -71,12 +71,19 @@ const Retro = (() => {
       const known = [...order].filter(([, year]) => year <= of).sort((a, b) => a[1].localeCompare(b[1])).map(([uf]) => uf), name = years().includes(of) ? `<button type="button" class="lane-year" data-retro="year" data-value="${of}">${of}</button>` : `<span class="lane-year">${of}</span>`;
       return `<div class="grow">${name}<div class="grow-cells" role="group" aria-label="${known.length} de 27 UFs">${known.map(uf => cell(uf, of)).join('')}${'<i></i>'.repeat(27 - known.length)}</div><span class="lane-side"><b>${Reach.percent(known.length, 27)}</b>do Brasil</span></div>`;
     }).join('');
-    return part('Minhas UFs, ano a ano', '', `<div class="grows">${rows}</div><p class="retro-legend">${Object.entries(words).filter(([kind]) => shown.has(kind)).map(([kind, text]) => `<span><i class="${kind}">${kind === 'idle' ? 'UF' : ''}</i>${text}</span>`).join('')}</p>`);
+    return part('Minhas UFs, ano a ano', '', `<div class="grows" style="--n:${columns.length}">${rows}</div><p class="retro-legend">${Object.entries(words).filter(([kind]) => shown.has(kind)).map(([kind, text]) => `<span><i class="${kind}">${kind === 'idle' ? 'UF' : ''}</i>${text}</span>`).join('')}</p>`);
   }
   function capitals() { const night = Capitals.markup(listed()); return night && part('Cidades acesas', '', night, 'Só as cidades do Brasil em que você já esteve. As capitais são as maiores, com o nome.'); }
+  /* On the computer one subject at a time, in the height of the window; the phone reads them one after the other. */
+  function panes(list) {
+    const some = list.filter(([, body]) => body);
+    if (tab >= some.length) tab = 0;
+    return `${some.length > 1 ? `<nav class="segmented retro-tabs" aria-label="Partes da retrospectiva">${some.map(([title], index) => `<button type="button" class="${index === tab ? 'active' : ''}" ${index === tab ? 'aria-current="true"' : ''} data-retro="tab" data-value="${index}">${title}</button>`).join('')}</nav>` : ''}${some.map(([, body], index) => `<div class="retro-pane${index === tab ? ' on' : ''}">${body}</div>`).join('')}`;
+  }
+  const pair = (...parts) => parts.some(Boolean) ? `<div class="retro-pair">${parts.join('')}</div>` : '';
   function overview() {
     const list = lived();
-    return `${timeline()}<div class="retro-pair">${lineUp(list, 'Seu line-up')}${tagGrid(list)}</div>${growth()}${capitals()}`;
+    return panes([['Anos', timeline()], ['Artistas e tags', pair(lineUp(list, 'Seu line-up'), tagGrid(list))], ['UFs', growth()], ['Cidades', capitals()]]);
   }
 
   /* ---- One year ---- */
@@ -115,8 +122,8 @@ const Retro = (() => {
     const all = lived(), list = all.filter(journey => yearOf(journey) === year), before = all.filter(journey => yearOf(journey) === String(Number(year) - 1)), days = daysOf(list), ahead = listed().filter(journey => journey.status === 'planejada' && journey.startDate && yearOf(journey) === year);
     const cities = new Set(list.flatMap(placesOf).map(place => `${place.id}|${key(place.city)}`)).size, more = list.length - before.length, people = Social.peopleCards(list, 5);
     const facts = [plural(list.length, 'momento', 'momentos'), plural(cities, 'cidade', 'cidades'), `${Reach.percent(days, length(year))} do ano em momentos`];
-    return `<header class="retro-hero"><div><b class="retro-number">${year}</b><p class="retro-say">${andList(facts)}.</p>${before.length ? `<p class="retro-than">${more ? `${plural(Math.abs(more), 'momento', 'momentos')} a ${more > 0 ? 'mais' : 'menos'} que em ${Number(year) - 1}` : `O mesmo tanto que em ${Number(year) - 1}`}</p>` : ''}${ahead.length ? `<p class="retro-than next">Ainda ${ahead.length === 1 ? 'vem' : 'vêm'} ${plural(ahead.length, 'momento', 'momentos')}</p>` : ''}</div>${ring([...list, ...ahead], year, days)}</header>
-      <div class="retro-pair">${tagTiles(list, before)}${lineUp(list, `O line-up de ${year}`)}${people ? part('Quem mais esteve', '', people) : ''}${firstTimes(year)}${records(list)}</div>`;
+    return panes([['O ano', `<header class="retro-hero"><div><b class="retro-number">${year}</b><p class="retro-say">${andList(facts)}.</p>${before.length ? `<p class="retro-than">${more ? `${plural(Math.abs(more), 'momento', 'momentos')} a ${more > 0 ? 'mais' : 'menos'} que em ${Number(year) - 1}` : `O mesmo tanto que em ${Number(year) - 1}`}</p>` : ''}${ahead.length ? `<p class="retro-than next">Ainda ${ahead.length === 1 ? 'vem' : 'vêm'} ${plural(ahead.length, 'momento', 'momentos')}</p>` : ''}</div>${ring([...list, ...ahead], year, days)}</header>`],
+      ['Artistas e tags', pair(tagTiles(list, before), lineUp(list, `O line-up de ${year}`))], ['Pessoas e recordes', pair(people ? part('Quem mais esteve', '', people) : '', firstTimes(year), records(list))]]);
   }
 
   function render() {
@@ -131,6 +138,7 @@ const Retro = (() => {
   document.addEventListener('click', event => {
     const target = event.target.closest('[data-retro]'), { retro: action, value } = target?.dataset || {};
     if (action === 'year') api.open(value);
+    if (action === 'tab') { tab = Number(value); render(); document.querySelector('.content').scrollTop = 0; root().querySelector('.retro-tabs .active').focus({ preventScroll: true }); }
     if (action === 'video') Videos.open(value || 'trips', year);
     if (action === 'uf') Journeys.show({ status: target.dataset.status, year: target.dataset.year, place: { uf: value, name: stateName(value) } });
     if (action === 'artist') Journeys.show({ query: value, year });
@@ -139,7 +147,7 @@ const Retro = (() => {
   });
   document.addEventListener('keydown', event => { if (event.key === 'Enter' && event.target.matches?.('.ring path')) event.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
   const api = {
-    open(value = '') { year = value; render(); switchView('retro'); },
+    open(value = '') { if (value !== year) tab = 0; year = value; render(); switchView('retro'); },
     current: () => year, latest: () => years().at(-1) || '',
     redraw() { if (state.activeView === 'retro') render(); }
   };

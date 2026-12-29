@@ -240,10 +240,10 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
   const connectionCard = item => `<button type="button" class="person-card" data-social="person" data-id="${item.key}">${face(item.name, item.user, 'big')}<strong>${esc(item.name)}</strong><small>${plural(item.moments.length, 'momento', 'momentos')}</small></button>`;
 
   /* ---- The profile, with its sections in the side as pages of their own ---- */
-  const SECTIONS = { '': ['Sobre mim', 'circle-user-round'], conexoes: ['Conexões', 'users'], tags: ['Tags', 'hash'], privacidade: ['Privacidade', 'lock'], conta: ['Conta', 'settings'] };
+  const SECTIONS = { '': ['Sobre mim', 'circle-user-round'], conexoes: ['Conexões', 'users'], tags: ['<span>Tags<span class="on-computer"> e artistas</span></span>', 'hash'], privacidade: ['Privacidade', 'lock'], conta: ['Conta', 'settings'] };
   function profilePage() {
-    const active = section === 'editar' ? '' : section, nav = Object.entries(SECTIONS).map(([key, [text, picture]]) => `<button type="button" class="${key === active ? 'active' : ''}" ${key === active ? 'aria-current="page"' : ''} data-social="profile" data-id="${key}">${icon(picture)}${text}</button>`).join('');
-    $('view-profile').innerHTML = `<div class="profile"><nav class="segmented profile-nav" aria-label="Perfil">${nav}</nav><div class="profile-body">${!Journeys.ready() ? '<p class="empty">Carregando…</p>' : { '': aboutMarkup, editar: editMarkup, conexoes: connectionsMarkup, tags: tagsMarkup, privacidade: privacyMarkup, conta: accountMarkup }[section]()}</div></div>`;
+    const active = section === 'editar' ? '' : section === 'trazer' ? 'conta' : section, nav = Object.entries(SECTIONS).map(([key, [text, picture]]) => `<button type="button" class="${key === active ? 'active' : ''}" ${key === active ? 'aria-current="page"' : ''} data-social="profile" data-id="${key}">${icon(picture)}${text}</button>`).join('');
+    $('view-profile').innerHTML = `<div class="profile"><nav class="segmented profile-nav" aria-label="Perfil">${nav}</nav><div class="profile-body">${!Journeys.ready() ? '<p class="empty">Carregando…</p>' : { '': aboutMarkup, editar: editMarkup, conexoes: connectionsMarkup, tags: tagsMarkup, privacidade: privacyMarkup, conta: accountMarkup, trazer: Bring.markup }[section]()}</div></div>`;
     refreshIcons();
   }
   function aboutMarkup() {
@@ -262,6 +262,7 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
   /* ---- Tags and artists: change the name, delete or put another in the place ---- */
   const KINDS = { tags: ['Tags', 'hash', 'tag', 'esta tag', 'outra tag'], artists: ['Artistas', 'mic-vocal', 'artista', 'este artista', 'outro artista'] };
   let kind = 'tags', openLabel = '', step = '';
+  const onComputer = () => matchMedia('(min-width: 1001px)').matches;
   function labels(field = kind) {
     const list = new Map(), add = (name, journey) => { const key = TravelHubModel.key(name); if (!key || field === 'tags' && TravelHubModel.isMark(name)) return; if (!list.has(key)) list.set(key, { key, name, names: new Set(), moments: new Set() }); const item = list.get(key); item.names.add(name); if (journey) item.moments.add(journey); };
     const all = Journeys.records(), others = new Set(all.filter(journey => !owns(journey)).flatMap(journey => journey[field].map(TravelHubModel.key)));
@@ -271,17 +272,21 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
     return [...list.values()].sort((a, b) => b.moments.size - a.moments.size || a.name.localeCompare(b.name, 'pt-BR'));
   }
   function tagsMarkup() {
-    const list = labels(), [title, picture, , , other] = KINDS[kind], tab = key => `<button type="button" class="${key === kind ? 'active' : ''}" aria-pressed="${key === kind}" data-social="label-kind" data-id="${key}">${KINDS[key][0]}</button>`;
+    const list = labels(), wide = onComputer();
+    // On the computer the names are all on sight and one of them is always open beside them.
+    if (wide && list.length && !list.some(item => item.key === openLabel)) { openLabel = list[0].key; step = ''; }
+    const [title, picture, , , other] = KINDS[kind], tab = key => `<button type="button" class="${key === kind ? 'active' : ''}" aria-pressed="${key === kind}" data-social="label-kind" data-id="${key}">${KINDS[key][0]}</button>`;
     const body = item => {
-      const count = item.moments.size, names = [...item.moments].sort(newestFirst).map(journey => journey.name), rest = list.filter(option => option !== item), buttons = text => `<p class="error" role="alert"></p><div class="form-buttons"><button type="button" class="button outlined" data-social="label-step" data-id="">Cancelar</button>${text}</div>`;
+      const count = item.moments.size, used = [...item.moments].sort(newestFirst), many = wide ? 9 : 6, rest = list.filter(option => option !== item), buttons = text => `<p class="error" role="alert"></p><div class="form-buttons"><button type="button" class="button outlined" data-social="label-step" data-id="">Cancelar</button>${text}</div>`;
       if (step === 'rename') return `<form class="label-form" data-label="rename" novalidate><label class="field"><span class="label">Nome</span><input class="form-input" name="to" maxlength="80" autocomplete="off" value="${esc(item.name)}"></label>${buttons('<button class="button">Salvar</button>')}</form>`;
       if (step === 'delete') return `<form class="label-form" data-label="delete" novalidate><fieldset class="pick-one"><legend>${count === 1 ? 'O que fazer com o momento que usa' : `O que fazer com os ${count} momentos que usam`} “${esc(item.name)}”?</legend>
         <label><input type="radio" name="how" value="drop" checked><span><strong>Só apagar</strong><small>${count === 1 ? 'Ele fica' : 'Eles ficam'} sem ${KINDS[kind][3]}</small></span></label>
         ${rest.length ? `<label><input type="radio" name="how" value="swap"><span><strong>Trocar por ${other}</strong><small>${count === 1 ? 'Ele passa' : 'Eles passam'} a usar a que você escolher</small></span></label><div class="swap-to"><select class="form-input" name="to" aria-label="Trocar por">${rest.slice().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).map(option => `<option>${esc(option.name)}</option>`).join('')}</select></div>` : ''}</fieldset>${buttons('<button class="button danger"><span class="drop-word">Apagar</span><span class="swap-word">Trocar</span></button>')}</form>`;
-      return `${count ? `<p class="empty">${esc(names.slice(0, 5).join(', '))}${names.length > 5 ? ` e mais ${names.length - 5}` : ''}</p>` : ''}<div class="label-actions">${count ? `<button type="button" class="link" data-social="label-step" data-id="rename">${icon('pencil')}Mudar nome</button>` : ''}<button type="button" class="link danger" data-social="${count ? 'label-step' : 'label-forget'}" data-id="delete">${icon('trash')}Apagar</button></div>`;
+      const moments = used.slice(0, used.length > many ? many - 1 : many).map(journey => `<button type="button" class="label-moment" data-journey-action="detail" data-id="${esc(journey.id)}"><strong>${esc(journey.name)}</strong><small>${esc(datesOf(journey))}</small></button>`).join('');
+      return `<b class="label-name">${esc(item.name)}</b>${count ? `${moments}${used.length > many ? `<button type="button" class="link" data-social="label-moments">Ver os ${used.length} momentos${icon('arrow-right')}</button>` : ''}` : '<p class="empty">Em nenhum momento.</p>'}<div class="label-actions">${count ? `<button type="button" class="link" data-social="label-step" data-id="rename">${icon('pencil')}Mudar nome</button>` : ''}<button type="button" class="link danger" data-social="${count ? 'label-step' : 'label-forget'}" data-id="delete">${icon('trash')}Apagar</button></div>`;
     };
     return `<div class="profile-head"><h2>Tags</h2></div><div class="segmented label-kinds" role="group" aria-label="O que organizar">${Object.keys(KINDS).map(tab).join('')}</div>
-      ${list.length ? `<div class="labels">${list.map(item => { const open = item.key === openLabel; return `<div class="label-item${open ? ' open' : ''}"><button type="button" class="row" aria-expanded="${open}" data-social="label" data-id="${esc(item.key)}">${tile(icon(picture))}<span class="row-text"><strong>${esc(item.name)}</strong><small>${item.moments.size ? plural(item.moments.size, 'momento', 'momentos') : 'Em nenhum momento'}</small></span>${icon('chevron-down')}</button>${open ? `<div class="label-body">${body(item)}</div>` : ''}</div>`; }).join('')}</div>` : `<p class="empty">${title === 'Tags' ? 'As tags' : 'Os artistas'} dos seus momentos aparecem aqui.</p>`}`;
+      ${list.length ? `<div class="labels">${list.map(item => { const open = item.key === openLabel; return `<div class="label-item${open ? ' open' : ''}"><button type="button" class="row" aria-expanded="${open}" data-social="label" data-id="${esc(item.key)}">${tile(icon(picture))}<span class="row-text"><strong>${esc(item.name)}</strong><small>${item.moments.size ? `${item.moments.size}<span> ${item.moments.size === 1 ? 'momento' : 'momentos'}</span>` : '<span>Em nenhum momento</span>'}</small></span>${icon('chevron-down')}</button>${open ? `<div class="label-body">${body(item)}</div>` : ''}</div>`; }).join('')}</div>` : `<p class="empty">${title === 'Tags' ? 'As tags' : 'Os artistas'} dos seus momentos aparecem aqui.</p>`}`;
   }
   function drawLabels(focus) { const top = document.querySelector('.content').scrollTop; profilePage(); document.querySelector('.content').scrollTop = top; if (focus) document.querySelector(focus)?.focus({ preventScroll: true }); }
   async function changeLabel(item, to) {
@@ -352,7 +357,7 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
   }
   function accountMarkup() {
     const waiting = importable(), line = (action, picture, text, kind = 'social') => `<button type="button" class="row" data-${kind}="${action}">${tile(icon(picture))}<span class="row-text"><strong>${text}</strong></span>${icon('chevron-right')}</button>`;
-    return `<div class="profile-head"><h2>Conta</h2></div>${waiting.length ? importMarkup(waiting) : ''}<div class="rows two">${Install.installed() ? '' : line('open', Install.phone ? 'smartphone' : 'monitor-down', `Instalar no ${Install.phone ? 'celular' : 'computador'}`, 'install')}${line('backup', 'download', 'Baixar uma cópia dos momentos')}${line('restore', 'upload', 'Trazer momentos de uma cópia')}${line('leave', 'log-out', 'Sair da conta')}</div><button type="button" class="link danger" data-social="delete-me">${icon('trash')}Apagar minha conta</button>`;
+    return `<div class="profile-head"><h2>Conta</h2></div>${waiting.length ? importMarkup(waiting) : ''}<div class="rows two">${Install.installed() ? '' : line('open', Install.phone ? 'smartphone' : 'monitor-down', `Instalar no ${Install.phone ? 'celular' : 'computador'}`, 'install')}${line('backup', 'download', 'Baixar uma cópia dos momentos')}${line('restore', 'upload', 'Trazer momentos de um arquivo')}${line('bring', 'sparkles', 'Montar momentos com uma IA')}${line('leave', 'log-out', 'Sair da conta')}</div><button type="button" class="link danger" data-social="delete-me">${icon('trash')}Apagar minha conta</button>`;
   }
   /* What goes and what stays, said before the password. */
   function deleteMe() {
@@ -507,14 +512,14 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
   function take(data) { if (!data) return; profiles = new Map(data.profiles.map(item => [item.id, item])); prepared = data.prepared || []; waiting = data.waiting || []; asked = data.asked || []; linked = data.linked || []; helpers = data.helpers || []; Homes.use(data.homes); notices = data.notices; drawAvatar(); renderPending(); drawBell(); redraw(); if (state.activeView === 'trip') Journeys.renderTrip(); }
   /* What is being written is never drawn over. */
   function redraw() {
-    if (state.activeView === 'profile' && section !== 'editar' && !(section === 'tags' && step)) profilePage();
+    if (state.activeView === 'profile' && !['editar', 'trazer'].includes(section) && !(section === 'tags' && step)) profilePage();
     if (state.activeView === 'person' && !$('person-name')) personPage();
     if (state.activeView === 'notices') noticesPage();
   }
   const PAGES = { profile: profilePage, person: personPage, notices: noticesPage };
   function open(view, id = '') {
     if (view === 'profile') { choosing = false; preview = null; openLabel = step = ''; }
-    if (view === 'profile') section = id in SECTIONS || id === 'editar' ? id : '';
+    if (view === 'profile') section = id in SECTIONS || ['editar', 'trazer'].includes(id) ? id : '';
     if (view === 'person') shownPerson = id;
     if (view === 'notices') { if (tab === id || state.activeView !== 'notices') fresh = new Set(); tab = id === 'pendentes' ? id : ''; }
     PAGES[view](); switchView(view);
@@ -575,6 +580,7 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
     input.addEventListener('change', async () => {
       let data = null;
       try { data = JSON.parse(await input.files[0].text()); } catch {}
+      if (!data?.journeys && Bring.is(data)) { open('profile', 'trazer'); await Bring.go(data); return; }
       if (!Array.isArray(data?.journeys)) { showToast('Este arquivo não é uma cópia dos momentos.', 'error'); return; }
       Panel.close(); await bring(data.journeys, Array.isArray(data.items) ? data.items : []);
     });
@@ -592,8 +598,9 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
     if (action === 'photo-clear') { photo = ''; showPhoto(); }
     if (action === 'send') await share(button.dataset.text);
     if (action === 'label-kind') { kind = id; openLabel = step = ''; drawLabels(); }
-    if (action === 'label') { openLabel = openLabel === id ? '' : id; step = ''; drawLabels(`[data-social="label"][data-id="${CSS.escape(id)}"]`); }
+    if (action === 'label') { openLabel = openLabel === id && !onComputer() ? '' : id; step = ''; drawLabels(`[data-social="label"][data-id="${CSS.escape(id)}"]`); }
     if (action === 'label-step') { step = id; drawLabels(id === 'rename' ? '.label-form input' : id ? '.label-form [name="how"]' : '.label-item.open .row'); }
+    if (action === 'label-moments') { const { name } = labels().find(label => label.key === openLabel); Journeys.show(kind === 'tags' ? { tag: name } : { query: name }); }
     if (action === 'label-forget') { const item = labels().find(label => label.key === openLabel); item.names.forEach(name => removeFromList(kind, name)); openLabel = ''; drawLabels(); showToast(`${item.name} saiu da lista.`, 'success'); }
     if (action === 'private') await setPrivate();
     if (action === 'secret') await setSecret(Journeys.find(id));
@@ -624,6 +631,10 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
     if (action === 'exit' && confirm('Sair deste momento? Para voltar, você vai precisar de outro convite.')) { await changed(db().from('trip_members').delete().eq('trip_id', journey.id).eq('user_id', Account.me()).select('trip_id')); await again('Você saiu do momento.'); switchView('journeys'); }
     if (action === 'erase' && confirm(`Apagar "${journey.name}" para todo mundo? Não dá para desfazer.`)) { await changed(db().from('trips').delete().eq('id', journey.id).select('id')); await again('Momento apagado.'); switchView('journeys'); }
     if (action === 'import') { Panel.close(); await bring(importable()); }
+    if (action === 'bring') open('profile', 'trazer');
+    if (action === 'bring-copy') await Bring.copy(id);
+    if (action === 'bring-file') Bring.pick();
+    if (action === 'bring-go') await Bring.go();
     if (action === 'backup') await backup();
     if (action === 'restore') restore();
     if (action === 'code') Panel.open({ title: 'Recebi um convite', button: 'Entrar', body: '<label class="field"><span class="label">Cole o link que mandaram para você</span><input class="form-input" name="code" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="url"></label>', async submit(form) { const text = form.elements.code.value; if (Account.clean(text).length !== 10) return 'Este link não parece um convite. Copie inteiro, do jeito que chegou.'; await Account.join(text); } });

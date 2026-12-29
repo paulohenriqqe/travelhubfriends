@@ -139,8 +139,16 @@ function switchView(view) {
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 const rgb = color => color[0] === "#" ? [1, 3, 5].map(at => parseInt(color.slice(at, at + 2), 16)) : color.match(/\d+/g).map(Number);
 const mixColors = (from, to, part) => `rgb(${rgb(from).map((value, at) => Math.round(value + (rgb(to)[at] - value) * part)).join(", ")})`;
-/* Lime is where you have been, pink is where you are going. */
-const MAP_COLORS = { land: "#282e3c", around: "#1d222d", border: "#3c4456", shore: "#151923", shoreNear: "#1a1f2b", few: "#5c7410", many: "#bcea03", planned: "#ed2a7c", line: "#10131a", selected: "#e6e7e0", hover: "#d9ff5e", hoverPlanned: "#ff6ba6", touch: "#363e50" };
+/* Green is where you have been, orange is where you are going. The colours are the ones of app.css, read again when the day turns into night. */
+const MAP_COLORS = {};
+function readMapColors() {
+  const css = getComputedStyle(document.documentElement), names = { land: "ground", around: "around", border: "border", shore: "shore", shoreNear: "shore-near", few: "few", many: "been", planned: "going", line: "edge", selected: "ink", hover: "lit", hoverPlanned: "lit-going", touch: "touch", outline: "faint" };
+  Object.entries(names).forEach(([name, value]) => { MAP_COLORS[name] = css.getPropertyValue(`--${value}`).trim(); });
+}
+if (typeof document !== "undefined") {
+  readMapColors();
+  document.addEventListener("thf:theme", () => { readMapColors(); MapLook.repaint(); renderMapLayer(true); if (Journeys.ready()) renderHome(); });
+}
 /* What was not chosen steps back into the ground. */
 const quietColor = color => mixColors(color, MAP_COLORS.land, .65);
 const getIntensityColor = (value, max) => mixColors(MAP_COLORS.few, MAP_COLORS.many, clamp(value / max, 0, 1) ** .6);
@@ -315,7 +323,7 @@ function middleOf(feature) {
   const lngs = middle.ring.map(point => point[0]), lats = middle.ring.map(point => point[1]);
   return { lat: middle.lat, lng: middle.lng, corners: [{ lat: Math.min(...lats), lng: Math.min(...lngs) }, { lat: Math.max(...lats), lng: Math.max(...lngs) }] };
 }
-/* The shades of blue, with how many moments each one means. */
+/* The shades of green, with how many moments each one means. */
 function mapScaleMarkup(max) {
   const middle = Math.round((1 + max) / 2), steps = [0, .1, .25, .5, .75, 1].map(step => `${getIntensityColor(1 + (max - 1) * step, max)} ${step * 100}%`);
   const ticks = max > 1 ? [...new Set([max, middle, 1])] : [];
@@ -387,7 +395,7 @@ function renderMapLayer(keepView = false) {
   }
   function draw(turn) {
     if (state.geoData && level !== "states") drawShapes("countries", turn);
-    if (state.geoData && cityMode) L.geoJSON(state.geoData.countries.features.filter(feature => shapeKey(feature) === "BR"), { ...byTurn(turn), style: { color: "#5b6375", weight: 1.6, fillOpacity: 0, opacity: 1 } }).addTo(ground);
+    if (state.geoData && cityMode) L.geoJSON(state.geoData.countries.features.filter(feature => shapeKey(feature) === "BR"), { ...byTurn(turn), style: { color: MAP_COLORS.outline, weight: 1.6, fillOpacity: 0, opacity: 1 } }).addTo(ground);
     if (state.geoData && level !== "countries") drawShapes("states", turn);
     if (cityMode) drawCities(turn);
   }

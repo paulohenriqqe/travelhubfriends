@@ -50,7 +50,7 @@ function placeText(journey) {
 const farAhead = journey => Boolean(journey.startDate) && JourneyRoute.span(Journeys.today(), journey.startDate) > 365;
 /* When, for how long and where, the same words in every list and card. */
 const whenOf = (journey, year) => !journey.startDate ? '' : (year ? formatDateRange : shortPeriod)(journey.startDate, journey.endDate);
-const lastedOf = journey => { const days = journey.startDate && journey.status !== 'planejada' ? TravelHubModel.travelDays(journey) : 0; return days > 1 ? daysText(days) : ''; };
+const lastedOf = journey => { const days = journey.startDate && journey.status !== 'planejada' ? TravelHubModel.travelDays(journey) : 0; return days > 1 ? daysText(days).replace(' ', '\u00a0') : ''; };
 const whereOf = journey => journey.locations.length ? placeText(journey) : 'Destino a definir';
 /* What is ahead says when it comes; what is past says how long it took, unless it was a single day. */
 function journeyRow(journey, { year = false } = {}) {

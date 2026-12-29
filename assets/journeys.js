@@ -157,7 +157,37 @@ const Journeys = (() => {
     const nothing = !loaded ? '<p>Carregando momentos…</p>' : narrowed ? `<p>Nada encontrado.</p>${button('Limpar busca e filtros', 'clear')}`
       : `<p>${filter ? `Nenhum momento ${labels[filter].toLowerCase()}.` : 'Nenhum momento ainda.'}</p>${filter === 'cancelada' ? '' : `<button type="button" class="button outlined" data-go="editor">${icon('plus')}Novo momento</button>`}`;
     $('journeys-list').innerHTML = (ahead.length ? group('Vem aí', ahead, 'ahead') : '') + [...byYear].map(([title, items]) => group(title, items, !title)).join('') || (!loaded && error ? '' : `<div class="empty-panel">${icon(narrowed ? 'search' : 'tickets')}${nothing}</div>`);
+    const now = [filter, query, year, country, tagFilter, place?.uf || '', order].join('|');
+    if (now !== asked) { asked = now; leaf = 0; }
+    paginate();
     refreshIcons();
+  }
+  /* On the computer the list turns pages, as many as the window needs, so there is nothing to scroll. The phone keeps the whole list. */
+  let leaf=0,leaves=[],measured='',asked='';
+  function paginate() {
+    const list=$('journeys-list'),foot=$('journeys-pages'),room=document.querySelector('.content');if(!list || !foot)return;
+    const rows=[...list.querySelectorAll('.ticket')],shelves=[...list.querySelectorAll('.shelf')];
+    foot.innerHTML='';[...rows,...shelves].forEach(node=>{node.hidden=false;});leaves=[];
+    if(!list.offsetWidth || !matchMedia('(min-width: 1001px)').matches)return;
+    const limit=room.getBoundingClientRect().bottom-list.getBoundingClientRect().top-room.scrollTop-24;
+    if(list.offsetHeight<=limit)return;
+    // Rows of cards side by side stay together; a year that does not fit goes on in the next page, with its name again.
+    for(let space=limit-52,tries=0;tries<12;space-=20,tries++){leaves=[];let open=null,used=0;
+    shelves.forEach(shelf=>{
+      const lines=new Map();shelf.querySelectorAll('.ticket').forEach(node=>{const top=node.offsetTop;if(!lines.has(top))lines.set(top,[]);lines.get(top).push(node);});
+      const title=shelf.querySelector('h2')?.textContent || '';let first=true;
+      lines.forEach(nodes=>{const high=nodes[0].offsetHeight+(first?28:0);if(!open || used+high>space){open={nodes:[],shelves:new Set(),titles:new Set()};leaves.push(open);used=high+(first?0:28);}else used+=high;first=false;open.nodes.push(...nodes);open.shelves.add(shelf);if(title)open.titles.add(title);});
+    });
+    // What was counted is checked on the screen.
+    if(!leaves.some(one=>{[...rows,...shelves].forEach(node=>{node.hidden=!(one.nodes.includes(node) || one.shelves.has(node));});const over=list.offsetHeight>limit-52;[...rows,...shelves].forEach(node=>{node.hidden=false;});return over;}))break;}
+    leaf=Math.min(leaf,leaves.length-1);
+    foot.innerHTML=leaves.map((one,i)=>{const names=[...one.titles],text=!names.length?String(i+1):names.length===1?names[0]:/^\d+$/.test(names[0])?`${names.at(-1)} a ${names[0]}`:names.length===2?names.join(' e '):`${names[0]} a ${names.at(-1)}`;return `<button type="button" data-journey-action="leaf" data-id="${i}">${esc(text)}</button>`;}).join('');
+    turn();
+  }
+  function turn() {
+    const {nodes,shelves}=leaves[leaf],list=$('journeys-list');
+    list.querySelectorAll('.ticket').forEach(node=>{node.hidden=!nodes.includes(node);});list.querySelectorAll('.shelf').forEach(node=>{node.hidden=!shelves.has(node);});
+    $('journeys-pages').querySelectorAll('button').forEach((item,i)=>{const on=i===leaf;item.classList.toggle('active',on);item.setAttribute('aria-pressed',on);});
   }
   function journeyListMarkup() {
     return `<div class="trips-page"><button type="button" id="j-return" class="link" data-go="back">${icon('arrow-left')}Voltar para a Retrospectiva</button><div class="finder">
@@ -169,7 +199,7 @@ const Journeys = (() => {
       </div></div>
       <div class="list-tools"><div id="journeys-status" class="chips" role="group" aria-label="Situação do momento">${Object.entries(statusNames).map(([value, label]) => `<button type="button" data-status="${value}" aria-pressed="false"><span>${label}</span><small></small></button>`).join('')}</div>
       <div class="list-count"><p id="j-count" role="status"></p><span id="j-place"></span><button id="j-clear" type="button" class="link" data-journey-action="clear" hidden>Limpar filtros</button></div></div>
-    <p id="j-error" class="error" role="alert" hidden></p><div id="journeys-list"></div></div>`;
+    <p id="j-error" class="error" role="alert" hidden></p><div id="journeys-list"></div><div id="journeys-pages" class="chips list-pages" role="group" aria-label="Páginas da lista"></div></div>`;
   }
   const fact=(items,name,label)=>items.length?`<div class="row">${tile(icon(name))}<span class="row-text"><small>${label}</small><strong>${esc(items.join(', '))}</strong></span></div>`:'';
   /* A trip is a page of its own. */
@@ -209,13 +239,12 @@ const Journeys = (() => {
     const late=(j.endDate || j.startDate)<today(),closing=finish && j.startDate,when=[j.startDate?formatDateRange(j.startDate,j.endDate):'Sem data',planned && count && !closing?count.join(' '):!planned && mark.tag?mark.tag:''].filter(Boolean).join(', ');
     $('view-trip').innerHTML=`<div class="trip ${j.status}">
       <button type="button" class="round trip-back" data-go="back" aria-label="Voltar">${icon('arrow-left')}</button><button type="button" class="round trip-edit" data-journey-action="edit" data-id="${esc(j.id)}" aria-label="Editar momento">${icon('pencil')}</button>
-      <header class="trip-head"><span class="moment-icon">${icon(tripIcon(j))}</span><h2>${j.secret?`<span class="lock" role="img" aria-label="Em sigilo" title="Em sigilo">${icon('lock')}</span>`:''}${esc(j.name)}</h2><p class="trip-when">${esc(when)}</p>${where?`<p class="trip-where${only?'':' wide'}">${esc(where)}</p>`:''}<button type="button" class="button outlined trip-change" data-journey-action="edit" data-id="${esc(j.id)}">${icon('pencil')}Editar</button></header>
+      <header class="trip-head"><span class="moment-icon">${icon(tripIcon(j))}</span><h2>${j.secret?`<span class="lock" role="img" aria-label="Em sigilo" title="Em sigilo">${icon('lock')}</span>`:''}${esc(j.name)}</h2><p class="trip-when">${esc(when)}${facts?`<span class="on-computer trip-count">${facts}</span>`:''}</p>${where?`<p class="trip-where${only?'':' wide'}">${esc(where)}</p>`:''}<details class="more-box trip-more"><summary aria-label="Mais opções" title="Mais opções">${icon('ellipsis')}</summary><div class="more-actions">${!mine?`${j.status==='concluida'?act('Reabrir planejamento','reopen','rotate-ccw','link'):''}<button type="button" class="link danger" data-social="exit" data-id="${esc(j.id)}">${icon('log-out')}Sair deste momento</button>`:`${planned?act(j.unlisted?'Mostrar na retrospectiva':'Não mostrar na retrospectiva','unlist',j.unlisted?'eye':'eye-off','link'):''}${planned?act('Cancelar momento','cancel','circle-x','link danger'):''}${j.status==='concluida'?act('Reabrir planejamento','reopen','rotate-ccw','link'):''}${j.status==='cancelada'?act('Retomar planejamento','reopen','rotate-ccw','link'):''}<button type="button" class="link danger" data-social="erase" data-id="${esc(j.id)}">${icon('trash')}Apagar momento</button>`}</div></details><button type="button" class="button outlined trip-change" data-journey-action="edit" data-id="${esc(j.id)}">${icon('pencil')}Editar</button></header>
       <nav class="segmented trip-tabs" aria-label="Partes do momento">${Object.entries(PARTS).map(([key,text])=>`<button type="button" data-tab="${key}">${text}</button>`).join('')}</nav>
       <div class="trip-body"><div data-pane="resumo">${closing?`<div class="notice trip-ask"><span>${late?'Já aconteceu?':'Já terminou?'}</span>${button('Concluir momento','complete',j.id,'button')}</div>`:''}<div id="trip-needs"></div>
-      <section class="part">${j.locations.length?`<div id="trip-route">${routeMarkup(j,facts)}</div>`:`${heading('Rota')}<p class="empty">Nenhuma cidade ainda.</p>${button(`${icon('map-pin-plus')}Escolher cidades`,'edit',j.id)}`}
+      <section class="part route-part">${j.locations.length?`<div id="trip-route">${routeMarkup(j,facts)}</div>`:`${heading('Rota')}<p class="empty">Nenhuma cidade ainda.</p>${button(`${icon('map-pin-plus')}Escolher cidades`,'edit',j.id)}`}
         ${missing?`<div class="notice"><span>Falta dizer os dias de cada cidade</span>${button('Definir','edit',j.id,'link')}</div>`:''}</section>
-      ${people?`<section class="part">${heading('Detalhes')}<div class="rows">${people}</div></section>`:''}${historyMarkup(j)}
-        <details class="more-box"><summary>${icon('ellipsis')}Mais opções</summary><div class="more-actions">${!mine?`${j.status==='concluida'?act('Reabrir planejamento','reopen','rotate-ccw','link'):''}<button type="button" class="link danger" data-social="exit" data-id="${esc(j.id)}">${icon('log-out')}Sair deste momento</button>`:`${planned?act(j.unlisted?'Mostrar na retrospectiva':'Não mostrar na retrospectiva','unlist',j.unlisted?'eye':'eye-off','link'):''}${planned?act('Cancelar momento','cancel','circle-x','link danger'):''}${j.status==='concluida'?act('Reabrir planejamento','reopen','rotate-ccw','link'):''}${j.status==='cancelada'?act('Retomar planejamento','reopen','rotate-ccw','link'):''}<button type="button" class="link danger" data-social="erase" data-id="${esc(j.id)}">${icon('trash')}Apagar momento</button>`}</div></details></div>
+      ${people?`<section class="part">${heading('Detalhes')}<div class="rows">${people}</div></section>`:''}${historyMarkup(j)}</div>
       <div data-pane="roteiro"><div id="trip-plan"></div>${itineraryMarkup(j)}</div><div data-pane="pessoas">${Social.participantsMarkup(j)}</div><div data-pane="custos" id="trip-costs"></div></div></div>`;
     showPart(j);refreshIcons();Plan.draw(j.id,true);
   }
@@ -236,14 +265,17 @@ const Journeys = (() => {
       const n=M.destinationDays(shown,l),region=isBrazilCountry(l.country)?stateName(l.region):l.region,place=[M.key(region)===M.key(l.city)?'':region,isBrazilCountry(l.country)?'':l.country].filter(Boolean),days=l.connection?'conexão':n==null?'':daysText(n);
       const arrow=(way,picture,text,off)=>`<button type="button" class="icon-button" data-journey-action="${way}" data-id="${esc(l.id)}" aria-label="${text} ${esc(l.city)}" title="${text}"${off?' disabled':''}>${icon(picture)}</button>`;
       if(way)via(way.before[l.id]);
-      row(l.connection?'via':'',way?.way[l.id],`<span class="stop-name"><strong>${esc(l.city)}</strong><small>${esc([place.at(-1),several && l.startDate?RouteEditor.range(l.startDate,l.endDate):'',on?days:''].filter(Boolean).join(', '))}</small></span>${Social.hereMarkup(j,l)}`,on?`<span class="stop-move">${arrow('stop-up','arrow-up','Subir',!i)}${arrow('stop-down','arrow-down','Descer',i===last)}</span>`:`<span class="row-side">${days}</span>`,` data-stop="${esc(l.id)}"`);
+      const day=on || l.connection?'':Plan.firstDay(j,l),name=`<span class="stop-name"><strong>${esc(l.city)}</strong><small>${esc([place.at(-1),several && l.startDate?RouteEditor.range(l.startDate,l.endDate):'',on?days:''].filter(Boolean).join(', '))}</small></span>`;
+      // A city with its days said opens the plan on the first of them.
+      if(day){row('',way?.way[l.id],`<button type="button" class="stop-open" data-journey-action="open-day" data-day="${day}" title="Abrir o roteiro">${name}<span class="row-side">${days}</span>${icon('chevron-right')}</button>${Social.hereMarkup(j,l)}`,'',` data-stop="${esc(l.id)}"`);return;}
+      row(l.connection?'via':'',way?.way[l.id],`${name}${Social.hereMarkup(j,l)}`,on?`<span class="stop-move">${arrow('stop-up','arrow-up','Subir',!i)}${arrow('stop-down','arrow-down','Descer',i===last)}</span>`:`<span class="row-side">${days}</span>`,` data-stop="${esc(l.id)}"`);
     };
     const amount=on?Plan.following(j,shown).length:0;
     const links=on?'':`${several?`<button type="button" class="link" data-journey-action="order" data-id="${esc(j.id)}" aria-label="Mudar a ordem das cidades">${icon('arrow-up-down')}Ordem</button>`:''}${!boss && Ways.stopsOf(j).length && j.status!=='cancelada'?`<button type="button" class="link" data-ways="${esc(j.id)}"${way?' aria-label="Mudar o transporte"':''}>${icon('signpost')}${way?'Transporte':j.status==='planejada'?'Dizer como vou':'Dizer como fui'}</button>`:''}${several && j.travelers.length && !j.locations.some(l=>l.onlySome)?`<button type="button" class="link" data-journey-action="edit" data-id="${esc(j.id)}" aria-label="Dizer quem vai em cada cidade">${icon('users')}Quem vai</button>`:''}`;
     if(way?.start)pass('house',way.start,`Saída${boss?` de ${esc(boss)}`:''}`);
     shown.locations.forEach(stop);
     if(way){via(way.back);if(way.end)pass('house',way.end.city,'Volta',way.end.way);}
-    return `${heading('Rota',facts?`<span class="note">${facts}</span>`:'')}<ol class="road${way?' with-ways':''}">${drawn()}</ol>${links?`<div class="road-links">${links}</div>`:''}${on?`<div class="order-foot">${amount?`<label class="check-line"><input type="checkbox" id="order-carry"${ordering.carry?' checked':''}><span class="knob" aria-hidden="true"></span><span class="row-text">Levar junto ${amount===1?'1 item do roteiro':`${amount} itens do roteiro`}${Plan.fixed(j.id)?'<small>Voos e trajetos ficam na data em que estão.</small>':''}</span></label>`:''}<div>${button('Cancelar','order-cancel',j.id,'link quiet')}<button type="button" class="button" data-journey-action="order-save" data-id="${esc(j.id)}">Salvar ordem</button></div></div>`:''}`;
+    return `${heading('Rota',facts?`<span class="note on-phone">${facts}</span>`:'')}<ol class="road${way?' with-ways':''}" style="--n:${rows.length}">${drawn()}</ol>${links?`<div class="road-links">${links}</div>`:''}${on?`<div class="order-foot">${amount?`<label class="check-line"><input type="checkbox" id="order-carry"${ordering.carry?' checked':''}><span class="knob" aria-hidden="true"></span><span class="row-text">Levar junto ${amount===1?'1 item do roteiro':`${amount} itens do roteiro`}${Plan.fixed(j.id)?'<small>Voos e trajetos ficam na data em que estão.</small>':''}</span></label>`:''}<div>${button('Cancelar','order-cancel',j.id,'link quiet')}<button type="button" class="button" data-journey-action="order-save" data-id="${esc(j.id)}">Salvar ordem</button></div></div>`:''}`;
   }
   function moveStop(id,by) {
     const order=ordering?.order,i=order?.indexOf(id),j=find(tripId),root=$('trip-route');if(!root || i<0 || !order[i+by])return;
@@ -551,6 +583,8 @@ const Journeys = (() => {
       if(action==='order' || action==='order-cancel'){const j=find(tripId);ordering=action==='order'?{id:j.id,order:j.locations.map(l=>l.id),carry:true}:null;renderTrip();return;}
       if(action==='stop-up' || action==='stop-down'){moveStop(id,action==='stop-up'?-1:1);return;}
       if(action==='order-save' && ordering){const j=find(tripId),next=reordered(j);if(next.locations.every((l,i)=>l===j.locations[i] || l.id===j.locations[i].id)){ordering=null;renderTrip();}else saveOrder(j,next.locations,ordering.carry?Plan.following(j,next):[],true);return;}
+      if(action==='leaf'){leaf=Number(id);turn();document.querySelector('.content').scrollTop=0;return;}
+      if(action==='open-day'){const j=find(tripId);if(Plan.show(j,target.dataset.day))tab('roteiro');return;}
       if(action==='pick-names' && editor){pickNames(id);return;}
       if(action==='detail')detail(id);if(action==='edit')open(id);if(action==='complete')open(id,'concluida');if(action==='cancel')change(id,'cancelada');if(action==='unlist')unlist(id);if(action==='reopen')change(id,'planejada');if(action==='refresh'){load();Social.company();}
       if(action==='unpick'){if(target.dataset.value==='year'){year='';$('j-year').value='';}else place=null;render();}
@@ -562,6 +596,11 @@ const Journeys = (() => {
     });
     document.addEventListener('visibilitychange',()=>{if(document.hidden)keepDraft();});window.addEventListener('pagehide',keepDraft);
     window.addEventListener('beforeunload',e=>{if(editorDirty() || busy){e.preventDefault();e.returnValue='';}});
+    // The page of the list gets its size only when it is on the screen, and another one with the window.
+    new ResizeObserver(()=>{const room=document.querySelector('.content'),size=`${$('journeys-list').offsetWidth}x${room.clientHeight}`;if(size!==measured){measured=size;paginate();}}).observe($('journeys-list'));
+    window.addEventListener('resize',()=>{if(state.activeView==='journeys')paginate();});
+    document.addEventListener('click',e=>{const box=document.querySelector('.trip-more[open]');if(box && (!box.contains(e.target) || e.target.closest('.more-actions button')))box.open=false;});
+    document.addEventListener('keydown',e=>{const box=e.key==='Escape' && document.querySelector('.trip-more[open]');if(box){box.open=false;box.querySelector('summary').focus();}});
     render();refreshIcons();
   }
   return {install,load,current:()=>tripId,failed:()=>!loaded && Boolean(error),ready:()=>loaded,render,renderTrip,setWays,setRates,open,detail,tab,part:id=>{const j=find(id);return j?partOf(j):'';},find,late,show,tag,today,records:()=>records,isEditing:()=>!!editor,closeEditor};

@@ -3,7 +3,7 @@
 const MapLook = (() => {
   const phone = matchMedia('(max-width: 768px)'), content = () => document.querySelector('.content'), side = () => document.querySelector('.map-side');
   const OCEANS = [['Oceano Atlântico', 30, -42], ['Oceano Atlântico', -20, -27], ['Oceano Pacífico', 8, -140], ['Oceano Pacífico', -18, -112], ['Oceano Pacífico', 22, 160], ['Oceano Índico', -22, 80]];
-  let labels = [], layer = null, land = null, sides = null;
+  let labels = [], layer = null, land = null, sides = null, bands = [];
 
   /* Leaflet moves every point to a whole pixel, and a coast turns into little steps. Tenths of a pixel keep the curve. */
   window.L?.Polyline.include({
@@ -25,13 +25,18 @@ const MapLook = (() => {
       // The coast is only a soft band: a point at each tenth of a degree is enough.
       const ring = (points, turn, fine) => { const list = []; let x = Infinity, y = Infinity; for (let i = 0; i < points.length; i += 2) if (fine || Math.abs(points[i] - x) + Math.abs(points[i + 1] - y) > .12) { x = points[i]; y = points[i + 1]; list.push([y, x + turn]); } return [list]; };
       const rings = (list, turn, fine) => list.flatMap(shape => shape.rings.filter(({ points }) => fine || points.length > 8).map(({ points }) => ring(points, turn, fine)));
-      const shallow = turn => [[16, MAP_COLORS.shore], [7, MAP_COLORS.shoreNear]].map(([weight, color]) => L.polygon(rings(shapes, turn), { ...still, fill: false, weight, color, lineJoin: 'round' }));
+      const shallow = turn => [[16, 'shore'], [7, 'shoreNear']].map(([weight, name]) => { const band = L.polygon(rings(shapes, turn), { ...still, fill: false, weight, color: MAP_COLORS[name], lineJoin: 'round' }); bands.push([band, name]); return band; });
       shallow(0).forEach(band => band.addTo(map));
       sides = L.layerGroup([-360, 360].flatMap(shallow));
       // In UFs the neighbours of Brazil are only ground.
       land = L.polygon(rings(shapes.filter(shape => !shape.place.startsWith('BR-')), 0, true), { ...still, fillColor: MAP_COLORS.around, fillOpacity: 1, color: MAP_COLORS.border, weight: 1 });
       level(map);
     });
+  }
+  /* The ground is built once: when the day turns into night it only changes colour. */
+  function repaint() {
+    bands.forEach(([band, name]) => band.setStyle({ color: MAP_COLORS[name] }));
+    land?.setStyle({ fillColor: MAP_COLORS.around, color: MAP_COLORS.border });
   }
   function level(map) {
     if (!land) return;
@@ -102,6 +107,6 @@ const MapLook = (() => {
     side().addEventListener('mouseover', point); side().addEventListener('mouseleave', () => light());
     side().addEventListener('focusin', point); side().addEventListener('focusout', () => light());
   }
-  return { ground, level, names, arrange, light, framing, open, watch, chosen };
+  return { ground, repaint, level, names, arrange, light, framing, open, watch, chosen };
 })();
 MapLook.watch();
