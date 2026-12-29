@@ -101,7 +101,7 @@ const Plan = (() => {
   function gaps(journey, list, days = calendar(journey), today = now().day) {
     const found = [], groups = blocks(days);
     if (journey.status !== 'planejada' || days.length < 2) return found;
-    const known = place => Number.isFinite(place?.lat) && Number.isFinite(place?.lng), home = Ways.homeAt(journey.startDate) || Ways.home(), first = groups[0].stay;
+    const known = place => Number.isFinite(place?.lat) && Number.isFinite(place?.lng), home = Ways.homeAt(journey.startDate) || Ways.home(), first = groups.find(group => group.stay)?.stay;
     // Who stays in the city where one lives needs none of it.
     if (known(home) && groups.every(({ stay }) => known(stay) && Ways.flat(home, stay) < 30)) return found;
     const kind = (from, to) => { const said = journey.ways?.in?.[to?.id]?.way; return said ? said === 'plane' ? 'voo' : 'transporte' : known(from) && known(to) ? Ways.flat(from, to) > 600 ? 'voo' : 'transporte' : to?.country && M.key(to.country) !== 'brasil' ? 'voo' : 'transporte'; };
@@ -180,7 +180,7 @@ const Plan = (() => {
   function dayMarkup(journey, list, days, date) {
     const i = days.findIndex(day => day.date === date), day = days[i], entries = dayList(list, date), missing = gaps(journey, list).filter(gap => gap.nights ? date >= gap.date && date < gap.end : gap.date === date).sort((a, b) => Boolean(a.nights) - Boolean(b.nights));
     const spent = entries.filter(entry => !entry.ends).reduce((sum, entry) => sum + Money.of(entry.item), 0), same = days.filter(one => one.stay?.id === day.stay?.id && !one.out), several = blocks(days.filter(one => !one.out)).length > 1;
-    const where = day.out ? 'Fora das datas da viagem' : day.cities.length > 1 ? day.cities.join(', depois ') : day.stay ? `${day.stay.city}${same.length > 1 ? `, dia ${same.indexOf(day) + 1} de ${same.length}` : ''}` : several ? 'Sem cidade definida' : '';
+    const where = day.out ? 'Fora das datas da viagem' : day.cities.length > 1 ? day.cities.join(', depois ') : day.stay ? `${day.stay.city}${same.length > 1 ? `, dia ${same.indexOf(day) + 1} de ${same.length}` : ''}` : several ? dayList(list, day.date).some(({ item }) => moves(item)) ? 'Dia de viagem' : 'Sem cidade definida' : '';
     const bed = list.find(item => sleeps(item) && item.item_date && item.item_date < date && date < (item.end_date || ''));
     const step = (to, name, text) => days.length > 1 ? `<button type="button" class="icon-button" data-plan="day" data-id="${to?.date || ''}" aria-label="${text}" title="${text}"${to ? '' : ' disabled'}>${icon(name)}</button>` : '';
     return `<header class="day-head"><div><h3>${date === now().day ? 'Hoje, ' : ''}${date === now().day ? title(date).toLowerCase() : title(date)}</h3>${where ? `<p>${esc(where)}</p>` : ''}</div><span>${step(days[i - 1], 'chevron-left', 'Dia anterior')}${step(days[i + 1], 'chevron-right', 'Próximo dia')}</span></header>
@@ -207,14 +207,12 @@ const Plan = (() => {
   }
 
   /* ---- The summary: what is booked and what is missing ---- */
-  /* How many of the trips and beds are ready, for the bar, and what each city still needs. */
+  /* How many of the trips and beds are ready, for the bar, and what is still to book: the ideas and what nobody wrote yet. */
   function status(journey) {
     const list = items.get(journey.id);
     if (!list) return null;
-    const none = gaps(journey, []), missing = gaps(journey, list), beds = gap => gap.nights ? blocks(calendar(journey)).filter(block => block.days.some(day => day.date >= gap.date && day.date < gap.end)).map(block => `b${block.days[0].date}`) : [`m${gap.date}|${gap.title}`];
-    // An idea keeps the place of what is missing, but only what is booked counts as ready.
-    const all = new Set(none.flatMap(beds)), left = new Set(gaps(journey, list.filter(item => !books(item) || item.booked)).flatMap(beds));
-    return { all: all.size, done: [...all].filter(key => !left.has(key)).length, missing, ideas: list.filter(item => books(item) && !item.booked && item.item_date) };
+    const missing = gaps(journey, list), written = list.filter(item => books(item) && item.item_date), done = written.filter(item => item.booked).length;
+    return { all: written.length + missing.length, done, missing, ideas: written.filter(item => !item.booked) };
   }
   function needsMarkup(journey) {
     const now = status(journey);
