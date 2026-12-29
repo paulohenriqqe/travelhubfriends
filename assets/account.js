@@ -53,7 +53,7 @@ const Account = (() => {
   /* Who is calling and what is already waiting, before any form. */
   function inviteCard() {
     const { from, avatar, total, prepared = 0, since, moments } = invited, name = escapeHtml(from || 'Quem te chamou'), left = prepared && `${name} deixou <b>${plural(prepared, 'momento seu pronto', 'momentos seus prontos')}</b>`, rest = total - moments.length, face = avatar ? `<img src="${escapeHtml(avatar)}" alt="">` : escapeHtml((from || '?')[0].toUpperCase());
-    return `<section class="invite-card"><span class="tile avatar huge">${face}</span><h1>${escapeHtml(from || 'Alguém')} te chamou para o TravelHub Friends</h1>
+    return `<section class="invite-card"><span class="tile avatar huge">${face}</span><h1>${escapeHtml(from || 'Alguém')} te chamou para o Miliarium</h1>
       <p>${total > 1 ? `Vocês já têm <b>${total} momentos</b> juntos${since ? ` desde ${since.slice(0, 4)}` : ''}${left ? `, e ${left}` : ''}. É só entrar para ver.` : left ? `${left}. É só entrar para ver.` : total ? 'É só entrar para ver.' : 'Um mapa com os momentos de vocês.'}</p>
       ${moments.length ? `<ul>${moments.map(one => `<li>${tile(icon('map-pin'))}<span class="row-text"><strong>${escapeHtml(one.name)}</strong><small>${escapeHtml([andList(one.cities.filter(Boolean)), one.startDate && formatDateRange(one.startDate, one.endDate)].filter(Boolean).join(', '))}</small></span></li>`).join('')}</ul>${rest > 0 ? `<p class="invite-rest">e mais ${plural(rest, 'momento', 'momentos')}</p>` : ''}` : ''}</section>`;
   }
@@ -83,8 +83,8 @@ const Account = (() => {
     const about = { esqueci: 'Você recebe um link para escolher outra senha.', nova: 'Escolha a sua senha nova.' }[mode] || 'Os momentos de vocês, no mesmo mapa.';
     const entry = ['entrar', 'criar'].includes(mode), guest = invited && entry, ready = invited ? invited.total + (invited.prepared || 0) : 0;
     $('login').classList.toggle('with-invite', Boolean(guest));
-    $('login').innerHTML = problem ? `<div class="login-box"><h1>TravelHub Friends</h1><p>${problem}</p><button type="button" class="button" data-login="retry">Tentar de novo</button></div>` : `${guest ? inviteCard() : ''}<div class="login-box">
-      ${guest ? `<h2>${mode === 'criar' ? 'Crie sua conta' : 'Entre na sua conta'}</h2>` : `<img src="icons/icon-192.png" alt="" width="64" height="64"><h1>TravelHub Friends</h1><p>${about}</p>`}
+    $('login').innerHTML = problem ? `<div class="login-box"><h1>Miliarium</h1><p>${problem}</p><button type="button" class="button" data-login="retry">Tentar de novo</button></div>` : `${guest ? inviteCard() : ''}<div class="login-box">
+      ${guest ? `<h2>${mode === 'criar' ? 'Crie sua conta' : 'Entre na sua conta'}</h2>` : `<img src="icons/logo.svg" alt="" width="64" height="64"><h1>Miliarium</h1><p>${about}</p>`}
       ${notice ? `<p class="notice" role="status"><span>${notice}</span></p>` : ''}
       ${entry ? `<div class="segmented" role="group" aria-label="Entrar ou criar conta">${guest ? tab('criar', 'Criar conta') + tab('entrar', 'Já tenho conta') : tab('entrar', 'Entrar') + tab('criar', 'Criar conta')}</div>` : ''}
       <form id="login-form" method="post" novalidate>${shown.map(name => fields[name]).join('')}${guest ? allow : ''}

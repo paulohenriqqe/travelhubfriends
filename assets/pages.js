@@ -16,9 +16,9 @@ const Pages = (() => {
     if (looks[view]) {
       // The page of a moment says its situation; its name is right below.
       const moment = view === 'trip' && Journeys.find(id), title = moment ? `Momento ${{ planejada: 'planejado', concluida: 'concluído', cancelada: 'cancelado' }[moment.status]}` : looks[view];
-      document.getElementById('page-title').innerHTML = view === 'dashboard' ? 'TravelHub Friends' : title;
-      document.title = view === 'dashboard' ? 'TravelHub Friends' : `${moment ? moment.name : view === 'person' ? Social.titleOf() : title}, TravelHub Friends`;
-      document.getElementById('page-icon').innerHTML = view === 'dashboard' ? '<img src="icons/icon-192.png" alt="">' : '';
+      document.getElementById('page-title').innerHTML = view === 'dashboard' ? 'Miliarium' : title;
+      document.title = view === 'dashboard' ? 'Miliarium' : `${moment ? moment.name : view === 'person' ? Social.titleOf() : title}, Miliarium`;
+      document.getElementById('page-icon').innerHTML = view === 'dashboard' ? '<img src="icons/logo.svg" alt="">' : '';
       document.getElementById('page-name').textContent = title;
       refreshIcons();
     }

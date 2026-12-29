@@ -45,7 +45,7 @@ const Capitals = (() => {
   function scene(node, journeys, shapes, cities) {
     const width = node.clientWidth, height = node.clientHeight, ratio = Math.min(devicePixelRatio || 1, 2), type = width < 460 ? 12.5 : 15;
     node.width = width * ratio; node.height = height * ratio;
-    const pen = node.getContext('2d'), font = `600 ${type}px 'Fira Sans', sans-serif`;
+    const pen = node.getContext('2d'), font = `600 ${type}px 'Inter', sans-serif`;
     pen.font = font;
     const found = [...count(journeys).values()], margin = 14, room = Math.max(40, ...found.filter(item => COAST.includes(item.uf) && item.lng > -40).map(item => pen.measureText(item.name).width)) + type * 2.4;
     const scale = Math.min((width - margin - room) / ((BOX.east - BOX.west) * squeeze), (height - margin * 2) / (BOX.north - BOX.south));
@@ -56,9 +56,9 @@ const Capitals = (() => {
     const stars = found.map(item => ({ ...item, x: x(item.lng), y: y(item.lat), reach: scale * (item.uf ? 1.35 : .55) }));
     const labels = names(stars, pen, type), ground = Object.assign(document.createElement('canvas'), { width: node.width, height: node.height }), under = ground.getContext('2d');
     under.scale(ratio, ratio);
-    under.fillStyle = '#103955'; under.fill(land); under.strokeStyle = '#1b4a69'; under.lineWidth = .8; under.lineJoin = 'round'; under.stroke(land);
+    under.fillStyle = '#26221f'; under.fill(land); under.strokeStyle = '#3d3632'; under.lineWidth = .8; under.lineJoin = 'round'; under.stroke(land);
     const dot = width < 460 ? .8 : 1.1;
-    under.fillStyle = 'rgba(150, 192, 220, .26)'; dots.forEach(([a, b]) => under.fillRect(a - dot / 2, b - dot / 2, dot, dot));
+    under.fillStyle = 'rgba(242, 226, 210, .2)'; dots.forEach(([a, b]) => under.fillRect(a - dot / 2, b - dot / 2, dot, dot));
     // "power" says how lit each capital is, from 0 to 1.
     return power => {
       pen.setTransform(ratio, 0, 0, ratio, 0, 0); pen.clearRect(0, 0, width, height); pen.drawImage(ground, 0, 0, width, height);
@@ -74,7 +74,7 @@ const Capitals = (() => {
       stars.forEach((star, index) => {
         const on = power(index);
         const wide = width < 460 ? .72 : 1;
-        if (star.next) { pen.globalAlpha = on; pen.strokeStyle = '#ff9a55'; pen.lineWidth = 1.6; pen.beginPath(); pen.arc(star.x, star.y, (star.uf ? 6 : 3.4) * wide, 0, 7); pen.stroke(); pen.globalAlpha = 1; return; }
+        if (star.next) { pen.globalAlpha = on; pen.strokeStyle = '#ff5b3a'; pen.lineWidth = 1.6; pen.beginPath(); pen.arc(star.x, star.y, (star.uf ? 6 : 3.4) * wide, 0, 7); pen.stroke(); pen.globalAlpha = 1; return; }
         if (!on) return;
         const size = (star.uf ? 7.5 : 3.4) * wide * on, halo = pen.createRadialGradient(star.x, star.y, 0, star.x, star.y, size * 1.7);
         halo.addColorStop(0, '#fffaf0'); halo.addColorStop(.42, star.uf ? '#fff1cf' : '#ffd98f'); halo.addColorStop(1, 'rgba(255, 205, 120, 0)');
@@ -84,7 +84,7 @@ const Capitals = (() => {
       labels.forEach(({ star, x: at, y: row }) => {
         pen.globalAlpha = power(stars.indexOf(star));
         if (Math.abs(row - star.y) > 3 && COAST.includes(star.uf)) { pen.strokeStyle = 'rgba(255, 241, 207, .55)'; pen.lineWidth = 1; pen.beginPath(); pen.moveTo(star.x + 5, star.y + Math.sign(row - star.y) * 2); pen.lineTo(at - 3, row); pen.stroke(); }
-        pen.strokeStyle = 'rgba(8, 36, 58, .75)'; pen.lineWidth = 3; pen.strokeText(star.name, at, row); pen.fillStyle = star.next ? '#ffb27d' : '#fff'; pen.fillText(star.name, at, row);
+        pen.strokeStyle = 'rgba(12, 11, 11, .75)'; pen.lineWidth = 3; pen.strokeText(star.name, at, row); pen.fillStyle = star.next ? '#ff8a70' : '#fff'; pen.fillText(star.name, at, row);
       });
       pen.globalAlpha = 1;
     };
@@ -98,7 +98,7 @@ const Capitals = (() => {
     const node = document.querySelector('.night-map');
     watcher?.disconnect();
     if (!node) return;
-    Promise.all([Cover.load(), loadCountryCities('BR'), document.fonts?.load("600 15px 'Fira Sans'")]).then(([shapes, places]) => {
+    Promise.all([Cover.load(), loadCountryCities('BR'), document.fonts?.load("600 15px 'Inter'")]).then(([shapes, places]) => {
       if (!node.isConnected) return;
       const cities = (places?.states || []).flatMap(uf => uf.cities).filter(city => Number.isFinite(city.lat) && Number.isFinite(city.lng) && city.lng < -34);
       let draw = null;

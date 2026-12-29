@@ -123,7 +123,7 @@ const Social = (() => {
     const draw = () => {
       const count = mine.filter(journey => !skip.includes(journey.id)).length, together = count === 1 ? 'temos um momento juntos' : `temos ${count} momentos juntos`;
       return `<p>${count ? `Quando ${esc(item.name)} abrir o link, já encontra <b>${plural(count, 'momento', 'momentos')}</b> com você${ready ? ` e <b>${ready}</b> que você preparou` : ''}, e escolhe em quais entrar.` : `O link liga ${esc(item.name)} a você, sem nenhum momento.`} Mande só para ${esc(item.name)}.</p>
-        ${sending(`${item.name}, ${count ? `${together} no TravelHub Friends. Entra aqui que já está tudo lá` : 'entra comigo no TravelHub Friends'}: ${Account.link(code)}`)}`;
+        ${sending(`${item.name}, ${count ? `${together} no Miliarium. Entra aqui que já está tudo lá` : 'entra comigo no Miliarium'}: ${Account.link(code)}`)}`;
     };
     const line = journey => `<label class="tick"><input type="checkbox" value="${esc(journey.id)}"${skip.includes(journey.id) ? '' : ' checked'}><span class="row-text"><strong>${secretMark(journey)}${esc(journey.name)}</strong><small>${datesOf(journey)}</small></span></label>`;
     Panel.open({ title: `Convidar ${item.name}`, body: `<div id="invite-ready">${draw()}</div>${mine.length > 1 ? `<details class="invite-choose"><summary>Escolher os momentos${icon('chevron-down')}</summary>${mine.map(line).join('')}</details>` : ''}` });
@@ -141,7 +141,7 @@ const Social = (() => {
   }
   async function general(journey) {
     const code = await Account.run(db().rpc('trip_code', { p_trip: journey.id }));
-    Panel.open({ title: 'Convidar outra pessoa', body: `<p>Quem abrir este link entra em ${esc(journey.name)}.</p>${sending(`Entra em "${journey.name}" no TravelHub Friends: ${Account.link(code)}`, act('renew', journey.id, 'Trocar o link'))}` });
+    Panel.open({ title: 'Convidar outra pessoa', body: `<p>Quem abrir este link entra em ${esc(journey.name)}.</p>${sending(`Entra em "${journey.name}" no Miliarium: ${Account.link(code)}`, act('renew', journey.id, 'Trocar o link'))}` });
   }
   /* The invite was used: what it brought waits for a yes or a no. */
   function welcome(from) {
@@ -170,7 +170,7 @@ const Social = (() => {
     return names.length ? `Momento salvo. ${andList(names)} ${names.length === 1 ? 'recebeu' : 'receberam'} o convite para aceitar.` : 'Momento salvo.';
   }
   const openPerson = person => { const item = connections().find(other => other.person === person); open(item ? 'person' : 'profile', item ? item.key : 'conexoes'); };
-  const ASK = name => `${name}, me manda suas viagens, shows e passeios que eu coloco no TravelHub Friends para você. Os que a gente fez junto eu já tenho.
+  const ASK = name => `${name}, me manda suas viagens, shows e passeios que eu coloco no Miliarium para você. Os que a gente fez junto eu já tenho.
 
 De cada um eu preciso de:
 1. Nome (ex.: Carnaval em Salvador)
@@ -257,7 +257,7 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
   function connectionsMarkup() {
     const list = connections(), linked = list.filter(item => item.user), free = list.filter(item => !item.user), block = (title, items, hint = '') => items.length ? `<section class="profile-part"><h3>${title}<small>${items.length}</small>${hint ? info(hint) : ''}</h3><div class="people-cards">${items.map(connectionCard).join('')}</div></section>` : '';
     return `<div class="profile-head"><h2>Conexões</h2><button type="button" class="button soft" data-social="code">Recebi um convite</button></div>
-      ${list.length ? '' : '<p class="empty">Coloque quem foi com você nos momentos, e as pessoas aparecem aqui para convidar.</p>'}${block('No TravelHub Friends', linked)}${block('Ainda sem conta', free, 'Toque em alguém para convidar.')}`;
+      ${list.length ? '' : '<p class="empty">Coloque quem foi com você nos momentos, e as pessoas aparecem aqui para convidar.</p>'}${block('No Miliarium', linked)}${block('Ainda sem conta', free, 'Toque em alguém para convidar.')}`;
   }
   /* ---- Tags and artists: change the name, delete or put another in the place ---- */
   const KINDS = { tags: ['Tags', 'hash', 'tag', 'esta tag', 'outra tag'], artists: ['Artistas', 'mic-vocal', 'artista', 'este artista', 'outro artista'] };
@@ -478,7 +478,7 @@ Exemplo: Carnaval 2024, Salvador BA, 09/02 a 14/02/2024, com Bia e Léo. Saí de
     if (notice.kind === 'preparou') return `${who} preparou ${plural(notice.amount, 'momento seu', 'momentos seus')}`;
     if (notice.kind === 'colocou') return `${who} colocou ${plural(notice.amount, 'momento', 'momentos')} na sua conta`;
     if (notice.kind === 'guardou') return `${who} guardou ${plural(notice.amount, 'momento', 'momentos')} que você preparou`;
-    if (notice.kind === 'entrou' && !notice.trip_id) return `${who} entrou no TravelHub Friends pelo seu convite`;
+    if (notice.kind === 'entrou' && !notice.trip_id) return `${who} entrou no Miliarium pelo seu convite`;
     if (!name) return '';
     return { entrou: `${who} entrou em ${name}`, saiu: `${who} saiu de ${name}`, roteiro: `${who} adicionou ${notice.amount === 1 ? '1 item' : `${notice.amount} itens`} no roteiro de ${name}`, mudou: `${who} mudou ${name}` }[notice.kind] || '';
   }

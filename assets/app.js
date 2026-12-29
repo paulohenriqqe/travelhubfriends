@@ -139,8 +139,8 @@ function switchView(view) {
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 const rgb = color => color[0] === "#" ? [1, 3, 5].map(at => parseInt(color.slice(at, at + 2), 16)) : color.match(/\d+/g).map(Number);
 const mixColors = (from, to, part) => `rgb(${rgb(from).map((value, at) => Math.round(value + (rgb(to)[at] - value) * part)).join(", ")})`;
-/* Blue is where you have been, orange is where you are going. */
-const MAP_COLORS = { land: "#f7f5ef", around: "#edebe3", border: "#d5d2c7", shore: "#d8f0f7", shoreNear: "#e6f7fb", few: "#8dbfde", many: "#0a4a78", planned: "#f37321", selected: "#0a2f4c", hover: "#5b9cc6", hoverPlanned: "#f9b384", touch: "#e6e3d8" };
+/* Cream is where you have been, vermilion is where you are going. */
+const MAP_COLORS = { land: "#302b29", around: "#242120", border: "#453e3a", shore: "#1a1817", shoreNear: "#211e1c", few: "#7d736d", many: "#f2efea", planned: "#ff5b3a", line: "#141212", selected: "#ff5b3a", hover: "#cdc4bd", hoverPlanned: "#ff8a70", touch: "#3d3734" };
 /* What was not chosen steps back into the ground. */
 const quietColor = color => mixColors(color, MAP_COLORS.land, .65);
 const getIntensityColor = (value, max) => mixColors(MAP_COLORS.few, MAP_COLORS.many, clamp(value / max, 0, 1) ** .6);
@@ -346,7 +346,7 @@ function renderMapLayer(keepView = false) {
       style(feature) {
         const key = shapeKey(feature), item = own && places[kind].get(key), selected = own && key === chosen;
         const fill = !item ? MAP_COLORS.land : item.trips.length ? getIntensityColor(item.trips.length, max) : MAP_COLORS.planned;
-        return { color: selected ? MAP_COLORS.selected : item ? "#ffffff" : MAP_COLORS.border, weight: selected ? 2 : 1, fillColor: item && chosen && !selected ? quietColor(fill) : fill, fillOpacity: 1, opacity: 1 };
+        return { color: selected ? MAP_COLORS.selected : item ? MAP_COLORS.line : MAP_COLORS.border, weight: selected ? 2 : 1, fillColor: item && chosen && !selected ? quietColor(fill) : fill, fillOpacity: 1, opacity: 1 };
       },
       onEachFeature(feature, shape) {
         const key = shapeKey(feature), item = places[kind].get(key), label = kind === "states" ? stateName(key) : countryName(key) || TERRITORIES[feature.properties.name] || feature.properties.name;
@@ -387,7 +387,7 @@ function renderMapLayer(keepView = false) {
   }
   function draw(turn) {
     if (state.geoData && level !== "states") drawShapes("countries", turn);
-    if (state.geoData && cityMode) L.geoJSON(state.geoData.countries.features.filter(feature => shapeKey(feature) === "BR"), { ...byTurn(turn), style: { color: "#b9b5a7", weight: 1.6, fillOpacity: 0, opacity: 1 } }).addTo(ground);
+    if (state.geoData && cityMode) L.geoJSON(state.geoData.countries.features.filter(feature => shapeKey(feature) === "BR"), { ...byTurn(turn), style: { color: "#6b625d", weight: 1.6, fillOpacity: 0, opacity: 1 } }).addTo(ground);
     if (state.geoData && level !== "countries") drawShapes("states", turn);
     if (cityMode) drawCities(turn);
   }

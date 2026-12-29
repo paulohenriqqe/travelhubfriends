@@ -1,7 +1,7 @@
 /* The video of the moments: a globe with satellite pictures, a lit line for each stretch, the vehicle that was used and the
    distance adding up. "plan" says what happens and when; "film" draws one instant of it. */
 const TripVideo = (() => {
-  const W = 1080, H = 1920, LIT = '#ff8a3d', BIG = "'Fira Sans', system-ui, sans-serif", SANS = "'Fira Sans', sans-serif";
+  const W = 1080, H = 1920, LIT = '#ff8a3d', BIG = "'Inter', system-ui, sans-serif", SANS = "'Inter', sans-serif";
   /* The two ends of a stretch, always in the same order: going and coming back are the same road. */
   const ends = ({ from, to }) => from.lat < to.lat || from.lat === to.lat && from.lng <= to.lng ? [from, to] : [to, from];
   /* ---- The plan ---- */

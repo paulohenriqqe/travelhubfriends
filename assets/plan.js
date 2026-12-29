@@ -197,7 +197,7 @@ const Plan = (() => {
   /* The kinds that are open in the list, the side that the phone shows, whose expenses are in the list and whose account is open. */
   const unfolded = new Set(); let side = 'gastos', only = '', whose = '';
   /* Each person has a colour here, by the order in the moment. */
-  const TONES = ['blue-2', 'action', 'violet', 'teal', 'rose', 'ochre', 'leaf', 'slate'];
+  const TONES = ['voo', 'action', 'violet', 'teal', 'rose', 'ochre', 'leaf', 'slate'];
   const mark = (id, everyone) => {
     if (!id) return '<span class="who none"></span>';
     if (id === Split.EACH) return `<span class="who" style="--tone:var(--slate)">${icon('users')}</span>`;
@@ -220,7 +220,7 @@ const Plan = (() => {
     const filter = several && open.length > 2 ? `<select class="control cost-view" data-spent aria-label="Quais gastos">${open.map(([key, text]) => `<option value="${key}"${key === view ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select>` : '';
     const spent = `<section class="part spent">
       <header class="cost-sums"><p><small>${several ? 'Total do grupo' : 'Total'}</small><b>${inWhole(sum.total)}</b></p>${several && me ? `<p><small>Minha parte</small><b>${inWhole(me.share)}</b></p>` : ''}${Money.picker(Money.shown, 'data-shown aria-label="Mostrar os valores em"')}</header>${bar}
-      <div class="cost-tools">${adder('custos', 'Novo gasto')}${filter}</div>${seen.length ? `<div class="rows costs-list">${kinds.map(group).join('')}</div>${several && told ? '<p class="key"><span><i class="who" style="--tone:var(--navy)"></i>quem pagou</span><span><i class="who none"></i>a pagar</span></p>' : ''}` : ''}${ratesText(journey, costs)}</section>`;
+      <div class="cost-tools">${adder('custos', 'Novo gasto')}${filter}</div>${seen.length ? `<div class="rows costs-list">${kinds.map(group).join('')}</div>${several && told ? '<p class="key"><span><i class="who" style="--tone:var(--ink)"></i>quem pagou</span><span><i class="who none"></i>a pagar</span></p>' : ''}` : ''}${ratesText(journey, costs)}</section>`;
     if (!several) return spent;
     /* One person at a time: how it stands, what was paid beside the own part, and with whom to settle. */
     const person = sum.people.find(one => Split.ref(one) === whose) || me || sum.people[0], even = Math.abs(person.balance) < Split.SMALL, self = mine(person), most = Math.max(person.paid, person.share, 1), moves = Split.transfers(sum.people);

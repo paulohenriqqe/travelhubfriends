@@ -68,7 +68,7 @@ const Cover = (() => {
       const main = [rings.reduce((best, ring) => ring.length > best.length ? ring : best)];
       const words = shape.name.split(' '), half = Math.ceil(words.length / 2), pins = points.filter(point => point.place === shape.place), tiny = rings.every(ring => ring.every((value, i) => Math.abs(value - ring[i % 2]) < 24));
       const ways = [[shape.name], ...(words.length > 1 ? [[words.slice(0, half).join(' '), words.slice(half).join(' ')]] : [])].flatMap(lines => (!mine ? [11] : here.size > 1 ? [14, 12.5, 11] : [14, 12.5]).map(size => {
-        pen.font = `${mine ? 600 : 400} ${size}px 'Fira Sans', sans-serif`;
+        pen.font = `${mine ? 600 : 400} ${size}px 'Inter', sans-serif`;
         const w = Math.max(...lines.map(line => pen.measureText(line).width)) / 2 + 4, h = lines.length * size * .6 + 2, spots = [], corners = [[0, 0], [-w, -h], [w, -h], [-w, h], [w, h], [0, -h], [0, h]];
         for (let cy = h + 6; cy <= height - h - 6; cy += 8) for (let cx = w + 8; cx <= width - w - 8; cx += 10) {
           if (blocked.some(([a, b, c, d]) => cx - w < c && cx + w > a && cy - h < d && cy + h > b)) continue;
