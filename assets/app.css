@@ -1393,19 +1393,19 @@ body[data-from="retro"] #j-return { display: inline-flex; }
 
 /* ---- A moment in parts: summary, plan, people and costs ---- */
 .trip-tabs { margin: 18px 0 6px; }
-/* The route is a line of the metro: stations on it, and beside each stretch the vehicle, in its own colour. */
-.trip .road { --gut: 0px; --track: #b9c7d1; --by-plane: var(--blue-2); --by-train-front: var(--teal); --by-bus: var(--ochre); --by-car: var(--slate); --by-ship: var(--violet); }
-.trip .road.with-ways { --gut: 92px; }
+/* The route is a line of the metro in one colour, orange ahead and blue behind: stations on it, and beside each stretch the name of the vehicle. */
+.trip .road { --gut: 0px; --track: var(--blue-2); }
+.trip.planejada .road { --track: var(--orange); }
+.trip .road.with-ways { --gut: 60px; }
 .trip .road > .stop { flex-wrap: nowrap; min-height: 48px; padding: 0 0 0 calc(var(--gut) + 38px); }
 .trip .road > .stop.via { min-height: 44px; }
-.trip .road > .stop::before { top: 0; bottom: 0; left: calc(var(--gut) + 9px); width: 6px; height: auto; border-radius: 0; background: linear-gradient(var(--in) 50%, var(--out) 50%); }
-.trip .road > .stop:first-child::before { top: 50%; background: var(--out); }
-.trip .road > .stop:last-child::before { bottom: 50%; background: var(--in); }
+.trip .road > .stop::before { top: 0; bottom: 0; left: calc(var(--gut) + 9px); width: 6px; height: auto; border-radius: 0; background: var(--track); }
+.trip .road > .stop:first-child::before { top: 50%; }
+.trip .road > .stop:last-child::before { bottom: 50%; }
 .trip .road > .stop::after { top: 50%; left: var(--gut); width: 24px; height: 24px; border-width: 5px; transform: translateY(-50%); }
-.trip .road > .stop.via::after { left: calc(var(--gut) + 4px); width: 16px; height: 16px; border: 4px solid var(--navy); box-shadow: none; }
-.trip .road > .stop.house::after { background: var(--navy); }
-.by { position: absolute; top: 0; left: 0; z-index: 1; display: flex; align-items: center; justify-content: flex-end; gap: 7px; width: calc(var(--gut) - 6px); color: var(--in); font-size: var(--small); font-weight: var(--strong); line-height: 1; transform: translateY(-50%); }
-.by svg { width: 24px; height: 24px; padding: 4px; border-radius: 5px; background: var(--in); color: var(--white); }
+.trip .road > .stop.via::after { left: calc(var(--gut) + 4px); width: 16px; height: 16px; border: 4px solid var(--track); box-shadow: none; }
+.trip .road > .stop.house::after { background: var(--track); }
+.by { position: absolute; top: 0; left: 0; z-index: 1; width: calc(var(--gut) - 10px); color: var(--track); font-size: 15px; font-weight: 300; line-height: 1; text-align: right; transform: translateY(-50%); }
 .stop-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
 .trip .road > .stop:has(.stop-who) { padding-block: 6px; }
 .more-box summary { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; color: var(--muted); list-style: none; cursor: pointer; }

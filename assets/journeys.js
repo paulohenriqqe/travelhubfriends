@@ -228,9 +228,9 @@ const Journeys = (() => {
     const on=ordering?.id===j.id,shown=on?reordered(j):j,several=j.locations.length>1,last=j.locations.length-1;
     // With the way said, the vehicles and the way from home and back are part of the same road.
     const way=on?null:Ways.road(j),boss=Social.owns(j)?'':j.share?.members.find(member=>member.role==='dono')?.name || '';
-    // Each place is a station. The line that reaches it has the colour of the vehicle, which stands beside the line, between the two.
-    const rows=[],row=(kind,vehicle,text,side,more='')=>rows.push({kind,vehicle,text,side,more}),line=vehicle=>vehicle?`var(--by-${vehicle})`:'var(--track)';
-    const drawn=()=>rows.map(({kind,vehicle,text,side,more},i)=>`<li class="stop ${kind}"${more} style="--in:${line(vehicle)};--out:${line(rows[i+1]?.vehicle)}">${vehicle?`<span class="by">${Ways.KINDS[vehicle]}${icon(vehicle)}</span>`:''}<span class="row-text">${text}</span>${side}</li>`).join('');
+    // Each place is a station. The name of the vehicle stands beside the line, between the two.
+    const rows=[],row=(kind,vehicle,text,side,more='')=>rows.push({kind,vehicle,text,side,more});
+    const drawn=()=>rows.map(({kind,vehicle,text,side,more})=>`<li class="stop ${kind}"${more}>${vehicle?`<span class="by">${Ways.KINDS[vehicle]}</span>`:''}<span class="row-text">${text}</span>${side}</li>`).join('');
     const pass=(kind,name,text,vehicle)=>row(`via ${kind}`,vehicle,`<strong>${esc(name)}</strong>`,`<span class="row-side">${text}</span>`),via=list=>(list || []).forEach(one=>pass('',one.city,'parada',one.way));
     const stop=(l,i)=>{
       const n=M.destinationDays(shown,l),region=isBrazilCountry(l.country)?stateName(l.region):l.region,place=[M.key(region)===M.key(l.city)?'':region,isBrazilCountry(l.country)?'':l.country].filter(Boolean),days=l.connection?'conexão':n==null?'':daysText(n);
