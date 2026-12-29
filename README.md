@@ -21,6 +21,8 @@ O TravelHub para usar em grupo: os mesmos momentos, mapa e calendário, com logi
 - **Apagar a conta:** em *Perfil > Conta*, com a senha. O que é só da pessoa some; os momentos que ela criou e têm amigos ficam com eles, com o nome dela sem conta.
 - **Privacidade:** a conta nasce privada: cada pessoa vê só os momentos em que está. Quem abrir a conta mostra um resumo (nome, datas e cidades) só para quem está ligado a ela. Um momento **em sigilo** nunca aparece nesse resumo, e ninguém é chamado sozinho para ele.
 - **Nomes repetidos:** na página da pessoa, *Corrigir nome* muda em todos os momentos e junta duas pessoas que são a mesma.
+- **Montar com uma IA:** em *Perfil > Conta > Montar momentos com uma IA*, copie o pedido, cole na IA que você usa com suas anotações e traga a resposta. O app diz o que entrou e o que faltou.
+- **Modo dia e modo noite:** o sol ou a lua no topo. Vale só naquele aparelho.
 - **Trazer do TravelHub:** no navegador em que você usa o TravelHub, o app acha a cópia que ele guarda e oferece trazer. O TravelHub não é alterado, e os dois não ficam sincronizados.
 
 ## Quem pode o quê
@@ -46,6 +48,8 @@ Quando o `supabase/schema.sql` mudar, abra o **SQL Editor** do Supabase, cole o 
 | `index.html`, `assets/app.css` | A página e o visual |
 | `assets/account.js` | Login, convites abertos por link e início do app |
 | `assets/journey-source.js` | Ler e gravar os momentos no Supabase |
+| `assets/bring.js` | O pedido para a IA e a leitura da resposta |
+| `assets/theme.js` | Modo dia e modo noite |
 | `assets/feed.js` | Momentos que chegam em lista: acha as cidades, evita repetidos e prepara para os amigos |
 | `assets/social.js` | Pessoas, convites, avisos e cópias |
 | `assets/plan.js` | O roteiro, um dia por vez, o que falta reservar, os custos e o caminho do dia |

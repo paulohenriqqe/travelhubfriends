@@ -20,6 +20,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/app.css">
+<script src="assets/theme.js"></script>
 </head>
 <body data-page="dashboard" class="signed-out">
 <main id="login" class="login"></main>
@@ -38,6 +39,7 @@
     <header class="topbar">
       <h1><button type="button" data-go="dashboard" title="Ir para o início"><span class="page-icon" id="page-icon" aria-hidden="true"><img src="icons/logo.svg" alt=""></span><span id="page-title">Miliarium</span></button></h1>
       <button type="button" class="sync" id="sync-pill" data-journey-action="refresh"><span id="sync-text" role="status">Carregando</span><i data-lucide="refresh-cw" aria-hidden="true"></i></button>
+      <button type="button" class="icon-button theme" id="theme-button"><i data-lucide="moon"></i><i data-lucide="sun"></i></button>
       <button type="button" class="icon-button bell" id="notices-button" data-social="notices" aria-label="Avisos" title="Avisos"><i data-lucide="bell"></i><b></b></button>
       <button type="button" class="account" id="account-button" data-social="profile" data-id="" aria-label="Perfil" title="Perfil"></button>
     </header>
@@ -111,6 +113,7 @@
 <script defer src="assets/journey-period.js"></script>
 <script defer src="assets/reach.js"></script>
 <script defer src="assets/feed.js"></script>
+<script defer src="assets/bring.js"></script>
 <script defer src="assets/social.js"></script>
 <script defer src="assets/money.js"></script>
 <script defer src="assets/split.js"></script>

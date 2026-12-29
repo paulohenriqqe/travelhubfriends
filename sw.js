@@ -8,11 +8,11 @@ const VERSION = 'thf-app-', OTHERS = 'thf-geral';
 
 const APP = [
   'index.html', 'config.js', 'manifest.json', 'assets/app.css',
-  'assets/account.js', 'assets/app.js', 'assets/calendar.js', 'assets/capitals.js', 'assets/cities-pt.js',
+  'assets/account.js', 'assets/app.js', 'assets/bring.js', 'assets/calendar.js', 'assets/capitals.js', 'assets/cities-pt.js',
   'assets/city-search.js', 'assets/cover.js', 'assets/feed.js', 'assets/globe.js', 'assets/holidays.js', 'assets/home.js', 'assets/homes.js', 'assets/icons.js', 'assets/install.js',
   'assets/journey-model.js', 'assets/journey-period.js', 'assets/journey-route.js', 'assets/journey-source.js', 'assets/journeys.js',
   'assets/map-look.js', 'assets/money.js', 'assets/mp4.js', 'assets/pages.js', 'assets/pickers.js', 'assets/plan.js', 'assets/reach.js', 'assets/retro.js', 'assets/route-editor.js',
-  'assets/show-video.js', 'assets/social.js', 'assets/split.js', 'assets/trip-video.js', 'assets/videos.js', 'assets/ways.js',
+  'assets/show-video.js', 'assets/social.js', 'assets/split.js', 'assets/theme.js', 'assets/trip-video.js', 'assets/videos.js', 'assets/ways.js',
   'icons/logo.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 // Mapas do TravelHub, no mesmo endereço: guardados para o Mapa abrir sem internet.
 const SHARED = ['cover.json', 'world-countries.geojson', 'brazil-states.geojson'].map(name => `../app_travelhub/assets/geo/${name}`);
