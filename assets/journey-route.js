@@ -51,6 +51,19 @@ const JourneyRoute = (() => {
     const each = Math.floor(left / open);
     return chain(stops.map(stop => stop.connection || daysOf(stop) ? stop : { ...stop, destinationDays: each + (extra-- > 0 ? 1 : 0) }), tripStart);
   }
-  return { shift, span, stays, daysOf, chain, markFixedDates, summary, distribute };
+  /* The cities of a saved moment in another order. Each one keeps how many days it has, and the days between one place of the route and the next stay as they were. */
+  function reorder(locations, order) {
+    const old = stays(locations), dated = old.length > 0 && old.every(stop => stop.startDate), next = order.map(id => locations.find(stop => stop.id === id));
+    if (!dated) return next;
+    const between = old.slice(1).map((stop, i) => span(old[i].endDate || old[i].startDate, stop.startDate) - 1);
+    let place = 0, end = '';
+    return next.map(stop => {
+      if (stop.connection) return stop;
+      const startDate = place ? shift(end, between[place - 1]) : old[0].startDate;
+      end = shift(startDate, span(stop.startDate, stop.endDate) - 1); place += 1;
+      return { ...stop, startDate, endDate: end };
+    });
+  }
+  return { reorder, shift, span, stays, daysOf, chain, markFixedDates, summary, distribute };
 })();
 if (typeof module !== 'undefined') module.exports = JourneyRoute;

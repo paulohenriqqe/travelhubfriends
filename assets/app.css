@@ -1459,8 +1459,21 @@ body[data-from="retro"] #j-return { display: inline-flex; }
 .face-row .avatar { box-shadow: 0 0 0 2px var(--white); }
 .faces > svg { margin-left: auto; color: var(--muted); }
 
+/* ---- The order of the cities ---- */
+.stop-move { display: flex; flex: none; }
+.stop-move .icon-button { color: var(--blue-2); }
+.stop-move .icon-button:disabled { color: var(--field); opacity: .45; }
+.order-foot { display: grid; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.order-foot > div { display: flex; align-items: center; justify-content: flex-end; gap: 16px; }
+
 /* ---- The plan: a strip of days, and one day under it ---- */
-.day-strip { display: flex; gap: 18px; margin-top: 20px; padding-bottom: 10px; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+.day-scroll { position: relative; margin-top: 20px; }
+.day-more { position: absolute; top: 24px; bottom: 10px; z-index: 1; display: flex; align-items: center; width: 76px; color: var(--navy); pointer-events: none; }
+.day-more svg { width: 36px; height: 36px; padding: 8px; border-radius: 50%; background: var(--white); box-shadow: var(--float); pointer-events: auto; }
+.day-more.back { left: 0; background: linear-gradient(to right, var(--white) 40%, transparent); }
+.day-more.on { right: 0; justify-content: flex-end; background: linear-gradient(to left, var(--white) 40%, transparent); }
+@media (hover: hover) { .day-more svg:hover { background: var(--sky); } }
+.day-strip { display: flex; gap: 18px; padding-bottom: 10px; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
 .day-strip::-webkit-scrollbar { display: none; }
 .day-group { flex: none; }
 .day-group > span { display: block; min-height: 24px; padding: 0 4px; color: var(--muted); font-size: var(--small); font-weight: 700; white-space: nowrap; }
@@ -1546,7 +1559,10 @@ body[data-from="retro"] #j-return { display: inline-flex; }
   .trip:not([data-part="resumo"]) .trip-head { padding: calc(14px + env(safe-area-inset-top)) 56px 14px; }
   .trip:not([data-part="resumo"]) .trip-head :is(.moment-icon, p) { display: none; }
   .trip:not([data-part="resumo"]) .trip-head h2 { display: -webkit-box; overflow: hidden; font-size: 24px; line-height: 40px; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
-  .day-strip { gap: 14px; margin: 16px calc(var(--pad) * -1) 0; padding: 0 var(--pad) 10px; }
+  .day-scroll { margin: 16px calc(var(--pad) * -1) 0; }
+  .day-strip { gap: 14px; padding: 0 var(--pad) 10px; }
+  .day-more.back { padding-left: 8px; }
+  .day-more.on { padding-right: 8px; }
   .day-page.mapped { display: block; }
   .day-page > .plan-map { height: 240px; margin-top: 18px; }
   .day-head h3 { font-size: 22px; }

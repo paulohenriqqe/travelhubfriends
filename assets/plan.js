@@ -214,7 +214,7 @@ const Plan = (() => {
     const loose = list.filter(isIdea).length, today = now().day;
     if (days.length < 2 && !loose && open !== 'ideias') return '';
     const chip = ({ date, stay }) => { const amount = dayList(list, date).length; return `<button type="button" class="day-chip${date === open ? ' on' : ''}${date === today ? ' today' : ''}" data-plan="day" data-id="${date}" aria-pressed="${date === open}" aria-label="${shortDay(date)}${stay?.city ? `, ${esc(stay.city)}` : ''}${amount ? `, ${plural(amount, 'item', 'itens')}` : ''}"><small>${shortDay(date).slice(0, 3)}</small><b>${Number(date.slice(8))}</b>${amount ? '<i></i>' : ''}</button>`; };
-    return `<div class="day-strip" role="group" aria-label="Dias">${blocks(days).map(block => `<div class="day-group"><span>${esc(block.stay?.city || '')}</span><div>${block.days.map(chip).join('')}</div></div>`).join('')}<div class="day-group"><span></span><div><button type="button" class="day-chip idea${open === 'ideias' ? ' on' : ''}" data-plan="day" data-id="ideias" aria-pressed="${open === 'ideias'}">${icon('lightbulb')}<small>Ideias</small>${loose ? '<i></i>' : ''}</button></div></div></div>`;
+    return `<div class="day-scroll"><div class="day-strip" role="group" aria-label="Dias">${blocks(days).map(block => `<div class="day-group"><span>${esc(block.stay?.city || '')}</span><div>${block.days.map(chip).join('')}</div></div>`).join('')}<div class="day-group"><span></span><div><button type="button" class="day-chip idea${open === 'ideias' ? ' on' : ''}" data-plan="day" data-id="ideias" aria-pressed="${open === 'ideias'}">${icon('lightbulb')}<small>Ideias</small>${loose ? '<i></i>' : ''}</button></div></div></div>${[['back', 'chevron-left', 'Dias anteriores'], ['on', 'chevron-right', 'Próximos dias']].map(([way, picture, text]) => `<button type="button" class="day-more ${way}" data-plan="slide" data-id="${way}" aria-label="${text}" title="${text}" hidden>${icon(picture)}</button>`).join('')}</div>`;
   }
   function ideasMarkup(journey, list, days) {
     const loose = list.filter(isIdea);
@@ -270,6 +270,14 @@ const Plan = (() => {
     if (editing?.id === id) document.querySelector('[data-editor]')?.replaceWith(editing.node);
     refreshIcons(); settle(id, at);
   }
+  /* The arrows say that there are more days to that side, and go away at the end of it. */
+  function edges() {
+    const row = document.querySelector('.day-strip'); if (!row) return;
+    row.parentElement.querySelector('.day-more.back').hidden = row.scrollLeft < 8;
+    row.parentElement.querySelector('.day-more.on').hidden = row.scrollLeft + row.clientWidth > row.scrollWidth - 8;
+  }
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (typeof window !== 'undefined') { document.addEventListener('scroll', event => { if (event.target.classList?.contains('day-strip')) edges(); }, true); window.addEventListener('resize', edges); }
   /* Only what is on the screen has a size: the strip shows the open day in the middle, and the map is drawn. */
   function settle(id, from) {
     if (state.activeView !== 'trip' || !$('trip-plan')?.offsetWidth) return;
@@ -277,8 +285,9 @@ const Plan = (() => {
     if (day) {
       const left = day.getBoundingClientRect().left - row.getBoundingClientRect().left + row.scrollLeft - (row.clientWidth - day.offsetWidth) / 2;
       if (from !== undefined) row.scrollLeft = from;
-      row.scrollTo({ left, behavior: from === undefined || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      row.scrollTo({ left, behavior: from === undefined || calm() ? 'auto' : 'smooth' });
     }
+    edges();
     const journey = Journeys.find(id); if (journey) Streets.show($('plan-map'), shownPlaces(journey, items.get(id) || []));
   }
   /* An answer that left before a newer one is not used. */
@@ -454,8 +463,25 @@ const Plan = (() => {
     if (box.top < page.top + 8 || box.bottom > page.bottom) node.scrollIntoView({ block: box.height > page.height ? 'start' : 'nearest' });
   }
 
+  /* ---- The cities changed places ---- */
+  /* What was written in a city goes with it to its new days. Flights and transports stay: they join two cities, on a date of their own. */
+  function following(before, after) {
+    const days = calendar(before), stays = M.stays(before);
+    return (items.get(before.id) || []).filter(item => item.item_date && !moves(item)).flatMap(item => {
+      const day = days.find(one => one.date === item.item_date), old = stays.find(stop => stop.startDate && item.item_date >= stop.startDate && item.item_date <= (stop.endDate || stop.startDate) && M.key(stop.city) === M.key(item.city)) || day?.stay;
+      const now = old && after.locations.find(stop => stop.id === old.id), by = now?.startDate && old.startDate ? nights(old.startDate, now.startDate) : 0;
+      return by ? [{ id: item.id, from: { item_date: item.item_date, end_date: item.end_date }, to: { item_date: shift(item.item_date, by), end_date: item.end_date && shift(item.end_date, by) } }] : [];
+    });
+  }
+  async function carry(id, changes) {
+    const groups = new Map();
+    changes.forEach(({ id: item, to }) => { const key = JSON.stringify(to); groups.set(key, [...groups.get(key) || [], item]); });
+    try { await Promise.all([...groups].map(([dates, ids]) => Account.run(db().from('itinerary_items').update(JSON.parse(dates)).in('id', ids)))); } finally { await load(id); }
+  }
+
   /* ---- Taps ---- */
   async function run(action, id) {
+    if (action === 'slide') { const row = document.querySelector('.day-strip'); row.scrollBy({ left: row.clientWidth * (id === 'on' ? .75 : -.75), behavior: calm() ? 'auto' : 'smooth' }); return; }
     if (action === 'today') { Journeys.detail(id, 'roteiro'); return; }
     const journey = Journeys.find(Journeys.current()), list = items.get(journey?.id) || [], item = list.find(one => one.id === id);
     if (!journey) return;
@@ -477,6 +503,6 @@ const Plan = (() => {
     try { await run(button.dataset.plan, button.dataset.id); } catch (error) { showToast(Account.explain(error), 'error'); }
     running = false;
   });
-  return { ITEM, calendar, blocks, gaps, dayList, status, understand, draw, settle, busy, shut, load, gather, todayMarkup, asText };
+  return { following, carry, fixed: id => (items.get(id) || []).some(item => item.item_date && moves(item)), ITEM, calendar, blocks, gaps, dayList, status, understand, draw, settle, busy, shut, load, gather, todayMarkup, asText };
 })();
 if (typeof module !== 'undefined') module.exports = { Money, Plan, Streets };
