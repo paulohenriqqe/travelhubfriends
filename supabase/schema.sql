@@ -81,6 +81,17 @@ alter table public.itinerary_items add column if not exists end_date date;
 alter table public.itinerary_items add column if not exists end_time time;
 alter table public.itinerary_items drop constraint if exists items_end;
 alter table public.itinerary_items add constraint items_end check ((end_date is null or (item_date is not null and end_date > item_date)) and (end_time is null or item_date is not null));
+-- A moeda do valor, e se já está reservado ou é só uma ideia.
+alter table public.itinerary_items add column if not exists currency text not null default 'BRL';
+alter table public.itinerary_items drop constraint if exists items_currency;
+alter table public.itinerary_items add constraint items_currency check (currency in ('BRL', 'EUR', 'USD'));
+do $$ begin
+  if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'itinerary_items' and column_name = 'booked') then
+    alter table public.itinerary_items add column booked boolean not null default false;
+    -- O que já estava escrito antes desta opção contava como resolvido.
+    update public.itinerary_items set booked = true where category in ('voo', 'transporte', 'hospedagem');
+  end if;
+end $$;
 alter table public.itinerary_items drop constraint if exists itinerary_items_category_check;
 alter table public.itinerary_items add constraint itinerary_items_category_check check (category in ('voo', 'transporte', 'hospedagem', 'passeio', 'restaurante', 'evento', 'custo'));
 
@@ -916,9 +927,9 @@ grant select (id, display_name, avatar, created_at) on public.profiles to authen
 grant select on public.trip_members, public.itinerary_items, public.people, public.trip_people, public.notices, public.helpers, public.pending, public.homes to authenticated;
 grant update (display_name, avatar, city, is_private) on public.profiles to authenticated;
 grant delete on public.trips, public.trip_members, public.itinerary_items, public.pending to authenticated;
-grant insert (trip_id, title, category, item_date, item_time, end_date, end_time, city, address, lat, lng, estimated_cost, is_shared, url, notes)
+grant insert (trip_id, title, category, item_date, item_time, end_date, end_time, city, address, lat, lng, estimated_cost, currency, booked, is_shared, url, notes)
   on public.itinerary_items to authenticated;
-grant update (title, category, item_date, item_time, end_date, end_time, city, address, lat, lng, estimated_cost, is_shared, url, notes)
+grant update (title, category, item_date, item_time, end_date, end_time, city, address, lat, lng, estimated_cost, currency, booked, is_shared, url, notes)
   on public.itinerary_items to authenticated;
 
 revoke all on all functions in schema private from public, anon, authenticated;
