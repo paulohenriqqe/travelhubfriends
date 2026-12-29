@@ -1,7 +1,7 @@
 /* Every screen is a page: the browser's back button and the phone's back gesture work, and #mapa, #momentos and #momento/id open directly (the old #viagens and #viagem/id too). */
 const Pages = (() => {
   const names = { dashboard: '', journeys: 'momentos', map: 'mapa', calendar: 'calendario', trip: 'momento', 'journey-editor': 'editar', profile: 'perfil', person: 'pessoa', notices: 'avisos', homes: 'partida', retro: 'retrospectiva' };
-  const looks = { dashboard: ['Início', 'house'], journeys: ['Momentos', 'tickets'], map: ['Mapa', 'map'], calendar: ['Calendário', 'calendar-days'], trip: ['Momento', 'route'], profile: ['Perfil', 'circle-user-round'], person: ['Pessoa', 'users'], homes: ['Local de partida', 'house'], notices: ['Avisos', 'bell'], retro: ['Retrospectiva', 'sparkles'] };
+  const looks = { dashboard: 'Início', journeys: 'Momentos', map: 'Mapa', calendar: 'Calendário', trip: 'Momento', profile: 'Perfil', person: 'Pessoa', homes: 'Local de partida', notices: 'Avisos', retro: 'Retrospectiva' };
   const trail = [{ view: 'dashboard', id: '', scroll: 0 }];
   let at = 0, moving = false, ignore = 0, wanted = '', wantedPart = '';
   const scroller = () => document.querySelector('.content');
@@ -15,10 +15,11 @@ const Pages = (() => {
     document.body.dataset.page = view;
     if (looks[view]) {
       // The page of a moment says its situation; its name is right below.
-      const moment = view === 'trip' && Journeys.find(id), title = moment ? `Momento ${{ planejada: 'planejado', concluida: 'concluído', cancelada: 'cancelado' }[moment.status]}` : looks[view][0];
-      document.getElementById('page-title').innerHTML = view === 'dashboard' ? '<span class="on-computer">Início</span><span class="on-phone">TravelHub Friends</span>' : title;
+      const moment = view === 'trip' && Journeys.find(id), title = moment ? `Momento ${{ planejada: 'planejado', concluida: 'concluído', cancelada: 'cancelado' }[moment.status]}` : looks[view];
+      document.getElementById('page-title').innerHTML = view === 'dashboard' ? 'TravelHub Friends' : title;
       document.title = view === 'dashboard' ? 'TravelHub Friends' : `${moment ? moment.name : view === 'person' ? Social.titleOf() : title}, TravelHub Friends`;
-      document.getElementById('page-icon').innerHTML = view === 'dashboard' ? '<img src="icons/icon-192.png" alt="">' : `<i data-lucide="${looks[view][1]}"></i>`;
+      document.getElementById('page-icon').innerHTML = view === 'dashboard' ? '<img src="icons/icon-192.png" alt="">' : '';
+      document.getElementById('page-name').textContent = title;
       refreshIcons();
     }
     document.querySelector('.nav-item[data-view="journeys"]').classList.toggle('active', view === 'journeys' || view === 'trip');

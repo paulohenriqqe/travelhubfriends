@@ -37,9 +37,9 @@ function rankRow({ label, value, max, text = '', planned = 0, mark = '', attrs =
 }
 /* UFs and countries show their code, cities show a pin. */
 function placeTile(kind, label, tone = '') {
-  if (kind === 'states') return tile(escapeHtml(label), tone);
-  if (kind === 'countries') return tile(escapeHtml(countryIso(label)) || icon('globe'), tone);
-  return tile(icon('map-pin'), tone);
+  if (kind === 'states') return tile(escapeHtml(label), tone || 'code');
+  if (kind === 'countries') return tile(escapeHtml(countryIso(label)) || icon('globe'), tone || 'code');
+  return tile(icon('map-pin'), tone || 'code');
 }
 /* Where a moment happens, in few words. Always said, even when the name has the city: the cards of a row have the same lines. */
 function placeText(journey) {
@@ -54,7 +54,7 @@ const lastedOf = journey => { const days = journey.startDate && journey.status !
 const whereOf = journey => journey.locations.length ? placeText(journey) : 'Destino a definir';
 /* What is ahead says when it comes; what is past says how long it took, unless it was a single day. */
 function journeyRow(journey, { year = false } = {}) {
-  const tone = { planejada: 'soon', cancelada: 'quiet' }[journey.status] || '';
+  const tone = { planejada: 'soon', cancelada: 'quiet' }[journey.status] || 'code';
   return listRow({ title: journey.name, detail: [whenOf(journey, year), whereOf(journey)].filter(Boolean).join(', '), side: lastedOf(journey), ...Journeys.tag(journey), mark: tile(icon(tripIcon(journey)), tone), attrs: `data-journey-action="detail" data-id="${escapeHtml(journey.id)}"` });
 }
 /* The day it is on, the days to go or the days it took: number and words. */
@@ -79,7 +79,7 @@ function momentCard(journey, { year = false, map = false } = {}) {
   const drawn = journey.locations.some(stop => stop.lat !== null && stop.lng !== null);
   return `<button type="button" class="card ${journey.status}" ${open}><span class="card-picture">${drawn ? `<span class="cover-map" data-cover="${escapeHtml(journey.id)}" aria-hidden="true"></span>` : ''}${flagOf(journey)}<span class="card-icon${drawn ? '' : ' alone'}">${icon(tripIcon(journey))}</span></span><span class="card-text"><strong>${secretMark(journey)}${escapeHtml(journey.name)}</strong>${line(where)}${line(when)}</span></button>`;
 }
-const heading = (iconName, text, link = '', about = '') => `<div class="panel-head"><h2>${icon(iconName)}${escapeHtml(text)}${about ? info(about) : ''}</h2>${link}</div>`;
+const heading = (text, link = '', about = '') => `<div class="panel-head"><h2>${escapeHtml(text)}${about ? info(about) : ''}</h2>${link}</div>`;
 
 /* ---- Home: what comes next, what has been lived and where. Lists and rankings live in their own pages. ---- */
 function renderHome() {
@@ -131,7 +131,7 @@ function renderHomeYears() {
   const lived = [...years.values()].filter(item => item.trips).map(item => item.year);
   for (let year = Math.min(...lived); year < Math.max(...lived); year += 1) if (!years.has(year)) years.set(year, { year, days: 0, trips: 0, soon: 0, plans: 0 });
   const list = [...years.values()].sort((a, b) => b.year - a.year), max = Math.max(...list.map(item => item.days + item.soon), 1), width = days => `${days / max * 100}%`;
-  document.getElementById('home-years').innerHTML = list.length ? `${heading('chart-column', 'Dias por ano')}<div class="years">${list.map(item => `<button type="button" data-home="year" data-value="${item.year}"><span class="year">${item.year}</span><span class="year-track">${item.days ? `<i style="width:${width(item.days)}"></i>` : ''}${item.soon ? `<i class="soon" style="width:${width(item.soon)}"></i>` : ''}<b>${item.days && item.soon ? `${item.days} + ${item.soon}` : item.days || item.soon || 0}</b></span><small>${item.trips && item.plans ? `${item.trips} + ${item.plans} por vir` : item.trips ? plural(item.trips, 'momento', 'momentos') : item.plans ? plural(item.plans, 'planejado', 'planejados') : ''}</small></button>`).join('')}</div>` : '';
+  document.getElementById('home-years').innerHTML = list.length ? `${heading('Dias por ano')}<div class="years">${list.map(item => `<button type="button" data-home="year" data-value="${item.year}"><span class="year">${item.year}</span><span class="year-track">${item.days ? `<i style="width:${width(item.days)}"></i>` : ''}${item.soon ? `<i class="soon" style="width:${width(item.soon)}"></i>` : ''}<b>${item.days && item.soon ? `${item.days} + ${item.soon}` : item.days || item.soon || 0}</b></span><small>${item.trips && item.plans ? `${item.trips} + ${item.plans} por vir` : item.trips ? plural(item.trips, 'momento', 'momentos') : item.plans ? plural(item.plans, 'planejado', 'planejados') : ''}</small></button>`).join('')}</div>` : '';
 }
 function renderHomeMap(states) {
   const max = mostTrips(states), total = [...states.values()].filter(item => item.trips.length).length;
@@ -165,14 +165,14 @@ document.addEventListener('click', event => {
 function renderCoverageSidebar(places) {
   const level = state.mapDetail, chosen = places[level].get(state.mapPlace), root = document.getElementById('map-rank'), nameOf = label => level === 'states' ? stateName(label) : label;
   if (chosen) {
-    root.innerHTML = `<button type="button" class="link back-link" data-go="places">${icon('arrow-left')}Todos os lugares</button>${heading('map-pin', nameOf(chosen.label))}<div class="rows">${[...chosen.plans, ...chosen.trips].map(journey => journeyRow(journey, { year: true })).join('')}</div>`;
+    root.innerHTML = `<button type="button" class="link back-link" data-go="places">${icon('arrow-left')}Todos os lugares</button>${heading(nameOf(chosen.label))}<div class="rows">${[...chosen.plans, ...chosen.trips].map(journey => journeyRow(journey, { year: true })).join('')}</div>`;
     refreshIcons();
     return;
   }
-  const levels = { states: ['map', visited => `${visited} de 27 UFs`, 27], cities: ['map-pin', visited => plural(visited, 'cidade visitada', 'cidades visitadas')], countries: ['globe', visited => `${visited} de ${Reach.COUNTRIES.size} países`, Reach.COUNTRIES.size] };
-  const [name, title, total] = levels[level], max = mostTrips(places[level]);
+  const levels = { states: [visited => `${visited} de 27 UFs`, 27], cities: [visited => plural(visited, 'cidade visitada', 'cidades visitadas')], countries: [visited => `${visited} de ${Reach.COUNTRIES.size} países`, Reach.COUNTRIES.size] };
+  const [title, total] = levels[level], max = mostTrips(places[level]);
   const list = [...places[level].values()].sort((a, b) => b.trips.length - a.trips.length || a.connection - b.connection || b.plans.length - a.plans.length || a.label.localeCompare(b.label, 'pt-BR'));
   const visited = list.filter(item => item.trips.length).length;
-  root.innerHTML = `${heading(name, title(visited))}${total ? `<div class="progress" aria-hidden="true"><i style="width:${visited / total * 100}%"></i></div>` : ''}<div class="ranks">${list.map(item => rankRow({ label: nameOf(item.label), value: item.trips.length, max, text: item.connection ? 'só conexão' : item.trips.length ? [plural(item.trips.length, 'momento', 'momentos'), item.days ? daysText(item.days) : ''].filter(Boolean).join(', ') : '', planned: item.plans.length, mark: placeTile(level, item.label, item.trips.length ? '' : 'soon'), attrs: `data-place="${escapeHtml(item.key)}"` })).join('') || `<p class="empty">${Journeys.failed() ? 'Seus momentos não carregaram.' : 'Nenhum momento registrado.'}</p>`}</div>`;
+  root.innerHTML = `${heading(title(visited))}${total ? `<div class="progress" aria-hidden="true"><i style="width:${visited / total * 100}%"></i></div>` : ''}<div class="ranks">${list.map(item => rankRow({ label: nameOf(item.label), value: item.trips.length, max, text: item.connection ? 'só conexão' : item.trips.length ? [plural(item.trips.length, 'momento', 'momentos'), item.days ? daysText(item.days) : ''].filter(Boolean).join(', ') : '', planned: item.plans.length, mark: placeTile(level, item.label, item.trips.length ? '' : 'soon'), attrs: `data-place="${escapeHtml(item.key)}"` })).join('') || `<p class="empty">${Journeys.failed() ? 'Seus momentos não carregaram.' : 'Nenhum momento registrado.'}</p>`}</div>`;
   refreshIcons();
 }

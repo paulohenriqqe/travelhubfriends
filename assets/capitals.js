@@ -45,7 +45,7 @@ const Capitals = (() => {
   function scene(node, journeys, shapes, cities) {
     const width = node.clientWidth, height = node.clientHeight, ratio = Math.min(devicePixelRatio || 1, 2), type = width < 460 ? 12.5 : 15;
     node.width = width * ratio; node.height = height * ratio;
-    const pen = node.getContext('2d'), font = `600 ${type}px 'DM Sans', sans-serif`;
+    const pen = node.getContext('2d'), font = `600 ${type}px 'Fira Sans', sans-serif`;
     pen.font = font;
     const found = [...count(journeys).values()], margin = 14, room = Math.max(40, ...found.filter(item => COAST.includes(item.uf) && item.lng > -40).map(item => pen.measureText(item.name).width)) + type * 2.4;
     const scale = Math.min((width - margin - room) / ((BOX.east - BOX.west) * squeeze), (height - margin * 2) / (BOX.north - BOX.south));
@@ -98,7 +98,7 @@ const Capitals = (() => {
     const node = document.querySelector('.night-map');
     watcher?.disconnect();
     if (!node) return;
-    Promise.all([Cover.load(), loadCountryCities('BR'), document.fonts?.load("600 15px 'DM Sans'")]).then(([shapes, places]) => {
+    Promise.all([Cover.load(), loadCountryCities('BR'), document.fonts?.load("600 15px 'Fira Sans'")]).then(([shapes, places]) => {
       if (!node.isConnected) return;
       const cities = (places?.states || []).flatMap(uf => uf.cities).filter(city => Number.isFinite(city.lat) && Number.isFinite(city.lng) && city.lng < -34);
       let draw = null;

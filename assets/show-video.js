@@ -1,6 +1,6 @@
 /* The video of the shows: a stage where each show comes on with its own lights, and a festival poster with everyone seen. */
 const ShowVideo = (() => {
-  const { W, H, SERIF, SANS, write, soft, out, clip, number } = TripVideo;
+  const { W, H, BIG, SANS, write, soft, out, clip, number } = TripVideo;
   const LIGHTS = [['#ff6b35', '#ffc15e'], ['#2f9bff', '#8fe3ff'], ['#ff3f7f', '#ffa9c6'], ['#19c7a5', '#b5f5d8'], ['#ffd23f', '#ff8a1f'], ['#ff4d4d', '#ffb199']];
   function plan(journeys) {
     const list = journeys.filter(journey => journey.startDate && journey.artists.length).sort((a, b) => a.startDate.localeCompare(b.startDate)), times = new Map();
@@ -15,7 +15,7 @@ const ShowVideo = (() => {
     const words = text.split(' '); let best = null;
     for (let rows = 1; rows <= Math.min(3, words.length); rows++) {
       const cut = (left, count) => count === 1 ? [[left.join(' ')]] : left.slice(0, left.length - count + 1).flatMap((_, i) => cut(left.slice(i + 1), count - 1).map(rest => [left.slice(0, i + 1).join(' '), ...rest]));
-      cut(words, rows).forEach(lines => { pen.font = `400 100px ${SERIF}`; const size = Math.min(most, max / Math.max(...lines.map(line => pen.measureText(line).width)) * 100, 620 / rows); if (!best || size > best.size * 1.08) best = { lines, size }; });
+      cut(words, rows).forEach(lines => { pen.font = `700 100px ${BIG}`; const size = Math.min(most, max / Math.max(...lines.map(line => pen.measureText(line).width)) * 100, 620 / rows); if (!best || size > best.size * 1.08) best = { lines, size }; });
     }
     return best;
   }
@@ -37,12 +37,12 @@ const ShowVideo = (() => {
     return { close() {}, load: async () => true, loadOne: async () => true, draw(time) {
       pen.setTransform(1, 0, 0, 1, 0, 0);
       const beat = Math.max(0, 1 - (time * 2 % 1) * 2.6), step = steps.findLast(one => time >= one.start), ending = time - script.end;
-      if (!step) { const show = clip(time / .5) * (1 - clip((time - 2.2) / .4)); stage(time, LIGHTS[0], clip(time / 1.2), beat); pen.globalAlpha = show; write(pen, 'Meus shows', W / 2, 860, { size: 190, font: SERIF, align: 'center', shade: 0 }); write(pen, title || `${years[0]} a ${years.at(-1)}`, W / 2, 970, { size: 72, align: 'center', shade: 0 }); pen.globalAlpha = 1; people(beat); return; }
+      if (!step) { const show = clip(time / .5) * (1 - clip((time - 2.2) / .4)); stage(time, LIGHTS[0], clip(time / 1.2), beat); pen.globalAlpha = show; write(pen, 'Meus shows', W / 2, 860, { size: 190, font: BIG, align: 'center', shade: 0 }); write(pen, title || `${years[0]} a ${years.at(-1)}`, W / 2, 970, { size: 72, align: 'center', shade: 0 }); pen.globalAlpha = 1; people(beat); return; }
       if (ending < 0) {
         const { journey } = step, colours = LIGHTS[step.at % LIGHTS.length], age = time - step.start, enter = out(clip(age / .32)), leave = clip((step.start + step.time - time) / .16);
         stage(time, colours, 1, beat); pen.save(); pen.globalAlpha = Math.min(enter, leave); pen.translate(W / 2, 830); const grow = 1.16 - .16 * enter + beat * .012; pen.scale(grow, grow);
         const many = journey.artists.length > 1, words = many ? { lines: journey.artists.slice(0, 7), size: Math.min(150, 640 / Math.min(7, journey.artists.length)) } : split(pen, journey.artists[0], 940, 300), high = words.size * (many ? 1.02 : .94); pen.shadowColor = colours[0]; pen.shadowBlur = 46;
-        words.lines.forEach((text, i) => { const own = many ? out(clip((age - i * .1) / .28)) : 1; pen.globalAlpha = Math.min(enter, leave) * own; write(pen, text, 0, (i - (words.lines.length - 1) / 2) * high + words.size * .33, { size: words.size, font: SERIF, align: 'center', max: 940, shade: 0 }); });
+        words.lines.forEach((text, i) => { const own = many ? out(clip((age - i * .1) / .28)) : 1; pen.globalAlpha = Math.min(enter, leave) * own; write(pen, text, 0, (i - (words.lines.length - 1) / 2) * high + words.size * .33, { size: words.size, font: BIG, align: 'center', max: 940, shade: 0 }); });
         if (journey.artists.length > 7) write(pen, `e mais ${journey.artists.length - 7}`, 0, 4 * high + 20, { size: 44, align: 'center', shade: 0 }); pen.restore();
         pen.globalAlpha = Math.min(clip((age - .18) / .3), leave); const stop = TravelHubModel.stays(journey)[0], where = [stop?.city, formatDateRange(journey.startDate, journey.endDate)].filter(Boolean).join(', '), same = journey.artists.some(name => cityKey(name) === cityKey(journey.name));
         write(pen, same ? where : journey.name, W / 2, 1320, { size: 60, align: 'center', max: 940, shade: 0 }); if (!same) write(pen, where, W / 2, 1384, { size: 40, weight: 500, align: 'center', max: 940, shade: 0, colour: '#d9e6f0' });
@@ -53,9 +53,9 @@ const ShowVideo = (() => {
       // The poster: whoever was seen more often is on top and bigger.
       const sky = pen.createLinearGradient(0, 0, 0, H); [[0, '#0a2f4c'], [.45, '#0b5c91'], [.78, '#f37321'], [1, '#ffc15e']].forEach(([at, colour]) => sky.addColorStop(at, colour)); pen.fillStyle = sky; pen.fillRect(0, 0, W, H);
       pen.fillStyle = '#ffd98a'; pen.beginPath(); pen.arc(W / 2, H - 330 + (1 - soft(clip(ending / 1.1))) * 260, 330, 0, 7); pen.fill(); people(beat);
-      const poster = layout(); pen.globalAlpha = clip(ending / .35); write(pen, 'Meus shows', W / 2, 330, { size: 150, font: SERIF, align: 'center', shade: 0 }); write(pen, title || `${years[0]} a ${years.at(-1)}`, W / 2, 402, { size: 48, align: 'center', shade: 0, colour: '#ffd98a' });
-      poster.forEach(({ text, y, size }, i) => { pen.globalAlpha = clip((ending - .4 - i * .12) / .3); write(pen, text, W / 2, y, { size, font: size > 64 ? SERIF : SANS, align: 'center', shade: 0 }); });
-      pen.globalAlpha = clip((ending - .8 - poster.length * .12) / .4); [[list.length, list.length === 1 ? 'show' : 'shows'], [artists.length, artists.length === 1 ? 'artista' : 'artistas'], [script.cities, script.cities === 1 ? 'cidade' : 'cidades']].forEach(([value, word], i) => { const x = W / 2 + (i - 1) * 290; write(pen, number(value), x, 1424, { size: 104, font: SERIF, align: 'center', shade: 0, colour: '#0a2f4c' }); write(pen, word, x, 1476, { size: 38, align: 'center', shade: 0, colour: '#0a2f4c' }); }); pen.globalAlpha = 1;
+      const poster = layout(); pen.globalAlpha = clip(ending / .35); write(pen, 'Meus shows', W / 2, 330, { size: 150, font: BIG, align: 'center', shade: 0 }); write(pen, title || `${years[0]} a ${years.at(-1)}`, W / 2, 402, { size: 48, align: 'center', shade: 0, colour: '#ffd98a' });
+      poster.forEach(({ text, y, size }, i) => { pen.globalAlpha = clip((ending - .4 - i * .12) / .3); write(pen, text, W / 2, y, { size, font: size > 64 ? BIG : SANS, align: 'center', shade: 0 }); });
+      pen.globalAlpha = clip((ending - .8 - poster.length * .12) / .4); [[list.length, list.length === 1 ? 'show' : 'shows'], [artists.length, artists.length === 1 ? 'artista' : 'artistas'], [script.cities, script.cities === 1 ? 'cidade' : 'cidades']].forEach(([value, word], i) => { const x = W / 2 + (i - 1) * 290; write(pen, number(value), x, 1424, { size: 104, font: BIG, align: 'center', shade: 0, colour: '#0a2f4c' }); write(pen, word, x, 1476, { size: 38, align: 'center', shade: 0, colour: '#0a2f4c' }); }); pen.globalAlpha = 1;
     } };
     /* Rows of names, each as big as it can be, until the poster is full. */
     function layout() {
@@ -63,7 +63,7 @@ const ShowVideo = (() => {
       for (let scale = 1.45; scale > .3; scale -= .05) {
         const rows = []; let row = [], size = 0, y = 440;
         const sizeOf = artist => (artist.count >= 3 ? 124 : artist.count === 2 ? 92 : 58) * scale, close = () => { if (row.length) { y += size * 1.16; rows.push({ text: row.join('  •  '), y, size }); row = []; } };
-        artists.forEach(artist => { const own = sizeOf(artist); pen.font = `${own > 64 ? 400 : 700} ${own}px ${own > 64 ? SERIF : SANS}`; if (own !== size || pen.measureText([...row, artist.name].join('  •  ')).width > 950) close(); size = own; row.push(artist.name); }); close();
+        artists.forEach(artist => { const own = sizeOf(artist); pen.font = `700 ${own}px ${own > 64 ? BIG : SANS}`; if (own !== size || pen.measureText([...row, artist.name].join('  •  ')).width > 950) close(); size = own; row.push(artist.name); }); close();
         if (y < 1205) { const rest = Math.min(120, (1205 - y) / 2); return layout.done = rows.map(one => ({ ...one, y: one.y + rest })); }
         layout.done = null;
       }

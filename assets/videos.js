@@ -1,7 +1,7 @@
 /* The window that makes the videos. The browser draws each frame and compresses it on the device itself: nothing is sent and
    nothing is paid. It does not depend on time: a slow device takes longer, and the video comes out just as smooth. */
 const Videos = (() => {
-  const ALL = 'todos os anos', { W, H, SERIF, SANS } = TripVideo;
+  const ALL = 'todos os anos', { W, H, BIG, SANS } = TripVideo;
   let dialog = null, kind = 'trips', year = '', job = 0, result = null, reel = null, outlines = [];
   const find = selector => dialog.querySelector(selector), clock = seconds => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`;
   const ofKind = () => Journeys.records().filter(journey => journey.startDate && journey.status !== 'cancelada' && !journey.unlisted && (kind === 'shows' ? journey.artists.length : Ways.stopsOf(journey).length));
@@ -92,7 +92,7 @@ const Videos = (() => {
       if (!dialog) build();
       kind = which; year = of; if (year && !yearsOf().includes(year)) year = '';
       draw('', '<p class="empty">Carregando…</p>'); dialog.showModal(); const mine = ++job;
-      [outlines] = await Promise.all([Cover.load(), Ways.findHome(), document.fonts?.load(`400 60px ${SERIF}`), document.fonts?.load(`700 40px ${SANS}`), document.fonts?.load(`500 40px ${SANS}`)]);
+      [outlines] = await Promise.all([Cover.load(), Ways.findHome(), document.fonts?.load(`700 60px ${BIG}`), document.fonts?.load(`700 40px ${SANS}`), document.fonts?.load(`500 40px ${SANS}`)]);
       if (mine === job && dialog.open) settle();
     }
   };

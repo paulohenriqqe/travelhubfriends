@@ -17,6 +17,9 @@ const Streets = (() => {
   return { link, route };
 })();
 
+/* The picture of a kind, in its own colour: the same in the plan, in the bookings and in the costs. */
+const kindTile = kind => tile(icon((CATEGORIES[kind] || CATEGORIES.passeio)[1]), `is-${CATEGORIES[kind] ? kind : 'passeio'}`);
+
 const Plan = (() => {
   const ITEM = 'id, trip_id, title, category, item_date, item_time, end_date, end_time, city, address, lat, lng, estimated_cost, currency, booked, is_shared, paid_by, paid_to, paid_rate, shares, share_how, url, notes, created_by, created_at';
   /* The payments between two people are apart: they are not of a day, nor a cost of the trip. */
@@ -135,7 +138,7 @@ const Plan = (() => {
   }
   /* A line says one thing: what it is, the hour, and what is still to do. The rest opens with a tap. */
   function line(journey, { item, ends }, dated = true) {
-    const at = hour(ends ? item.end_time : item.item_time), picture = tile(icon(ends && sleeps(item) ? 'log-out' : (CATEGORIES[item.category] || CATEGORIES.passeio)[1])), time = dated ? `<span class="at">${at}</span>` : '';
+    const at = hour(ends ? item.end_time : item.item_time), picture = ends ? tile(icon(sleeps(item) ? 'log-out' : CATEGORIES[item.category][1])) : kindTile(item.category), time = dated ? `<span class="at">${at}</span>` : '';
     if (!ends && editing?.item?.id === item.id && editing.place !== 'custos') return `<li class="open">${slot}</li>`;
     if (ends) return `<li class="ends">${act('item', item.id, `${time}${picture}<span class="row-text"><strong>${sleeps(item) ? 'Saída de ' : ''}${esc(item.title)}</strong>${sleeps(item) ? '' : '<small>Chegada</small>'}</span>`, 'row')}</li>`;
     const place = [item.address, item.address && M.key(item.address).includes(M.key(item.city)) ? '' : item.city].filter(Boolean).join(', '), cost = Money.of(item), first = detailOf(item) || (item.address ? place : ''), about = [stateOf(journey, item), first && esc(first)].filter(Boolean).join(', ') || esc(item.notes);
@@ -149,7 +152,7 @@ const Plan = (() => {
     const spent = entries.filter(entry => !entry.ends).reduce((sum, entry) => sum + Money.of(entry.item), 0), same = days.filter(one => one.stay?.id === day.stay?.id && !one.out), several = blocks(days.filter(one => !one.out)).length > 1;
     const where = day.out ? 'Fora das datas da viagem' : day.cities.length > 1 ? day.cities.join(', depois ') : day.stay ? `${day.stay.city}${same.length > 1 ? `, dia ${same.indexOf(day) + 1} de ${same.length}` : ''}` : several ? dayList(list, day.date).some(({ item }) => moves(item)) ? 'Dia de viagem' : 'Sem cidade definida' : '';
     const bed = list.find(item => sleeps(item) && item.item_date && item.item_date < date && date < (item.end_date || ''));
-    return `<header class="day-head"><div><h3>${date === now().day ? 'Hoje, ' : ''}${date === now().day ? title(date).toLowerCase() : title(date)}</h3>${where ? `<p>${esc(where)}</p>` : ''}</div>${spent ? `<b aria-label="Custos do dia">${Money.brief(spent)}</b>` : ''}</header>
+    return `<header class="day-head"><div><h3>${date === now().day ? 'Hoje, ' : ''}${date === now().day ? title(date).toLowerCase() : title(date)}</h3>${where ? `<p>${esc(where)}</p>` : ''}</div>${spent && entries.filter(entry => !entry.ends && Money.of(entry.item)).length > 1 ? `<b aria-label="Custos do dia">${Money.brief(spent)}</b>` : ''}</header>
       <ol class="agenda" data-day="${date}">${entries.map(entry => line(journey, entry)).join('')}${missing.map(gap => `<li${editing?.want === wantId(gap) ? ' class="open"' : ''}>${want(gap, true)}</li>`).join('')}${bed && editing?.item?.id !== bed.id ? `<li class="bed">${act('item', bed.id, `<span class="at"></span>${tile(icon('bed-double'))}<span class="row-text"><strong>${esc(bed.title)}</strong><small>Noite ${nights(bed.item_date, date) + 1} de ${nightsOf(bed)}</small></span>`, 'row')}</li>` : ''}</ol>
       ${bed && editing?.item?.id === bed.id && editing.place !== 'custos' ? slot : ''}`;
   }
@@ -184,45 +187,62 @@ const Plan = (() => {
   function needsMarkup(journey) {
     const now = status(journey);
     if (!now?.all) return '';
-    const idea = item => act('item', item.id, `${tile(icon(CATEGORIES[item.category][1]))}<span class="row-text">${esc(item.title)}</span><span class="row-side">${dayMonth(item.item_date)}</span>`, 'row');
+    const idea = item => act('item', item.id, `${kindTile(item.category)}<span class="row-text">${esc(item.title)}</span><span class="row-side">${dayMonth(item.item_date)}</span>`, 'row');
     const order = [...now.missing.map(gap => ({ date: gap.date, last: Boolean(gap.nights), text: want(gap) })), ...now.ideas.map(item => ({ date: item.item_date, last: sleeps(item), text: idea(item) }))].sort((a, b) => a.date.localeCompare(b.date) || a.last - b.last).map(one => one.text);
-    return `<section class="part">${heading('ticket-check', 'Reservas', `<span class="note">${now.done} de ${now.all} ${now.all === 1 ? 'feita' : 'feitas'}</span>`)}<div class="ready-bar" role="img" aria-label="${now.done} de ${now.all} prontas"><span style="width:${now.done / now.all * 100}%"></span></div>
+    return `<section class="part">${heading('Reservas', `<span class="note">${now.done} de ${now.all} ${now.all === 1 ? 'feita' : 'feitas'}</span>`)}<div class="ready-bar" role="img" aria-label="${now.done} de ${now.all} prontas"><span style="width:${now.done / now.all * 100}%"></span></div>
       ${order.length ? `<div class="rows needs">${order.slice(0, 3).join('')}</div>${order.length > 3 ? `<details class="needs-more"><summary>Ver mais ${order.length - 3}${icon('chevron-down')}</summary><div class="rows needs">${order.slice(3).join('')}</div></details>` : ''}` : '<p class="empty">Tudo pronto.</p>'}</section>`;
   }
 
   /* ---- The costs: what was spent, and who owes whom ---- */
-  /* The kinds that are open in the list, and the side that the phone shows. */
-  const unfolded = new Set(); let side = 'gastos';
+  /* The kinds that are open in the list, the side that the phone shows, whose expenses are in the list and whose account is open. */
+  const unfolded = new Set(); let side = 'gastos', only = '', whose = '';
+  /* Each person has a colour here, by the order in the moment. */
+  const TONES = ['blue-2', 'action', 'violet', 'teal', 'rose', 'ochre', 'leaf', 'slate'];
+  const mark = (id, everyone) => {
+    if (!id) return '<span class="who none"></span>';
+    if (id === Split.EACH) return `<span class="who" style="--tone:var(--slate)">${icon('users')}</span>`;
+    const i = everyone.findIndex(person => Split.is(person, id));
+    return `<span class="who" style="--tone:var(--${i < 0 ? 'slate' : TONES[i % TONES.length]})">${i < 0 ? '?' : Social.initials(everyone[i].name)}</span>`;
+  };
   function costsMarkup(journey) {
     const list = items.get(journey.id);
     if (!list) return '<p class="empty">Carregando…</p>';
     const everyone = Social.participants(journey), done = settled.get(journey.id) || [], sum = Split.sums(list, everyone, item => sharers(journey, item, everyone), done), several = everyone.length > 1, me = sum.people.find(mine);
-    const paid = list.filter(item => Number(item.estimated_cost) || item.category === 'custo').sort((a, b) => Money.of(b) - Money.of(a)), told = list.some(item => item.paid_by) || done.length, inShown = cents => Money.show(Money.turn(cents, 'BRL')), name = person => esc(called(person, everyone));
-    const cost = item => { const who = several ? sharers(journey, item, everyone) : [], few = who.length && who.length < everyone.length ? who.length > 2 ? `para ${who.length}` : `${who.length === 1 ? 'só ' : 'para '}${andList(who.map(one => called(one, everyone)))}` : '';
-      return editing?.place === 'custos' && editing.item?.id === item.id ? slot : act('cost', item.id, `<span class="row-text">${esc(item.title)}<small class="one-line">${esc([item.item_date && dayMonth(item.item_date), several && (payerOf(item, everyone) || 'a pagar'), few].filter(Boolean).join(', '))}</small></span><span class="row-side">${Money.brief(Money.of(item))}</span>`, 'row'); };
-    // One line for each kind, the biggest first; its items are inside.
-    const kinds = Object.keys(CATEGORIES).map(kind => ({ kind, own: paid.filter(item => (CATEGORIES[item.category] ? item.category : 'custo') === kind) })).filter(({ own }) => own.length).map(one => ({ ...one, sum: one.own.reduce((sum, item) => sum + Money.of(item), 0) })).sort((a, b) => b.sum - a.sum);
-    const group = ({ kind, own, sum }) => `<details class="cost-kind" data-kind="${kind}"${kinds.length === 1 || unfolded.has(kind) ? ' open' : ''}><summary class="row">${tile(icon(CATEGORIES[kind][1]))}<span class="row-text">${{ restaurante: 'Comida', transporte: 'Trajeto', custo: 'Outros' }[kind] || CATEGORIES[kind][0]}</span><span class="row-side">${Money.brief(sum)}</span>${icon('chevron-down')}</summary>${own.map(cost).join('')}</details>`;
-    const left = sum.total - sum.done, spent = `<section class="part spent">
-      <div class="cost-sums">${several && me ? `<p><small>Meus gastos</small><b>${Money.show(me.share)}</b></p>` : ''}<p><small>${several ? 'Total do grupo' : 'Total'}</small><b>${Money.show(sum.total)}</b></p></div>
-      ${several && told && left > 0 ? `<p class="empty">${Money.show(left)} ainda a pagar.</p>` : ''}
-      ${adder('custos', 'Adicionar um gasto')}${paid.length ? `<div class="rows costs-list">${kinds.map(group).join('')}</div>` : ''}${ratesText(paid)}</section>`;
-    const tabs = several ? `<nav class="segmented cost-tabs" aria-label="Partes dos custos">${[['gastos', 'Gastos'], ['saldos', 'Saldos']].map(([key, text]) => `<button type="button" data-plan="side" data-id="${key}"${side === key ? ' class="active" aria-current="true"' : ''}>${text}</button>`).join('')}</nav>` : '';
-    const top = `<header class="cost-top">${tabs}<div class="cost-coin">${Money.picker(Money.shown, 'data-shown aria-label="Mostrar os valores em"')}</div></header>`;
-    if (!several) return top + spent;
-    const balance = one => { const even = Math.abs(one.balance) < Split.SMALL;
-      return `<div class="row">${Social.face(one.name, one.user)}<span class="row-text"><strong>${name(one)}${mine(one) ? ' (eu)' : ''}</strong><small>${told ? `pagou ${inWhole(one.paid)} de ${inWhole(one.share)}` : `parte de ${inWhole(one.share)}`}</small></span><span class="row-side${even ? '' : one.balance > 0 ? ' gets' : ' owes'}">${even ? 'em dia' : `${one.balance > 0 ? '+' : '−'} ${inShown(Math.abs(one.balance))}`}</span></div>`; };
-    const transfer = ({ from, to, cents }) => { const id = `${Split.ref(from)}|${Split.ref(to)}|${cents}`; return editing?.want === id ? slot : `<div class="plan-item"><p class="row"><span class="row-text"><span><strong>${name(from)}</strong> deve para <strong>${name(to)}</strong></span><b class="owes">${inShown(cents)}</b></span></p>${act('settle', id, 'Já pagou')}</div>`; };
+    const costs = list.filter(item => Number(item.estimated_cost) || item.category === 'custo').sort((a, b) => Money.of(b) - Money.of(a)), kindOf = item => CATEGORIES[item.category] ? item.category : 'custo', told = list.some(item => item.paid_by) || done.length > 0;
+    const inShown = cents => Money.show(Money.turn(cents, 'BRL')), name = person => esc(called(person, everyone)), byKind = own => Object.keys(CATEGORIES).map(kind => ({ kind, own: own.filter(item => kindOf(item) === kind) })).filter(({ own }) => own.length).map(one => ({ ...one, sum: one.own.reduce((sum, item) => sum + Money.of(item), 0) })).sort((a, b) => b.sum - a.sum);
+    // One choice in the list says which expenses are seen. A choice that no longer has any goes back to all.
+    const views = [['', 'Todos os gastos'], ['falta', 'A pagar'], ...everyone.map(person => [Split.ref(person), `Pagos por ${called(person, everyone)}`]), [Split.EACH, 'Cada um pagou o seu']], fits = (item, view) => !view || (view === 'falta' ? !item.paid_by : view === Split.EACH ? item.paid_by === view : Split.is(everyone.find(person => Split.ref(person) === view) || {}, item.paid_by)), open = views.filter(([view]) => !view || costs.some(item => fits(item, view)));
+    const view = open.some(([key]) => key === only) ? only : '', seen = costs.filter(item => fits(item, view)), kinds = byKind(seen);
+    const cost = item => { const who = several ? sharers(journey, item, everyone) : [], few = who.length && who.length < everyone.length ? who.length > 2 ? `para ${who.length}` : `${who.length === 1 ? 'só ' : 'para '}${andList(who.map(one => called(one, everyone)))}` : '', payer = payerOf(item, everyone) || 'a pagar';
+      return editing?.place === 'custos' && editing.item?.id === item.id ? slot : act('cost', item.id, `${several ? mark(item.paid_by, everyone) : ''}<span class="row-text">${esc(item.title)}${several ? `<span class="sr-only">, ${esc(payer)}</span>` : ''}<small class="one-line">${esc([item.item_date && dayMonth(item.item_date), few].filter(Boolean).join(', '))}</small></span><span class="row-side">${Money.brief(Money.of(item))}</span>`, 'row', several ? ` title="${esc(payer[0].toUpperCase() + payer.slice(1))}"` : ''); };
+    const group = ({ kind, own, sum }) => `<details class="cost-kind" data-kind="${kind}"${kinds.length === 1 || view || unfolded.has(kind) ? ' open' : ''}><summary class="row">${kindTile(kind)}<span class="row-text">${GROUPS[kind] || CATEGORIES[kind][0]}</span><span class="row-side">${Money.brief(sum)}</span>${icon('chevron-down')}</summary>${own.map(cost).join('')}</details>`;
+    const whole = byKind(costs), bar = whole.length > 1 ? `<div class="cost-bar" aria-hidden="true">${whole.map(({ kind, sum }) => `<i class="is-${kind}" style="flex-grow:${sum}" title="${GROUPS[kind] || CATEGORIES[kind][0]}, ${Money.brief(sum)}"></i>`).join('')}</div>` : '';
+    const filter = several && open.length > 2 ? `<select class="control cost-view" data-spent aria-label="Quais gastos">${open.map(([key, text]) => `<option value="${key}"${key === view ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select>` : '';
+    const spent = `<section class="part spent">
+      <header class="cost-sums"><p><small>${several ? 'Total do grupo' : 'Total'}</small><b>${inWhole(sum.total)}</b></p>${several && me ? `<p><small>Minha parte</small><b>${inWhole(me.share)}</b></p>` : ''}${Money.picker(Money.shown, 'data-shown aria-label="Mostrar os valores em"')}</header>${bar}
+      <div class="cost-tools">${adder('custos', 'Novo gasto')}${filter}</div>${seen.length ? `<div class="rows costs-list">${kinds.map(group).join('')}</div>${several && told ? '<p class="key"><span><i class="who" style="--tone:var(--navy)"></i>quem pagou</span><span><i class="who none"></i>a pagar</span></p>' : ''}` : ''}${ratesText(costs)}</section>`;
+    if (!several) return spent;
+    /* One person at a time: how it stands, what was paid beside the own part, and with whom to settle. */
+    const person = sum.people.find(one => Split.ref(one) === whose) || me || sum.people[0], even = Math.abs(person.balance) < Split.SMALL, self = mine(person), most = Math.max(person.paid, person.share, 1), moves = Split.transfers(sum.people);
+    const move = ({ from, to, cents }) => { const id = `${Split.ref(from)}|${Split.ref(to)}|${cents}`, pays = from === person, other = pays ? to : from; return editing?.want === id ? slot : `<div class="plan-item"><p class="row">${mark(Split.ref(other), everyone)}<span class="row-text"><span>${pays ? 'para' : 'de'} <strong>${name(other)}</strong></span></span><b class="row-side">${inShown(cents)}</b></p>${act('settle', id, pays ? self ? 'Já paguei' : 'Já pagou' : self ? 'Já recebi' : 'Já recebeu')}</div>`; };
+    const measure = (label, cents, kind) => `<p class="${kind}"><span>${label}</span><i style="width:${Math.round(cents / most * 100)}%"></i><b>${inWhole(cents)}</b></p>`;
+    const measures = `<div class="measures">${told ? measure('Pagou', person.paid, 'paid') : ''}${measure('Parte', person.share, 'share')}</div>`;
     const known = id => name(sum.people.find(one => Split.is(one, id)) || { name: 'Quem saiu' });
     const past = item => `<div class="plan-item"><p class="row"><span class="row-text">${known(item.paid_by)} pagou ${Money.brief(Money.cents(item.estimated_cost), item.currency || 'BRL')} para ${known(item.paid_to)}<small>${formatDateShort(item.created_at.slice(0, 10))}</small></span></p>${act('delete', item.id, icon('trash'), 'icon-button', ' aria-label="Apagar este pagamento" title="Apagar este pagamento"')}</div>`;
-    const moves = Split.transfers(sum.people);
-    return `${top}<div class="cost-sides" data-side="${side}">${spent}<section class="part balances">
-      <div class="rows costs-people">${sum.people.filter(one => !one.gone || Math.abs(one.balance) >= Split.SMALL).map(balance).join('')}</div>
-      ${moves.length ? `<div class="rows debts">${moves.map(transfer).join('')}</div>` : `<p class="empty">${told ? 'Ninguém deve nada.' : 'Diga quem pagou cada gasto e as dívidas aparecem aqui.'}</p>`}
+    const state = one => Math.abs(one.balance) < Split.SMALL ? '<span class="row-side">em dia</span>' : `<span class="row-side ${one.balance > 0 ? 'gets' : 'owes'}">${one.balance > 0 ? 'recebe' : 'deve'} ${inShown(Math.abs(one.balance))}</span>`;
+    const fold = (text, rows) => `<details class="needs-more"><summary>${text}${icon('chevron-down')}</summary><div class="rows">${rows}</div></details>`;
+    const settle = `<section class="part balances">
+      <label class="who-pick">${mark(Split.ref(person), everyone)}<select class="control" data-whose aria-label="Conta de quem">${sum.people.filter(one => !one.gone || Math.abs(one.balance) >= Split.SMALL).map(one => `<option value="${Split.ref(one)}"${one === person ? ' selected' : ''}>${name(one)}${mine(one) ? ' (eu)' : ''}</option>`).join('')}</select></label>
+      ${told ? `<p class="verdict${even ? '' : person.balance > 0 ? ' gets' : ' owes'}">${even ? 'Em dia' : `${person.balance > 0 ? 'Tem a receber' : 'Deve'} <b>${inShown(Math.abs(person.balance))}</b>`}</p>${measures}
+      <div class="rows debts">${moves.filter(({ from, to }) => from === person || to === person).map(move).join('')}</div>` : `${measures}<p class="empty">Diga quem pagou cada gasto e o acerto aparece aqui.</p>`}
       ${sum.lost ? `<p class="empty">${Money.show(sum.lost)} são de quem já saiu.</p>` : ''}
-      ${editing?.want === 'pay' ? slot : act('settle', 'pay', `${icon('plus')}Registrar um pagamento entre vocês`, 'plan-add')}
-      ${done.length ? `<details class="needs-more"><summary>${plural(done.length, 'pagamento feito', 'pagamentos feitos')}${icon('chevron-down')}</summary><div class="rows">${done.map(past).join('')}</div></details>` : ''}</section></div>`;
+      ${editing?.want && editing.place === 'custos' && !moves.some(({ from, to }) => (from === person || to === person) && editing.want.startsWith(`${Split.ref(from)}|${Split.ref(to)}|`)) ? slot : act('settle', 'pay', `${icon('plus')}Registrar um pagamento`)}
+      ${moves.length && everyone.length > 2 ? fold('Todo o grupo', sum.people.filter(one => !one.gone || Math.abs(one.balance) >= Split.SMALL).map(one => `<div class="row">${mark(Split.ref(one), everyone)}<span class="row-text">${name(one)}</span>${state(one)}</div>`).join('')) : ''}
+      ${done.length ? fold(plural(done.length, 'pagamento feito', 'pagamentos feitos'), done.map(past).join('')) : ''}</section>`;
+    const badge = !told || !me || Math.abs(me.balance) < Split.SMALL ? '' : `<b class="${me.balance > 0 ? 'gets' : 'owes'}">${me.balance > 0 ? '+' : '−'} ${inWhole(Money.turn(Math.abs(me.balance), 'BRL'))}</b>`;
+    return `<nav class="segmented cost-tabs" aria-label="Partes dos custos">${[['gastos', 'Gastos'], ['acerto', `Acerto${badge}`]].map(([key, text]) => `<button type="button" data-plan="side" data-id="${key}"${side === key ? ' class="active" aria-current="true"' : ''}>${text}</button>`).join('')}</nav><div class="cost-sides" data-side="${side}">${spent}${settle}</div>`;
   }
+  const GROUPS = { restaurante: 'Comida', transporte: 'Trajeto', custo: 'Outros' };
   const inWhole = cents => Money.brief(Math.round(cents / 100) * 100);
   /* The rates of the currencies that are in the list. A currency of small value is told by the thousand. */
   function ratesText(paid) {
@@ -343,11 +363,11 @@ const Plan = (() => {
       <div class="pair when" id="plan-end">${dayField('end_date', from.end_date || '')}${field('Hora', 'end_time', 'type="time"', hour(from.end_time))}</div>
       <label class="check-line" id="plan-booked"><input type="checkbox" name="booked" value="1"${item?.booked ? ' checked' : ''}><span class="knob" aria-hidden="true"></span><span class="row-text">Já está reservado</span></label>`;
     const options = (list, chosen) => list.map(([value, text]) => `<option value="${value}"${value === chosen ? ' selected' : ''}>${esc(text)}</option>`).join(''), how = item?.share_how || '';
-    const payers = several ? `<label class="field"><span class="label">Pago por</span><select class="control" name="paid_by">${options([...names, [Split.EACH, 'Cada um pagou o seu'], ['', 'Ninguém ainda']], payer)}</select></label>` : '';
+    const payers = several ? `<label class="field"><span class="label">Pago por</span><span class="who-pick">${mark(payer, everyone)}<select class="control" name="paid_by">${options([...names, [Split.EACH, 'Cada um pagou o seu'], ['', 'Ninguém ainda']], payer)}</select></span></label>` : '';
     const spent = `<div class="field"><label class="label" for="plan-cost">Valor</label><div class="money">${Money.picker(item?.currency || Cache.read('spend') || 'BRL', 'name="currency" aria-label="Moeda"')}<input class="form-input" id="plan-cost" name="cost" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${item && Number(item.estimated_cost) ? Money.plain(Money.cents(item.estimated_cost)) : ''}"></div><p class="empty" id="money-note" role="status"></p></div>
       ${quick ? `<div class="pair${several ? '' : ' alone'}">${payers}${day}</div>` : payers}
-      ${several ? `<fieldset class="field split"><legend class="label">Dividir</legend><select class="control" name="share_how" aria-label="Como dividir">${options([['', 'Por igual'], ['partes', 'Por partes'], ['valores', 'Por valor']], how)}</select>
-        ${everyone.map((person, i) => `<div class="split-row"><label><input type="checkbox" name="share" value="${names[i][0]}"><span>${esc(names[i][1])}</span></label><input class="form-input" data-weight="${i}" inputmode="decimal" autocomplete="off" aria-label="Quanto de ${esc(names[i][1])}"><output></output></div>`).join('')}<p class="empty" id="share-note" role="status"></p></fieldset>` : ''}`;
+      ${several ? `<fieldset class="field split"><label class="label" for="plan-share">Dividir</label><select class="control" id="plan-share" name="share_how">${options([['todos', 'Entre todos, por igual'], ['', 'Só entre algumas pessoas'], ['partes', 'Por partes'], ['valores', 'Por valor']], how || (shareTouched ? '' : 'todos'))}</select>
+        ${everyone.map((person, i) => `<div class="split-row"><label><input type="checkbox" name="share" value="${names[i][0]}">${mark(names[i][0], everyone)}<span>${esc(names[i][1])}</span></label><input class="form-input" data-weight="${i}" inputmode="decimal" autocomplete="off" aria-label="Quanto de ${esc(names[i][1])}"><output></output></div>`).join('')}<p class="empty" id="share-note" role="status"></p></fieldset>` : ''}`;
     const where = `<div class="pair">${field('Endereço ou lugar', 'address', 'maxlength="200" autocomplete="off"', from.address)}${field('Cidade', 'city', 'maxlength="120" autocomplete="off" list="plan-cities"', from.city ?? (cityOf(from.item_date) || (stays.length === 1 ? stays[0].city : '')))}<datalist id="plan-cities">${[...new Set(stays.map(stop => stop.city))].map(city => `<option value="${esc(city)}">`).join('')}</datalist></div>
         ${field('Link', 'url', 'inputmode="url" maxlength="500" autocomplete="off" autocapitalize="none" placeholder="https://"', item?.url)}
         <label class="field"><span class="label">Anotações</span><textarea class="control" name="notes" rows="2" maxlength="1000">${esc(item?.notes)}</textarea></label>`;
@@ -371,7 +391,7 @@ const Plan = (() => {
       if (endDate && endDate < values.item_date) return values.category === 'hospedagem' ? 'A saída vem depois da entrada.' : 'A chegada vem depois da saída.';
       if (cost === null) return 'Confira o valor. Exemplo: 1.250,50';
       if (url && !/^https?:\/\/\S+$/i.test(url)) return 'O link precisa começar com https://';
-      const spot = { city: values.city.trim(), item_date: values.item_date }, all = sharers(journey, spot, everyone).map(Split.ref), who = several ? new FormData(node).getAll('share') : [], payer = cost && values.paid_by || '', by = values.share_how || '';
+      const spot = { city: values.city.trim(), item_date: values.item_date }, all = sharers(journey, spot, everyone).map(Split.ref), who = several ? new FormData(node).getAll('share') : [], payer = cost && values.paid_by || '', by = values.share_how === 'todos' ? '' : values.share_how || '';
       if (cost && several && !who.length) return 'Escolha entre quem divide.';
       const parts = weights(); if (cost && several && by && parts.some(one => one === null)) return by === 'partes' ? 'Confira as partes. Exemplo: 1 ou 2' : 'Confira os valores de cada um.';
       if (cost && by === 'valores' && parts.reduce((sum, one) => sum + Money.cents(one), 0) !== Money.cents(cost)) return 'Os valores de cada um precisam somar o total.';
@@ -416,7 +436,7 @@ const Plan = (() => {
     }
     const boxes = [...node.querySelectorAll('[name="share"]')], fills = [...node.querySelectorAll('[data-weight]')], typed = new Set();
     /* How much each one counts: 1 for all, or what is written. Null when it is not a number. */
-    const weights = () => boxes.map((box, i) => !box.checked ? 0 : !fields.share_how.value ? 1 : Money.read(fills[i].value));
+    const weights = () => boxes.map((box, i) => !box.checked ? 0 : !['partes', 'valores'].includes(fields.share_how.value) ? 1 : Money.read(fills[i].value));
     /* Until somebody is chosen, who shares is who is in that city on that day. The amount of each one follows the value. */
     const note = () => {
       const value = Money.read(fields.cost.value), code = fields.currency.value;
@@ -430,7 +450,9 @@ const Plan = (() => {
       fills.forEach((fill, i) => { fill.disabled = !boxes[i].checked; if (!boxes[i].checked) { fill.value = ''; typed.delete(i); } else if (by === 'partes' && !fill.value && document.activeElement !== fill) fill.value = '1'; });
       const parts = weights().map(one => one || 0), dealt = parts.some(Boolean) ? Split.deal(cents, parts) : parts.map(() => 0), missing = cents - parts.reduce((sum, one) => sum + Money.cents(one), 0);
       node.querySelectorAll('.split-row output').forEach((out, i) => { out.textContent = value && boxes[i].checked && by !== 'valores' ? Money.brief(dealt[i], code) : ''; });
-      find('#share-note').textContent = by === 'valores' && value && missing ? `${missing > 0 ? 'Falta dividir' : 'Passou do total em'} ${Money.brief(Math.abs(missing), code)}.` : ''; };
+      // For everybody, one line says it; who is not in that city is left out, and then the names are said.
+      const those = boxes.map((box, i) => i).filter(i => boxes[i].checked), each = value && those.length ? `Fica ${Money.brief(dealt[those[0]], code)} para ${those.length === everyone.length ? 'cada um' : andList(those.map(i => called(everyone[i], everyone)))}.` : '';
+      find('#share-note').textContent = by === 'valores' && value && missing ? `${missing > 0 ? 'Falta dividir' : 'Passou do total em'} ${Money.brief(Math.abs(missing), code)}.` : by === 'todos' ? each : ''; find('#share-note').classList.toggle('wrong', by === 'valores'); };
     node.addEventListener('change', event => {
       const name = event.target.dataset.dayOf;
       if (name) { const other = event.target.value === 'other'; fields[name].hidden = !other; if (!other) fields[name].value = event.target.value; else if (!fields[name].value) fields[name].value = journey.startDate; }
@@ -439,7 +461,8 @@ const Plan = (() => {
       if (event.target.name === 'item_time') timeTouched = true;
       if (event.target.name === 'booked') bookTouched = true;
       // Who paid has it booked.
-      if (event.target.name === 'share_how') { shareTouched = shareTouched || Boolean(event.target.value); typed.clear(); fills.forEach(fill => { fill.value = ''; }); }
+      if (event.target.name === 'share_how') { shareTouched = event.target.value !== 'todos'; typed.clear(); fills.forEach(fill => { fill.value = ''; }); }
+      if (event.target.name === 'paid_by') find('.who-pick .who').outerHTML = mark(event.target.value, everyone), refreshIcons();
       if (event.target.name === 'paid_by' && fields.paid_by.value && !bookTouched) fields.booked.checked = true;
       follow(); note();
     });
@@ -529,7 +552,15 @@ const Plan = (() => {
     if (action === 'cost' && item) unfolded.add(CATEGORIES[item.category] ? item.category : 'custo');
     if (action === 'cost' && item) form(journey, { item, place: 'custos' });
   }
-  if (typeof document !== 'undefined') document.addEventListener('change', event => { if (!event.target.matches('[data-shown]')) return; if (!clean()) { event.target.value = Money.shown; event.target.closest('.coin').querySelector('b').textContent = Money.sign(Money.shown); return; } shut(); Money.shown = event.target.value; Cache.write('currency', Money.shown); draw(Journeys.current(), true); });
+  if (typeof document !== 'undefined') document.addEventListener('change', event => {
+    const { target } = event, kind = ['shown', 'spent', 'whose'].find(key => key in target.dataset);
+    if (!kind) return;
+    if (!clean()) { draw(Journeys.current(), true); return; }
+    shut();
+    if (kind === 'shown') { Money.shown = target.value; Cache.write('currency', Money.shown); } else if (kind === 'spent') only = target.value; else whose = target.value;
+    draw(Journeys.current(), true);
+    document.querySelector(`#trip-costs [data-${kind}]`)?.focus({ preventScroll: true });
+  });
   let running = false;
   if (typeof document !== 'undefined') document.addEventListener('click', async event => {
     const button = event.target.closest('[data-plan]');

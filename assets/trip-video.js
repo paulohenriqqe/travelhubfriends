@@ -1,7 +1,7 @@
 /* The video of the moments: a globe with satellite pictures, a lit line for each stretch, the vehicle that was used and the
    distance adding up. "plan" says what happens and when; "film" draws one instant of it. */
 const TripVideo = (() => {
-  const W = 1080, H = 1920, LIT = '#ff8a3d', SERIF = "'DM Serif Display', Georgia, serif", SANS = "'DM Sans', sans-serif";
+  const W = 1080, H = 1920, LIT = '#ff8a3d', BIG = "'Fira Sans', system-ui, sans-serif", SANS = "'Fira Sans', sans-serif";
   /* The two ends of a stretch, always in the same order: going and coming back are the same road. */
   const ends = ({ from, to }) => from.lat < to.lat || from.lat === to.lat && from.lng <= to.lng ? [from, to] : [to, from];
   /* ---- The plan ---- */
@@ -68,7 +68,7 @@ const TripVideo = (() => {
   /* ---- One instant ---- */
   const soft = t => t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2, out = t => 1 - (1 - t) ** 3, clip = t => Math.max(0, Math.min(1, t)), number = value => Math.round(value).toLocaleString('pt-BR');
   function write(pen, text, x, y, { size = 40, font = SANS, weight = 700, colour = '#fff', align = 'left', max = 0, shade = 14 } = {}) {
-    do pen.font = `${font === SERIF ? 400 : weight} ${size}px ${font}`; while (max && pen.measureText(text).width > max && (size -= 2) > 22);
+    do pen.font = `${font === BIG ? 700 : weight} ${size}px ${font}`; while (max && pen.measureText(text).width > max && (size -= 2) > 22);
     pen.textAlign = align; pen.textBaseline = 'alphabetic';
     if (shade) { pen.lineJoin = 'round'; pen.strokeStyle = 'rgba(4, 12, 22, .34)'; pen.lineWidth = shade; pen.strokeText(text, x, y); pen.lineWidth = shade / 2; pen.strokeText(text, x, y); }
     pen.fillStyle = colour; pen.fillText(text, x, y); return size;
@@ -168,10 +168,10 @@ const TripVideo = (() => {
       overlay(time, now || done.at(-1), pace, ending);
     };
     function overlay(time, step, pace, ending) {
-      if (time < 3.1) { const show = clip(time / .5) * (1 - clip((time - 2.2) / .6)); if (show > 0) { pen.globalAlpha = show; write(pen, title ? 'Meus momentos em' : 'Meus momentos', W / 2, 330, { size: title ? 60 : 110, font: title ? SANS : SERIF, align: 'center' }); const years = [...new Set(list.map(journey => journey.startDate.slice(0, 4)))]; write(pen, title || `${years[0]} a ${years.at(-1)}`, W / 2, title ? 560 : 440, { size: title ? 270 : 64, font: title ? SERIF : SANS, align: 'center', shade: 20 }); pen.globalAlpha = 1; } }
+      if (time < 3.1) { const show = clip(time / .5) * (1 - clip((time - 2.2) / .6)); if (show > 0) { pen.globalAlpha = show; write(pen, title ? 'Meus momentos em' : 'Meus momentos', W / 2, 330, { size: title ? 60 : 110, font: title ? SANS : BIG, align: 'center' }); const years = [...new Set(list.map(journey => journey.startDate.slice(0, 4)))]; write(pen, title || `${years[0]} a ${years.at(-1)}`, W / 2, title ? 560 : 440, { size: title ? 270 : 64, font: title ? BIG : SANS, align: 'center', shade: 20 }); pen.globalAlpha = 1; } }
       if (step && ending < .5 && time >= script.steps[0].start) {
         const show = clip((time - script.steps[0].start) / .4) * (1 - clip(ending / .4)), gone = step.before + step.km * (step.line && ending < 0 ? time >= step.start + step.time ? 1 : pace : 1); pen.globalAlpha = show;
-        write(pen, `${number(gone)} km`, W / 2, 268, { size: 104, font: SERIF, align: 'center' }); write(pen, title ? `percorridos em ${title}` : `percorridos até ${step.journey.startDate.slice(0, 4)}`, W / 2, 326, { size: 36, weight: 500, align: 'center', shade: 8 });
+        write(pen, `${number(gone)} km`, W / 2, 268, { size: 104, font: BIG, align: 'center' }); write(pen, title ? `percorridos em ${title}` : `percorridos até ${step.journey.startDate.slice(0, 4)}`, W / 2, 326, { size: 36, weight: 500, align: 'center', shade: 8 });
         // The card says the stretch while moving, and the moment on arrival.
         const stay = step.kind === 'stay', head = stay ? step.journey.name : `${step.from.city} até ${step.to.city}`, note = stay ? `${step.to.city}, ${formatDateRange(step.journey.startDate, step.journey.endDate)}` : `${Ways.BY[step.way]}, ${number(step.km)} km`, enter = out(clip((time - step.start) / .3)), size = 48; pen.font = `700 ${size}px ${SANS}`;
         const room = pen.measureText(head).width; pen.font = `500 34px ${SANS}`; const wide = Math.min(W - 120, Math.max(room, pen.measureText(note).width) + 226), left = (W - wide) / 2, top = 1500 + (1 - enter) * 24; pen.globalAlpha = show * (.35 + .65 * enter);
@@ -180,15 +180,15 @@ const TripVideo = (() => {
       }
       if (ending > .9) {
         const show = clip((ending - .9) / .6), count = out(clip((ending - 1.1) / 1.3)), turns = script.km / 40075; pen.globalAlpha = show; pen.fillStyle = 'rgba(3, 10, 20, .3)'; pen.fillRect(0, 0, W, H);
-        write(pen, title ? `Meu ${title}` : 'Meus momentos', W / 2, 300, { size: 128, font: SERIF, align: 'center' });
-        write(pen, `${number(script.km * count)} km`, W / 2, 1420, { size: 150, font: SERIF, colour: LIT, align: 'center' }); if (turns >= .1) write(pen, `${turns.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} ${turns < 1.95 ? 'volta' : 'voltas'} ao redor da Terra`, W / 2, 1482, { size: 40, weight: 500, align: 'center' });
+        write(pen, title ? `Meu ${title}` : 'Meus momentos', W / 2, 300, { size: 128, font: BIG, align: 'center' });
+        write(pen, `${number(script.km * count)} km`, W / 2, 1420, { size: 150, font: BIG, colour: LIT, align: 'center' }); if (turns >= .1) write(pen, `${turns.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} ${turns < 1.95 ? 'volta' : 'voltas'} ao redor da Terra`, W / 2, 1482, { size: 40, weight: 500, align: 'center' });
         const facts = [[list.length, list.length === 1 ? 'momento' : 'momentos'], [script.cities, script.cities === 1 ? 'cidade' : 'cidades'], script.countries > 1 ? [script.countries, 'países'] : [script.ufs, script.ufs === 1 ? 'UF' : 'UFs']];
-        facts.forEach(([value, word], i) => { const x = W / 2 + (i - 1) * 300; pen.globalAlpha = clip((ending - 1.7 - i * .15) / .4); write(pen, String(value), x, 1624, { size: 92, font: SERIF, align: 'center' }); write(pen, word, x, 1672, { size: 36, weight: 500, align: 'center', shade: 8 }); });
+        facts.forEach(([value, word], i) => { const x = W / 2 + (i - 1) * 300; pen.globalAlpha = clip((ending - 1.7 - i * .15) / .4); write(pen, String(value), x, 1624, { size: 92, font: BIG, align: 'center' }); write(pen, word, x, 1672, { size: 36, weight: 500, align: 'center', shade: 8 }); });
         const gap = 190; script.rides.forEach(([way, times], i) => { const x = W / 2 + (i - (script.rides.length - 1) / 2) * gap; pen.globalAlpha = clip((ending - 2.3 - i * .1) / .4); sign(pen, way, x - 30, 1762, 50, LIT); write(pen, `${times}×`, x + 6, 1778, { size: 42 }); }); pen.globalAlpha = 1;
       }
     }
     return { draw, settle: look, load: tell => globe.load(pieces, tell), loadOne: time => { const step = steps.findLast(one => time >= one.start); return globe.load([wide[0], step?.piece].filter(Boolean)); }, close: globe.close };
   }
-  return { W, H, SERIF, SANS, plan, film, roads, write, sign, soft, out, clip, number };
+  return { W, H, BIG, SANS, plan, film, roads, write, sign, soft, out, clip, number };
 })();
 if (typeof module !== 'undefined') module.exports = { TripVideo };
