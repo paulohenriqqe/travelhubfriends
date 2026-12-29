@@ -13,8 +13,4 @@ const GOOGLE_LOGIN = false;
 // Se um dia o repositório app_travelhub sair do ar, copie as pastas assets/data e assets/geo dele para cá e troque por 'assets/'.
 const SHARED = '../app_travelhub/assets/';
 
-// Mapa de ruas e busca de endereço do roteiro (OpenStreetMap). Regras de uso no README.
-const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const GEOCODER_URL = 'https://nominatim.openstreetmap.org/search';
-
-const APP_VERSION = '2026-12-28-amigos-29';
+const APP_VERSION = '2026-12-28-amigos-30';

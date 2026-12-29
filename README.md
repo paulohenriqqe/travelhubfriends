@@ -97,15 +97,6 @@ Usar o login do Google não pede faturamento. Se o Google pedir cartão em algum
 - **Sem cópia automática dos dados.** De vez em quando, use *Pessoas e conta > Baixar uma cópia dos momentos*.
 - Qualquer pessoa com o endereço pode criar conta (sem ver momento nenhum). Quando a turma toda estiver dentro, desligue "Allow new users to sign up" em Authentication.
 
-## Regras do mapa (leia antes de divulgar o app)
-
-O mapa e a busca de endereço usam servidores mantidos por doação para o OpenStreetMap.
-
-- **Busca (Nominatim):** no máximo **1 busca por segundo somando todas as pessoas do app**, proibido buscar a cada letra digitada e proibido buscar em massa. O app só busca quando alguém toca em "Achar no mapa" e guarda o resultado. Leia: https://operations.osmfoundation.org/policies/nominatim/
-- **Mapa:** o crédito "© OpenStreetMap" precisa continuar visível, e não vale baixar o mapa para uso sem internet. Leia: https://operations.osmfoundation.org/policies/tiles/
-
-Para um grupo de amigos está dentro das regras. Se o app crescer muito, troque os endereços no `config.js` e na linha `Content-Security-Policy` do `index.html`.
-
 ## Créditos
 
-Cidades: [Countries States Cities Database](https://github.com/dr5hn/countries-states-cities-database) (ODbL v1.0), municípios do IBGE e coordenadas de [kelvins/Municipios-Brasileiros](https://github.com/kelvins/Municipios-Brasileiros) (MIT). Mapa: [Leaflet](https://leafletjs.com) e © colaboradores do [OpenStreetMap](https://www.openstreetmap.org/copyright). Ícones: [Lucide](https://lucide.dev) (ISC).
+Cidades: [Countries States Cities Database](https://github.com/dr5hn/countries-states-cities-database) (ODbL v1.0), municípios do IBGE e coordenadas de [kelvins/Municipios-Brasileiros](https://github.com/kelvins/Municipios-Brasileiros) (MIT). Mapa: [Leaflet](https://leafletjs.com). Ícones: [Lucide](https://lucide.dev) (ISC).
