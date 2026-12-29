@@ -65,3 +65,14 @@ test('the days of a route run past a connection',()=>{
  assert.deepEqual(R.markFixedDates(route,'2026-08-30').map(stop=>stop.stopDateOverride),[false,false,false]);
  assert.deepEqual(R.distribute([{city:'A'},{city:'B',connection:true},{city:'C'}],'2026-01-01','2026-01-04').map(stop=>stop.destinationDays),[2,null,2]);
 });
+
+test('cities in another order keep their days and the days between them',()=>{
+ const R=require('../assets/journey-route.js'),s=(id,startDate,endDate,more={})=>({id,startDate,endDate,...more}),show=list=>list.map(x=>`${x.id} ${x.startDate.slice(5)} ${x.endDate.slice(5)}`);
+ const follow=[s('via','','',{connection:true}),s('paris','2027-06-15','2027-06-20'),s('nice','2027-06-21','2027-06-22'),s('roma','2027-06-23','2027-06-25')];
+ assert.deepEqual(show(R.reorder(follow,['via','nice','paris','roma'])),['via  ','nice 06-15 06-16','paris 06-17 06-22','roma 06-23 06-25']);
+ assert.deepEqual(show(R.reorder(follow,['paris','via','nice','roma'])),['paris 06-15 06-20','via  ','nice 06-21 06-22','roma 06-23 06-25']);
+ const shared=[s('a','2027-06-15','2027-06-19'),s('b','2027-06-19','2027-06-21'),s('c','2027-06-24','2027-06-24')];
+ assert.deepEqual(show(R.reorder(shared,['c','b','a'])),['c 06-15 06-15','b 06-15 06-17','a 06-20 06-24']);
+ assert.deepEqual(R.reorder(shared,['b','a','c']).length,3);assert.equal(R.reorder([s('a','2027-06-15','2027-06-19'),s('b','','')],['b','a'])[1].startDate,'2027-06-15');
+ assert.deepEqual(R.reorder(R.reorder(shared,['c','b','a']),['a','b','c']),shared);
+});
