@@ -5,6 +5,8 @@ global.Holidays=vm.runInThisContext(`${read('holidays.js')};Holidays`);
 global.plural=(n,one,many)=>`${n} ${n===1?one:many}`;
 const SP={lat:-23.5,lng:-46.6},paris={id:'p',city:'Paris',region:'IDF',country:'França',lat:48.8,lng:2.3,startDate:'2027-06-15',endDate:'2027-06-18'},nice={id:'n',city:'Nice',region:'PAC',country:'França',lat:43.7,lng:7.2,startDate:'2027-06-18',endDate:'2027-06-20'};
 let home=SP;let tickets=null;global.Ways={tickets:()=>tickets,homeAt:()=>home,home:()=>home,flat:(a,b)=>Math.hypot(a.lat-b.lat,a.lng-b.lng)*111};
+global.Money=require('../assets/money.js');
+global.Split=require('../assets/split.js');
 const {Plan,Streets}=require('../assets/plan.js'),euro={status:'planejada',startDate:'2027-06-15',endDate:'2027-06-20',locations:[paris,nice]};
 const it=(category,item_date,more={})=>({category,item_date,item_time:null,end_date:null,end_time:null,title:category,city:'',address:'',lat:null,lng:null,created_at:'1',...more});
 test('each day has its city, and the day of a change is of the next one',()=>{
