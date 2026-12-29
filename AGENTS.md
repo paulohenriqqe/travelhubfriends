@@ -46,9 +46,13 @@ The screens come from TravelHub (`app_travelhub`) and follow the same rules. Wha
 - An item is written in its own place, never in a window: `form` puts a `.plan-edit` where the item goes. While it is open nothing redraws the page (`Plan.busy`), and leaving it with something written asks first. "Jantar 20h" fills the hour and the kind (`understand`). An edit sends only the fields that changed.
 - The way there, between the cities and home is one road in Resumo (`Ways.road` inside `routeMarkup`), with the vehicle between two places. The dates are in the top of the moment.
 - A flight, a transport or a stay is "A reservar" until somebody turns on "Já está reservado" (`booked`): Reservas counts only what is booked.
-- Each cost keeps its currency (`currency`); `Money.of` converts it to the one on the screen (`Money.shown`) with the rates of the day from Frankfurter (free, no key), kept on the device.
+- Each cost keeps its currency, any one with a rate and a name (`Money.names`, `Money.picker` in `assets/money.js`); `Money.of` converts it to the one on the screen (`Money.shown`) with the rates of the day from Frankfurter (free, no key), kept on the device.
+- Custos works like Tricount and has two sides: **Gastos** (my part, the total, the list by kind) and **Saldos** (what each one has, who owes whom, the payments made). Each number is in one side only. The phone shows one side at a time, the computer both.
+- An expense says who paid (`paid_by`: '' nobody yet, `cada` each one paid the own part, or a person: the id in `people`, or of the account without a name) and who shares it (`shares`: `{id: weight}`; empty is everybody of that part of the trip, by the same). `share_how` says if the weights were written as `partes` or `valores`. `assets/split.js` does the sums in cents, without losing one, and finds the fewest payments.
+- A debt is kept in reais by the rate of the day of the payment (`paid_rate`): a new rate never changes an old debt. A payment between two people is an item of the category `acerto`, with `paid_to`: it is not a cost, nor in the plan, and joining the two names deletes it.
 - The plan is only written, with no map in it: hour, picture, words and cost, each in its column. Places open in Google Maps from the open item and from the foot of the day.
 - The top of a moment (name, places, tabs) is the same in its four parts: same sizes, same heights.
+- The screens of a moment are short: one line for each thing, one place for each number, and what is rare (cancel, secret, delete) inside Mais opções.
 
 ## Look
 - One stylesheet: `assets/app.css`. No inline styles, no second sheet, no new colour or text size without changing the rules here.

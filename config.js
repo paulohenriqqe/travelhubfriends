@@ -13,7 +13,7 @@ const GOOGLE_LOGIN = false;
 // Se um dia o repositório app_travelhub sair do ar, copie as pastas assets/data e assets/geo dele para cá e troque por 'assets/'.
 const SHARED = '../app_travelhub/assets/';
 
-// Cotação do dia (Banco Central Europeu, pela Frankfurter): grátis e sem chave.
-const RATES_URL = 'https://api.frankfurter.dev/v1/latest?base=EUR&symbols=BRL,USD';
+// Cotação do dia (dos bancos centrais, pela Frankfurter): grátis e sem chave.
+const RATES_URL = 'https://api.frankfurter.dev/v2/rates?base=eur';
 
-const APP_VERSION = '2026-12-29-amigos-32';
+const APP_VERSION = '2026-12-29-amigos-33';
