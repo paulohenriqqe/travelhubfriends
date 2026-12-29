@@ -78,12 +78,16 @@ const Ways = (() => {
     return { there: join(legs.slice(0, at(stays[0].id) + 1)), back: join(legs.slice(at(stays.at(-1).id) + 1)) };
   }
   const icons = legs => legs.map(leg => leg.way).filter((way, i, list) => way !== list[i - 1]).map(icon).join('');
-  /* On the page of the moment. */
-  function markup(journey) {
-    const own = Social.owns(journey), planned = journey.status === 'planejada';
-    if (!stopsOf(journey).length || journey.status === 'cancelada' || (!said(journey) && !own)) return '';
-    const legs = said(journey) ? chain(journey, home(), { ways: journey.ways }) : [], boss = own ? '' : journey.share?.members.find(member => member.role === 'dono')?.name || '', line = (title, list) => list.length ? `<div class="way-line"><small>${title}</small><p><b>${escapeHtml(list[0].from.city)}</b>${list.map(leg => `<span><i data-tip="${KINDS[leg.way]}">${icon(leg.way)}<span class="sr-only">${BY[leg.way]} até</span></i><b>${escapeHtml(leg.to.city)}</b></span>`).join('')}</p></div>` : '';
-    return `<section class="part">${heading('signpost', `Ida e volta${boss ? ` de ${boss}` : ''}`, own ? `<button type="button" class="link" data-ways="${escapeHtml(journey.id)}">${legs.length ? `${icon('pencil')}Mudar` : `${icon('plus')}${planned ? 'Dizer como vai ser' : 'Dizer como foi'}`}</button>` : '')}${line('Ida', legs.filter(leg => leg.turn === 'in'))}${line('Volta', legs.filter(leg => leg.turn === 'back'))}</section>`;
+  /* The same way as rows around the cities of the moment: where it starts, the stops before each city, the vehicle that takes to it and the way home. Null while nobody said it. */
+  function road(journey) {
+    const legs = said(journey) && journey.status !== 'cancelada' ? chain(journey, home(), { ways: journey.ways }) : [];
+    if (!legs.length) return null;
+    const way = {}, before = {}, back = []; let pending = [];
+    legs.forEach(leg => {
+      const row = { city: leg.to.city, way: leg.way };
+      if (leg.turn === 'back') back.push(row); else if (leg.stop) { way[leg.stop] = leg.way; before[leg.stop] = pending; pending = []; } else pending.push(row);
+    });
+    return { start: flat(legs[0].from, stopsOf(journey)[0]) > NEAR ? legs[0].from.city : '', way, before, end: back.pop() || null, back };
   }
   /* ---- The window that changes it ---- */
   let dialog = null, journey = null, nodes = [], stay = false, done = null, busy = false, backSaid = false;
@@ -118,7 +122,7 @@ const Ways = (() => {
     const place = (node, index) => node.kind === 'stop' ? `<strong>${escapeHtml(node.place.city)}</strong>` : node.kind === 'via' ? `<strong>${escapeHtml(node.place.city)}</strong><small>parada</small><button type="button" class="icon-button" data-way="drop" data-index="${index}" aria-label="Tirar a parada ${escapeHtml(node.place.city)}">${icon('x')}</button>` : `<button type="button" class="link" data-way="place" data-index="${index}">${node.place ? escapeHtml(node.place.city) : node.kind === 'start' ? 'De onde você saiu?' : 'Para onde voltou?'}${icon('pencil')}</button>`;
     const leg = (node, index) => `<li class="way-leg"><span role="group" aria-label="Como foi até ${escapeHtml(node.place?.city || 'a volta')}">${Object.entries(KINDS).map(([value, word]) => `<button type="button" data-way="kind" data-index="${index}" data-value="${value}" aria-pressed="${value === node.way}" aria-label="${word}" data-tip="${word}">${icon(value)}</button>`).join('')}</span><button type="button" class="link quiet" data-way="add" data-index="${index}">${icon('plus')}Parada</button></li>`;
     const shown = nodes.filter(node => !(stay && node.turn === 'back')), turn = nodes.findIndex(node => node.turn === 'back');
-    dialog.innerHTML = `<header><h2>Ida e volta</h2><button type="button" class="icon-button" data-way="close" aria-label="Fechar">${icon('x')}</button></header><p class="way-name">${escapeHtml(journey.name)}</p>
+    dialog.innerHTML = `<header><h2>Transporte</h2><button type="button" class="icon-button" data-way="close" aria-label="Fechar">${icon('x')}</button></header><p class="way-name">${escapeHtml(journey.name)}</p>
       <ol class="way-road">${shown.map(node => { const index = nodes.indexOf(node); return `${index === 1 ? '<li class="way-turn">Ida</li>' : index === turn ? '<li class="way-turn">Volta</li>' : ''}${index ? leg(node, index) : ''}<li class="way-place ${node.kind}">${place(node, index)}</li>`; }).join('')}</ol>
       <label class="way-stay"><input type="checkbox" data-way="stay" ${stay ? 'checked' : ''}><span>Não voltei: segui dali para o próximo momento</span></label>
       <footer><button type="button" class="button" data-way="save"${nodes[0].place ? '' : ' disabled'}>Salvar</button></footer>`;
@@ -126,7 +130,7 @@ const Ways = (() => {
   }
   function pick(title, index, then) { CityPicker.open({ title, trigger: dialog.querySelector(`[data-index="${index}"]`), onPick: found => { if (!known(found)) { showToast('Escolha uma cidade da lista, para eu saber onde ela fica.', 'error'); return; } then(placeOf(found)); render(); } }); }
   function build() {
-    dialog = Object.assign(document.createElement('dialog'), { className: 'way-box' }); dialog.setAttribute('aria-label', 'Ida e volta'); document.body.appendChild(dialog);
+    dialog = Object.assign(document.createElement('dialog'), { className: 'way-box' }); dialog.setAttribute('aria-label', 'Transporte'); document.body.appendChild(dialog);
     dialog.addEventListener('click', async event => {
       if (event.target === dialog) { dialog.close(); return; }
       const target = event.target.closest('[data-way]'), { way: action, value } = target?.dataset || {}, index = Number(target?.dataset.index), node = nodes[index];
@@ -152,6 +156,6 @@ const Ways = (() => {
     backSaid = Boolean(journey.ways?.back || journey.ways?.end); read(); render(); dialog.showModal();
   }
   if (typeof document !== 'undefined') document.addEventListener('click', event => { const target = event.target.closest('[data-ways]'); if (target) edit(target.dataset.ways); });
-  return { tickets, KINDS, BY, NEAR, km, flat, known, stopsOf, chain, said, baseOf, icons, home, homeAt, live, findHome, markup, edit };
+  return { tickets, KINDS, BY, NEAR, km, flat, known, stopsOf, chain, said, baseOf, icons, home, homeAt, live, findHome, road, edit };
 })();
 if (typeof module !== 'undefined') module.exports = { Ways };
