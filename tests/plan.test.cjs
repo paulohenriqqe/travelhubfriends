@@ -37,7 +37,7 @@ test('the route of the day needs two places',()=>{
 test('a line says the hour and the kind by itself',()=>{
  const said=(text)=>{const u=Plan.understand(text);return[u.title,u.time,u.category]};
  assert.deepEqual(said('Jantar 20h no mercado'),['Jantar no mercado','20:00','restaurante']);assert.deepEqual(said('Louvre às 9h30'),['Louvre','09:30','']);assert.deepEqual(said('10:15 Trem para Nice'),['Trem para Nice','10:15','transporte']);
- assert.deepEqual(said('Hotel do Lago'),['Hotel do Lago','','hospedagem']);assert.deepEqual(said('Museu dos 100 anos'),['Museu dos 100 anos','','']);assert.deepEqual(said('Barra da Tijuca'),['Barra da Tijuca','','']);assert.deepEqual(said('Almoço em Belém'),['Almoço em Belém','','restaurante']);assert.deepEqual(said('Ver o show'),['Ver o show','','evento']);assert.deepEqual(said('20h'),['20h','20:00','']);
+ assert.deepEqual(said('Hotel do Lago'),['Hotel do Lago','','hospedagem']);assert.deepEqual(said('Museu dos 100 anos'),['Museu dos 100 anos','','passeio']);assert.deepEqual(said('Passeio de barco 14h'),['Passeio de barco','14:00','passeio']);assert.deepEqual(said('Barra da Tijuca'),['Barra da Tijuca','','']);assert.deepEqual(said('Almoço em Belém'),['Almoço em Belém','','restaurante']);assert.deepEqual(said('Ver o show'),['Ver o show','','evento']);assert.deepEqual(said('20h'),['20h','20:00','']);
 });
 
 test('with the way said, each ticket has its name and the car needs none',()=>{
