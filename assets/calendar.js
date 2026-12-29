@@ -27,23 +27,25 @@ const Calendar = (() => {
     if (!root()) return;
     const today = Journeys.today();
     year ||= Number(today.slice(0, 4));
-    const scroll = root().querySelector('.calendar-year')?.scrollTop || 0;
+    const scroll = root().querySelector('.months')?.scrollTop || 0;
     root().innerHTML = `<section class="panel calendar-year"><header><button type="button" class="icon-button" data-calendar="-1" aria-label="Ano anterior">${icon('chevron-left')}</button><h2>${year}</h2><button type="button" class="icon-button" data-calendar="1" aria-label="Próximo ano">${icon('chevron-right')}</button>
       <div class="legend"><span><i class="many"></i>Já fui</span><span><i class="planned"></i>Vou</span><span class="is-holiday">Feriado</span></div></header>
       <div class="months">${months.map((_, month) => monthMarkup(month, today)).join('')}</div></section>`;
     refreshIcons();
-    root().querySelector('.calendar-year').scrollTop = scroll;
+    root().querySelector('.months').scrollTop = scroll;
   }
-  const scrollers = () => [root().querySelector('.calendar-year'), document.querySelector('.content')];
+  const scrollers = () => [root().querySelector('.months'), document.querySelector('.content')];
   /* The current month in sight when the page opens. */
   function reveal(month) {
-    const box = document.getElementById(`month-${month}`).getBoundingClientRect(), page = scroller(), area = page.getBoundingClientRect(), head = root().querySelector('.calendar-year header').offsetHeight + 12;
+    const box = document.getElementById(`month-${month}`).getBoundingClientRect(), page = scroller(), area = page.getBoundingClientRect(), head = over(page) + 12;
     if (box.bottom > area.bottom) page.scrollTop += box.top - area.top - head;
   }
+  /* On the phone the year stays over the months while they move; on the computer it is outside of them. */
+  const over = area => area.matches('.months') ? 0 : root().querySelector('.calendar-year header').offsetHeight;
   const scroller = () => scrollers().find(node => ['auto', 'scroll'].includes(getComputedStyle(node).overflowY));
   /* Another year, with the same month still in sight. */
   function turn(step) {
-    const area = scroller(), top = area.getBoundingClientRect().top + root().querySelector('.calendar-year header').offsetHeight;
+    const area = scroller(), top = area.getBoundingClientRect().top + over(area);
     const month = [...root().querySelectorAll('.month')].find(node => node.getBoundingClientRect().bottom > top + 40), before = month?.getBoundingClientRect().top;
     year += step; chosen = ''; render();
     if (month && area.scrollTop) area.scrollTop += document.getElementById(month.id).getBoundingClientRect().top - before;

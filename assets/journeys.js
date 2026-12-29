@@ -488,13 +488,14 @@ const Journeys = (() => {
     }catch(e){showToast(Account.explain(e),'error');}finally{busy=false;}
   }
   /* Small changes, saved without opening the form. */
-  async function patch(id,part,text) {
-    const j=find(id);if(!j || busy || !owns(j))return false;
+  async function patch(id,part,text,anyone=false) {
+    const j=find(id);if(!j || busy || !anyone && !owns(j))return false;
     busy=true;
     try{keep(await saveJourney(j,{...j,...part},uuid()));project();if(tripId===id)renderTrip();showToast(text,'success');return true;}
     catch(e){showToast(Account.explain(e),'error');return false;}finally{busy=false;}
   }
   const setWays=(id,ways)=>patch(id,{ways},'Transporte salvo.');
+  const setRates=(id,rates)=>patch(id,{rates},'Cotação salva.',true);
   const unlist=id=>{const off=!find(id)?.unlisted;return patch(id,{unlisted:off},off?'Fica fora da retrospectiva até acontecer.':'Voltou para a retrospectiva.');};
   function editorMarkup() {
     return `<div class="j-editor-page-head"><button class="icon-button" id="j-editor-back" type="button" data-journey-action="back" aria-label="Voltar"><i data-lucide="arrow-left"></i></button><h1 id="j-editor-title" tabindex="-1">Novo momento</h1></div>
@@ -563,7 +564,7 @@ const Journeys = (() => {
     window.addEventListener('beforeunload',e=>{if(editorDirty() || busy){e.preventDefault();e.returnValue='';}});
     render();refreshIcons();
   }
-  return {install,load,current:()=>tripId,failed:()=>!loaded && Boolean(error),ready:()=>loaded,render,renderTrip,setWays,open,detail,tab,part:id=>{const j=find(id);return j?partOf(j):'';},find,late,show,tag,today,records:()=>records,isEditing:()=>!!editor,closeEditor};
+  return {install,load,current:()=>tripId,failed:()=>!loaded && Boolean(error),ready:()=>loaded,render,renderTrip,setWays,setRates,open,detail,tab,part:id=>{const j=find(id);return j?partOf(j):'';},find,late,show,tag,today,records:()=>records,isEditing:()=>!!editor,closeEditor};
 })();
 
 Account.start();

@@ -220,7 +220,7 @@ const Plan = (() => {
     const filter = several && open.length > 2 ? `<select class="control cost-view" data-spent aria-label="Quais gastos">${open.map(([key, text]) => `<option value="${key}"${key === view ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select>` : '';
     const spent = `<section class="part spent">
       <header class="cost-sums"><p><small>${several ? 'Total do grupo' : 'Total'}</small><b>${inWhole(sum.total)}</b></p>${several && me ? `<p><small>Minha parte</small><b>${inWhole(me.share)}</b></p>` : ''}${Money.picker(Money.shown, 'data-shown aria-label="Mostrar os valores em"')}</header>${bar}
-      <div class="cost-tools">${adder('custos', 'Novo gasto')}${filter}</div>${seen.length ? `<div class="rows costs-list">${kinds.map(group).join('')}</div>${several && told ? '<p class="key"><span><i class="who" style="--tone:var(--navy)"></i>quem pagou</span><span><i class="who none"></i>a pagar</span></p>' : ''}` : ''}${ratesText(costs)}</section>`;
+      <div class="cost-tools">${adder('custos', 'Novo gasto')}${filter}</div>${seen.length ? `<div class="rows costs-list">${kinds.map(group).join('')}</div>${several && told ? '<p class="key"><span><i class="who" style="--tone:var(--navy)"></i>quem pagou</span><span><i class="who none"></i>a pagar</span></p>' : ''}` : ''}${ratesText(journey, costs)}</section>`;
     if (!several) return spent;
     /* One person at a time: how it stands, what was paid beside the own part, and with whom to settle. */
     const person = sum.people.find(one => Split.ref(one) === whose) || me || sum.people[0], even = Math.abs(person.balance) < Split.SMALL, self = mine(person), most = Math.max(person.paid, person.share, 1), moves = Split.transfers(sum.people);
@@ -236,7 +236,7 @@ const Plan = (() => {
       ${told ? `<p class="verdict${even ? '' : person.balance > 0 ? ' gets' : ' owes'}">${even ? 'Em dia' : `${person.balance > 0 ? 'Tem a receber' : 'Deve'} <b>${inShown(Math.abs(person.balance))}</b>`}</p>${measures}
       <div class="rows debts">${moves.filter(({ from, to }) => from === person || to === person).map(move).join('')}</div>` : `${measures}<p class="empty">Diga quem pagou cada gasto e o acerto aparece aqui.</p>`}
       ${sum.lost ? `<p class="empty">${Money.show(sum.lost)} são de quem já saiu.</p>` : ''}
-      ${editing?.want && editing.place === 'custos' && !moves.some(({ from, to }) => (from === person || to === person) && editing.want.startsWith(`${Split.ref(from)}|${Split.ref(to)}|`)) ? slot : act('settle', 'pay', `${icon('plus')}Registrar um pagamento`)}
+      ${editing?.want && editing.want !== 'rates' && editing.place === 'custos' && !moves.some(({ from, to }) => (from === person || to === person) && editing.want.startsWith(`${Split.ref(from)}|${Split.ref(to)}|`)) ? slot : act('settle', 'pay', `${icon('plus')}Registrar um pagamento`)}
       ${moves.length && everyone.length > 2 ? fold('Todo o grupo', sum.people.filter(one => !one.gone || Math.abs(one.balance) >= Split.SMALL).map(one => `<div class="row">${mark(Split.ref(one), everyone)}<span class="row-text">${name(one)}</span>${state(one)}</div>`).join('')) : ''}
       ${done.length ? fold(plural(done.length, 'pagamento feito', 'pagamentos feitos'), done.map(past).join('')) : ''}</section>`;
     const badge = !told || !me || Math.abs(me.balance) < Split.SMALL ? '' : `<b class="${me.balance > 0 ? 'gets' : 'owes'}">${me.balance > 0 ? '+' : '−'} ${inWhole(Money.turn(Math.abs(me.balance), 'BRL'))}</b>`;
@@ -244,18 +244,42 @@ const Plan = (() => {
   }
   const GROUPS = { restaurante: 'Comida', transporte: 'Trajeto', custo: 'Outros' };
   const inWhole = cents => Money.brief(Math.round(cents / 100) * 100);
-  /* The rates of the currencies that are in the list. A currency of small value is told by the thousand. */
-  function ratesText(paid) {
-    const codes = [...new Set(paid.map(item => item.currency || 'BRL'))].filter(code => code !== Money.shown && Money.rates[code]);
+  /* The rates of the currencies in use, always in reais. The group may write its own: the one of the exchange office, of the card. */
+  const foreign = paid => [...new Set([...paid.map(item => item.currency || 'BRL'), Money.shown])].filter(code => code !== 'BRL' && Money.rates[code]);
+  const unit = code => Money.brief(Money.lot(code) * 100, code);
+  function ratesText(journey, paid) {
+    if (editing?.want === 'rates') return slot;
+    const codes = foreign(paid);
     if (!codes.length) return '';
-    const one = code => { const by = Money.turn(100, code) < 10 ? 1000 : 1; return `${Money.brief(by * 100, code)} = ${Money.show(Money.turn(by * 100, code))}`; };
-    return `<p class="rate">Cotação de ${dayMonth(Money.rates.date)}: ${codes.map(one).join(', ')}. O que já foi pago fica na cotação do dia.</p>`;
+    const own = codes.filter(code => Money.own[code]).length;
+    return `<div class="rate"><p>${codes.map(code => `${unit(code)} = R$ ${Money.tell(Money.rate(code) * Money.lot(code))}`).join('<br>')}<small>${own === codes.length ? 'Cotação que vocês escreveram' : `Cotação do dia ${dayMonth(Money.rates.date)}${own ? ', menos a que vocês escreveram' : ''}`}</small></p>${act('rates', journey.id, `${icon('pencil')}Mudar`, 'link', ' aria-label="Mudar a cotação"')}</div>`;
+  }
+  const rateLine = (code, name, value) => `<label class="rate-line"><span>${unit(code)} = R$</span><input class="form-input" name="${name}" inputmode="decimal" autocomplete="off" value="${value}"></label>`;
+  function ratesForm(journey) {
+    const codes = foreign(items.get(journey.id) || []), node = document.createElement('form'), day = code => Money.tell(Money.rates.BRL / Money.rates[code] * Money.lot(code)), start = codes.map(code => Money.tell(Money.rate(code) * Money.lot(code)).replace(/\./g, ''));
+    node.className = 'plan-edit'; node.noValidate = true; node.setAttribute('aria-label', 'Cotação');
+    node.innerHTML = `${codes.map((code, i) => rateLine(code, code, start[i])).join('')}<p class="empty">Vale para o grupo, nos gastos a pagar. O que já foi pago não muda.</p>
+      <p class="error" role="alert"></p><footer>${codes.some(code => Money.own[code]) ? '<button type="button" class="link" data-day-rate>Usar a do dia</button>' : ''}<button type="button" class="link quiet" data-plan="close">Cancelar</button><button class="button">Salvar</button></footer>`;
+    const save = async rates => {
+      const send = node.querySelector('footer .button'); if (send.disabled) return;
+      send.disabled = true; shut(); await Journeys.setRates(journey.id, rates); draw(journey.id, true);
+    };
+    node.querySelector('[data-day-rate]')?.addEventListener('click', () => save(Object.fromEntries(Object.entries(Money.own).filter(([code]) => !codes.includes(code)))));
+    node.addEventListener('submit', event => {
+      event.preventDefault();
+      const rates = { ...Money.own }, wrong = codes.find((code, i) => { const text = node.elements[code].value, value = Money.hear(text); if (text !== start[i]) rates[code] = value && value / Money.lot(code); return !value; });
+      if (wrong) { node.querySelector('.error').textContent = `Confira a cotação. Exemplo: ${day(wrong)}`; return; }
+      save(rates);
+    });
+    shut(); editing = { id: journey.id, item: null, place: 'custos', want: 'rates', node }; editing.before = written();
+    draw(journey.id, true); node.elements[codes[0]].select(); node.scrollIntoView({ block: 'nearest' });
   }
 
   /* The panes are drawn apart from the rest, so new items never move the page. What is being written is never thrown away. */
   function draw(id, force = false) {
     const journey = Journeys.find(id);
     if (!journey || Journeys.current() !== id || !$('trip-plan')) return;
+    Money.own = journey.rates || {};
     if ($('trip-needs')) $('trip-needs').innerHTML = needsMarkup(journey);
     if (!force && editing?.id === id && editing.node.isConnected) { editing.stale = true; refreshIcons(); return; }
     const at = document.querySelector('.day-strip')?.scrollLeft, page = document.querySelector('.content'), top = page.scrollTop, pane = $('trip-plan');
@@ -364,7 +388,7 @@ const Plan = (() => {
       <label class="check-line" id="plan-booked"><input type="checkbox" name="booked" value="1"${item?.booked ? ' checked' : ''}><span class="knob" aria-hidden="true"></span><span class="row-text">Já está reservado</span></label>`;
     const options = (list, chosen) => list.map(([value, text]) => `<option value="${value}"${value === chosen ? ' selected' : ''}>${esc(text)}</option>`).join(''), how = item?.share_how || '';
     const payers = several ? `<label class="field"><span class="label">Pago por</span><span class="who-pick">${mark(payer, everyone)}<select class="control" name="paid_by">${options([...names, [Split.EACH, 'Cada um pagou o seu'], ['', 'Ninguém ainda']], payer)}</select></span></label>` : '';
-    const spent = `<div class="field"><label class="label" for="plan-cost">Valor</label><div class="money">${Money.picker(item?.currency || Cache.read('spend') || 'BRL', 'name="currency" aria-label="Moeda"')}<input class="form-input" id="plan-cost" name="cost" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${item && Number(item.estimated_cost) ? Money.plain(Money.cents(item.estimated_cost)) : ''}"></div><p class="empty" id="money-note" role="status"></p></div>
+    const spent = `<div class="field"><label class="label" for="plan-cost">Valor</label><div class="money">${Money.picker(item?.currency || Cache.read('spend') || 'BRL', 'name="currency" aria-label="Moeda"')}<input class="form-input" id="plan-cost" name="cost" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${item && Number(item.estimated_cost) ? Money.plain(Money.cents(item.estimated_cost)) : ''}"></div><div id="money-rate" hidden></div><p class="empty" id="money-note" role="status"></p></div>
       ${quick ? `<div class="pair${several ? '' : ' alone'}">${payers}${day}</div>` : payers}
       ${several ? `<fieldset class="field split"><label class="label" for="plan-share">Dividir</label><select class="control" id="plan-share" name="share_how">${options([['todos', 'Entre todos, por igual'], ['', 'Só entre algumas pessoas'], ['partes', 'Por partes'], ['valores', 'Por valor']], how || (shareTouched ? '' : 'todos'))}</select>
         ${everyone.map((person, i) => `<div class="split-row"><label><input type="checkbox" name="share" value="${names[i][0]}">${mark(names[i][0], everyone)}<span>${esc(names[i][1])}</span></label><input class="form-input" data-weight="${i}" inputmode="decimal" autocomplete="off" aria-label="Quanto de ${esc(names[i][1])}"><output></output></div>`).join('')}<p class="empty" id="share-note" role="status"></p></fieldset>` : ''}`;
@@ -398,8 +422,9 @@ const Plan = (() => {
       if (cost && by === 'partes' && !parts.some(Boolean)) return 'Alguém precisa ter pelo menos uma parte.';
       // By the same for everybody of that part of the trip, nothing is kept: who arrives later is counted too.
       const auto = !cost || !several || !by && (!shareTouched || who.length === all.length && all.every(id => who.includes(id))), shares = auto ? {} : Object.fromEntries(everyone.map((person, i) => [Split.ref(person), parts[i]]).filter(([id, weight]) => who.includes(id) && (!by || weight)));
-      const rate = !payer || values.currency === 'BRL' ? null : item?.paid_by && item.currency === values.currency && Number(item.paid_rate) || Money.rate(values.currency);
-      const next = { title: name, category: values.category, item_date: values.item_date || null, item_time: values.item_time || null, end_date: endDate || null, end_time: endTime || null, city: values.city.trim(), address: values.address.trim(), estimated_cost: cost, currency: values.currency, booked: spans && Boolean(values.booked), is_shared: true, paid_by: payer, paid_rate: rate, shares, share_how: auto ? '' : by, url, notes: values.notes.trim() };
+      const rate = !payer || values.currency === 'BRL' ? null : item?.paid_by && item.currency === values.currency && Number(item.paid_rate) || Money.rate(values.currency), paidRate = rate && find('#money-rate input') ? rateOf() : rate;
+      if (rate && !paidRate) return 'Confira a cotação. Exemplo: 6,05';
+      const next = { title: name, category: values.category, item_date: values.item_date || null, item_time: values.item_time || null, end_date: endDate || null, end_time: endTime || null, city: values.city.trim(), address: values.address.trim(), estimated_cost: cost, currency: values.currency, booked: spans && Boolean(values.booked), is_shared: true, paid_by: payer, paid_rate: paidRate, shares, share_how: auto ? '' : by, url, notes: values.notes.trim() };
       // The old point on the map is not of the new address.
       if (item && item.lat !== null && (next.address !== item.address || next.city !== item.city)) Object.assign(next, { lat: null, lng: null });
       if (cost && !item) Cache.write('spend', values.currency);
@@ -434,13 +459,20 @@ const Plan = (() => {
       if (!cityTouched && cityOf(date)) fields.city.value = cityOf(date);
       if (kind === 'custo' && !quick) find('.more-fields').open = true;
     }
+    let rateWas = '';
+    /* The rate of the field; the exact one while nobody touched it. */
+    const rateOf = () => { const text = find('#money-rate input').value, code = fields.currency.value, value = Money.hear(text); return text === rateWas ? item?.paid_by && item.currency === code && Number(item.paid_rate) || Money.rate(code) : value && value / Money.lot(code); };
     const boxes = [...node.querySelectorAll('[name="share"]')], fills = [...node.querySelectorAll('[data-weight]')], typed = new Set();
     /* How much each one counts: 1 for all, or what is written. Null when it is not a number. */
     const weights = () => boxes.map((box, i) => !box.checked ? 0 : !['partes', 'valores'].includes(fields.share_how.value) ? 1 : Money.read(fills[i].value));
     /* Until somebody is chosen, who shares is who is in that city on that day. The amount of each one follows the value. */
     const note = () => {
       const value = Money.read(fields.cost.value), code = fields.currency.value;
-      find('#money-note').textContent = value && code !== 'BRL' ? `Dá ${Money.brief(Money.of({ estimated_cost: value, currency: code }, 'BRL'), 'BRL')} pela cotação de ${dayMonth(Money.rates.date)}.` : '';
+      // What was paid in another currency has the rate of that payment, which can be the one of the card.
+      const paid = several ? fields.paid_by.value : '', box = find('#money-rate'); box.hidden = code === 'BRL' || !paid;
+      if (code !== 'BRL' && box.dataset.code !== code) { box.dataset.code = code; box.innerHTML = rateLine(code, 'rate', Money.tell((item?.paid_by && item.currency === code && Number(item.paid_rate) || Money.rate(code)) * Money.lot(code)).replace(/\./g, '')); rateWas = box.querySelector('input').value; }
+      const reais = value && code !== 'BRL' ? Math.round(Money.cents(value) * (paid && rateOf() || Money.rate(code))) : 0;
+      find('#money-note').textContent = reais ? `Dá ${Money.brief(reais, 'BRL')}.` : '';
       if (!several) return;
       const here = shareTouched ? null : sharers(journey, item?.is_shared === false ? item : { city: fields.city.value.trim(), item_date: fields.item_date.value }, everyone), by = fields.share_how.value, cents = Money.cents(value);
       if (here) boxes.forEach((box, i) => { box.checked = here.includes(everyone[i]); });
@@ -547,6 +579,7 @@ const Plan = (() => {
     if (action === 'day' && id) { shut(); chosen.set(journey.id, id); draw(journey.id, true); }
     if (action === 'new') form(journey, { place: id, start: { item_date: id === 'custos' ? calendar(journey).some(day => day.date === now().day) ? now().day : '' : id === 'ideias' ? '' : id } });
     if (action === 'settle') settleForm(journey, id);
+    if (action === 'rates') ratesForm(journey);
     if (action === 'gap') { const gap = gaps(journey, list).find(one => wantId(one) === id); if (gap) form(journey, { place: gap.date, gap: id, start: { category: gap.category, title: gap.title, item_date: gap.date, end_date: gap.end || '', city: gap.city } }); }
     if (action === 'item' && item) { const open = dayOf(journey, list); form(journey, { item, place: item.item_date ? open === item.item_date || item.end_date > open && item.item_date < open && sleeps(item) ? open : item.item_date : 'ideias' }); }
     if (action === 'cost' && item) unfolded.add(CATEGORIES[item.category] ? item.category : 'custo');

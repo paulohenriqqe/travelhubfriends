@@ -9,9 +9,16 @@ const Money = {
     if (from !== to && from !== 'BRL' && Number(item.paid_rate)) return Money.turn(cents * Number(item.paid_rate), 'BRL', to);
     return Money.turn(cents, from, to);
   },
-  turn: (cents, from, to = Money.shown) => from === to ? Math.round(cents) : Math.round(cents * Money.rates[to] / Money.rates[from]) || 0,
-  /* How many reais one unit is worth today. */
-  rate: code => Number((Money.rates.BRL / Money.rates[code]).toFixed(10)),
+  turn: (cents, from, to = Money.shown) => from === to ? Math.round(cents) : Math.round(cents * Money.rate(from) / Money.rate(to)) || 0,
+  /* The rates that the group wrote for the open moment, in reais: { EUR: 6.35 }. They count before the ones of the day. */
+  own: {},
+  /* How many reais one unit is worth. */
+  rate: code => code === 'BRL' ? 1 : Money.own[code] || Number((Money.rates.BRL / Money.rates[code]).toFixed(10)),
+  /* A currency of small value is told by the thousand: "1.000 ARS". */
+  lot: code => Money.rates.BRL / Money.rates[code] < .1 ? 1000 : 1,
+  /* A rate as it is written, with up to four places: "6,0478". */
+  tell: value => new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(value),
+  hear(text) { const value = Number(String(text).trim().replace(',', '.')); return value > 0 && value < 1e6 ? value : null; },
   use(kept) { if (kept?.BRL && kept.USD) Money.rates = { ...Money.rates, ...kept }; },
   /* Once a day. True when the values changed. */
   async refresh() {

@@ -108,6 +108,9 @@ var TravelHubModel = (() => {
     if (j.unlisted !== true || j.status !== 'planejada') delete j.unlisted;
     // How one went: only for the cities that are still in the moment (see ways.js).
     if (j.ways?.in && typeof j.ways.in === 'object') j.ways.in = Object.fromEntries(Object.entries(j.ways.in).filter(([id]) => ids.has(id))); else delete j.ways;
+    // The rates that the group wrote, in reais for one unit of each currency (see money.js).
+    const rates = Object.fromEntries(Object.entries(j.rates || {}).filter(([code, value]) => /^[A-Z]{3}$/.test(code) && Number(value) > 0));
+    if (Object.keys(rates).length) j.rates = rates; else delete j.rates;
     j.itinerary = j.itinerary || {days: [], slots: {}, notes: ''};
     return j;
   }
@@ -153,7 +156,7 @@ var TravelHubModel = (() => {
   function merge(base, mine, theirs) {
     const flat = value => JSON.stringify(value, (key, part) => part && typeof part === 'object' && !Array.isArray(part) ? Object.fromEntries(Object.entries(part).filter(([, inner]) => inner != null && inner !== '').sort(([a], [b]) => a < b ? -1 : 1)) : part) || '';
     const moment = clone(theirs), clash = [];
-    for (const field of ['name', 'status', 'startDate', 'endDate', 'locations', 'tags', 'travelers', 'artists', 'itinerary', 'secret']) {
+    for (const field of ['name', 'status', 'startDate', 'endDate', 'locations', 'tags', 'travelers', 'artists', 'itinerary', 'secret', 'rates']) {
       if (flat(mine[field]) === flat(base[field]) || flat(mine[field]) === flat(theirs[field])) continue;
       if (flat(theirs[field]) !== flat(base[field])) clash.push(field);
       if (mine[field] === undefined) delete moment[field]; else moment[field] = clone(mine[field]);
