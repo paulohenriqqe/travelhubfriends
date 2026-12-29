@@ -17,61 +17,10 @@ const Streets = (() => {
   return { link, route };
 })();
 
-const CURRENCIES = { BRL: ['R$', 'real'], EUR: ['€', 'euro'], USD: ['US$', 'dólar'] };
-const Money = {
-  /* How much of each one makes a euro. The ones of the day come from the European Central Bank; these are for a first time without internet. */
-  rates: { date: '2026-12-28', EUR: 1, BRL: 6.0621, USD: 1.0677 }, shown: 'BRL',
-  /* The cost of an item, in cents of the currency on the screen. */
-  of(item, to = Money.shown) { const from = item.currency || 'BRL', cents = Money.cents(item.estimated_cost); return from === to ? cents : Math.round(cents * Money.rates[to] / Money.rates[from]); },
-  /* Once a day. True when the values changed. */
-  async refresh() {
-    const kept = Cache.read('rates');
-    if (kept?.BRL && kept.USD) Money.rates = kept;
-    if (kept && Date.now() - kept.read < 432e5) return false;
-    try {
-      const response = await fetch(RATES_URL), { date, rates } = response.ok ? await response.json() : {};
-      if (!(rates?.BRL > 0 && rates.USD > 0)) return false;
-      Money.rates = { date, EUR: 1, BRL: rates.BRL, USD: rates.USD, read: Date.now() }; Cache.write('rates', Money.rates);
-      return true;
-    } catch { return false; }
-  },
-  cents: value => Math.round(Number(value || 0) * 100),
-  show: (cents, currency = Money.shown) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency }).format(cents / 100),
-  /* In a column, only the cents that exist. */
-  brief: (cents, currency = Money.shown) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency, minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 }).format(cents / 100),
-  /* "1.250,50", "1250,5" and "1250.50" are 1250.5; null when it is not a value. */
-  read(text) {
-    let value = String(text || '').replace(/[R$\s]/g, '');
-    if (!value) return 0;
-    if (value.includes(',')) value = value.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(value)) value = value.replace(/\./g, '');
-    return /^\d+(\.\d{1,2})?$/.test(value) && Number(value) < 1e10 ? Number(value) : null;
-  },
-  /* Everyone in the moment shares what is shared, with or without an account. Always in cents, so nothing is lost. */
-  split(items, people, sharers = () => people) {
-    const parts = people.map(person => ({ ...person, own: 0, shared: 0, total: 0 }));
-    const groups = new Map();
-    let shared = 0, total = 0, gone = 0;
-    for (const item of items) {
-      const cents = Money.of(item), author = parts.find(person => person.user && person.user === item.created_by);
-      total += cents;
-      if (item.is_shared) {
-        shared += cents;
-        const who = sharers(item).map(person => people.indexOf(person)), id = who.join();
-        groups.set(id, { who, cents: (groups.get(id)?.cents || 0) + cents });
-      } else if (author) author.own += cents; else gone += cents;
-    }
-    for (const { who, cents } of groups.values()) {
-      const each = who.length ? Math.floor(cents / who.length) : 0;
-      let left = cents - each * who.length;
-      for (const index of who) parts[index].shared += each + (left-- > 0 ? 1 : 0);
-    }
-    for (const person of parts) person.total = person.own + person.shared;
-    return { people: parts, shared, total, gone };
-  }
-};
-
 const Plan = (() => {
-  const ITEM = 'id, trip_id, title, category, item_date, item_time, end_date, end_time, city, address, lat, lng, estimated_cost, currency, booked, is_shared, url, notes, created_by, created_at';
+  const ITEM = 'id, trip_id, title, category, item_date, item_time, end_date, end_time, city, address, lat, lng, estimated_cost, currency, booked, is_shared, paid_by, paid_to, paid_rate, shares, share_how, url, notes, created_by, created_at';
+  /* The payments between two people are apart: they are not of a day, nor a cost of the trip. */
+  const settled = new Map(), isSettled = item => item.category === 'acerto';
   const items = new Map(), $ = id => document.getElementById(id), esc = value => escapeHtml(value ?? ''), M = TravelHubModel, db = () => Account.db();
   const shift = (...day) => Holidays.shift(...day), hour = time => time ? time.slice(0, 5) : '', moves = item => ['voo', 'transporte'].includes(item.category), sleeps = item => item.category === 'hospedagem';
   const act = (action, id, text, kind = 'link', more = '') => `<button type="button" class="${kind}" data-plan="${action}" data-id="${esc(id)}"${more}>${text}</button>`;
@@ -132,8 +81,11 @@ const Plan = (() => {
       .sort((a, b) => order(a).localeCompare(order(b)) || a.item.created_at.localeCompare(b.item.created_at));
   }
 
-  /* A shared cost is of who is in that city: by its name or, without it, by the day. */
+  /* A cost is of who was chosen or, without a choice, of who is in that city: by its name or, without it, by the day. */
   function sharers(journey, item, everyone = Social.participants(journey)) {
+    const chosen = Object.keys(item.shares || {});
+    if (chosen.length) return everyone.filter(person => chosen.some(id => Split.is(person, id)));
+    if (item.is_shared === false) return everyone.filter(person => person.user && person.user === item.created_by);
     const stays = M.stays(journey), at = stop => item.item_date && stop.startDate && item.item_date >= stop.startDate && item.item_date <= (stop.endDate || stop.startDate);
     let where = stays.filter(stop => item.city && M.key(stop.city) === M.key(item.city));
     if (where.length > 1 && where.some(at)) where = where.filter(at);
@@ -146,8 +98,8 @@ const Plan = (() => {
   const nights = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 864e5), nightsOf = item => item.end_date ? nights(item.item_date, item.end_date) : 0;
   const title = day => { const text = longDay(day).replace('-feira', ''); return text[0].toUpperCase() + text.slice(1); };
   const slot = '<div data-editor></div>';
-  /* A cost without a day is only in Custos. */
-  const isIdea = item => !item.item_date && item.category !== 'custo';
+  /* A cost without a day, or already paid, is only in Custos. */
+  const isIdea = item => !item.item_date && item.category !== 'custo' && !item.paid_by;
   /* The day of the strip that is open and what is being written: { id, item, place, node, before, stale }. "place" is where the form stands: a day, "ideias" or "custos". */
   const chosen = new Map();
   let editing = null;
@@ -161,18 +113,33 @@ const Plan = (() => {
     return kept === 'ideias' || there(kept) ? kept : there(today) ? today : (days.find(day => !day.out) || days[0])?.date || 'ideias';
   }
   function detailOf(item) {
-    if (sleeps(item)) return [nightsOf(item) ? plural(nightsOf(item), 'noite', 'noites') : '', item.end_date ? `até ${shortDay(item.end_date)}` : ''].filter(Boolean).join(', ');
-    return moves(item) && (item.end_time || item.end_date) ? `Chega ${[item.end_date && item.end_date !== item.item_date ? shortDay(item.end_date) : '', item.end_time ? `às ${hour(item.end_time)}` : ''].filter(Boolean).join(' ')}` : '';
+    if (sleeps(item)) return nightsOf(item) ? plural(nightsOf(item), 'noite', 'noites') : '';
+    return moves(item) && (item.end_time || item.end_date) ? `chega ${[item.end_date && item.end_date !== item.item_date ? shortDay(item.end_date) : '', item.end_time ? `às ${hour(item.end_time)}` : ''].filter(Boolean).join(' ')}` : '';
   }
   /* A flight, a transport or a stay is an idea until somebody says that it is booked. */
-  const books = item => moves(item) || sleeps(item), stateOf = (journey, item) => !books(item) || journey.status !== 'planejada' ? '' : item.booked ? `<small class="booked">${icon('check')}Reservado</small>` : '<small class="to-book">A reservar</small>';
-  const original = item => (item.currency || 'BRL') === Money.shown ? '' : `<small>${Money.brief(Money.cents(item.estimated_cost), item.currency || 'BRL')}</small>`;
+  const books = item => moves(item) || sleeps(item), stateOf = (journey, item) => !books(item) || journey.status !== 'planejada' ? '' : item.booked ? '<span class="booked">reservado</span>' : '<span class="to-book">a reservar</span>';
+  /* The first name is enough, unless two people have the same one. */
+  function called(person, everyone) {
+    const first = name => name.split(' ')[0];
+    return everyone.some(other => Split.ref(other) !== Split.ref(person) && M.key(first(other.name)) === M.key(first(person.name))) ? person.name : first(person.name);
+  }
+  const mine = person => Boolean(person.user) && person.user === Account.me();
+  /* The people of the moment to choose from, by their names. */
+  const people = everyone => everyone.map(person => [Split.ref(person), `${called(person, everyone)}${mine(person) ? ' (eu)' : ''}`]);
+  /* Who paid, in two words. Nothing for who travels alone. */
+  function payerOf(item, everyone) {
+    if (everyone.length < 2 || !item.paid_by) return '';
+    if (item.paid_by === Split.EACH) return 'cada um pagou o seu';
+    const person = everyone.find(one => Split.is(one, item.paid_by));
+    return `pago por ${person ? called(person, everyone) : 'quem saiu'}`;
+  }
+  /* A line says one thing: what it is, the hour, and what is still to do. The rest opens with a tap. */
   function line(journey, { item, ends }, dated = true) {
     const at = hour(ends ? item.end_time : item.item_time), picture = tile(icon(ends && sleeps(item) ? 'log-out' : (CATEGORIES[item.category] || CATEGORIES.passeio)[1])), time = dated ? `<span class="at">${at}</span>` : '';
     if (!ends && editing?.item?.id === item.id && editing.place !== 'custos') return `<li class="open">${slot}</li>`;
     if (ends) return `<li class="ends">${act('item', item.id, `${time}${picture}<span class="row-text"><strong>${sleeps(item) ? 'Saída de ' : ''}${esc(item.title)}</strong>${sleeps(item) ? '' : '<small>Chegada</small>'}</span>`, 'row')}</li>`;
-    const several = Social.participants(journey), place = [item.address, item.address && M.key(item.address).includes(M.key(item.city)) ? '' : item.city].filter(Boolean).join(', '), cost = Money.of(item), who = author(journey, item), share = item.is_shared ? sharers(journey, item, several).length : 0;
-    return `<li>${act('item', item.id, `${time}${picture}<span class="row-text"><strong>${esc(item.title)}</strong>${detailOf(item) ? `<small>${esc(detailOf(item))}</small>` : ''}${item.address ? `<small>${esc(place)}</small>` : ''}${item.notes ? `<small class="plan-note">${esc(item.notes)}</small>` : ''}${who && several.length > 1 && item.created_by !== Account.me() ? `<small>Por ${esc(who)}</small>` : ''}${stateOf(journey, item)}</span>${cost ? `<span class="row-side">${Money.brief(cost)}${original(item)}${!item.is_shared && several.length > 1 ? '<small>individual</small>' : item.is_shared && share < several.length ? `<small>${plural(share, 'pessoa', 'pessoas')}</small>` : ''}</span>` : ''}`, 'row')}</li>`;
+    const place = [item.address, item.address && M.key(item.address).includes(M.key(item.city)) ? '' : item.city].filter(Boolean).join(', '), cost = Money.of(item), first = detailOf(item) || (item.address ? place : ''), about = [stateOf(journey, item), first && esc(first)].filter(Boolean).join(', ') || esc(item.notes);
+    return `<li>${act('item', item.id, `${time}${picture}<span class="row-text"><strong>${esc(item.title)}</strong>${about ? `<small class="one-line up">${about}</small>` : ''}</span>${cost ? `<span class="row-side">${Money.brief(cost)}</span>` : ''}`, 'row')}</li>`;
   }
   const adder = (place, text) => editing && !editing.item && !editing.want && editing.place === place ? slot : act('new', place, `${icon('plus')}${text}`, 'plan-add');
   const wantId = gap => `${gap.date}|${gap.category}|${gap.city}`;
@@ -182,10 +149,9 @@ const Plan = (() => {
     const spent = entries.filter(entry => !entry.ends).reduce((sum, entry) => sum + Money.of(entry.item), 0), same = days.filter(one => one.stay?.id === day.stay?.id && !one.out), several = blocks(days.filter(one => !one.out)).length > 1;
     const where = day.out ? 'Fora das datas da viagem' : day.cities.length > 1 ? day.cities.join(', depois ') : day.stay ? `${day.stay.city}${same.length > 1 ? `, dia ${same.indexOf(day) + 1} de ${same.length}` : ''}` : several ? dayList(list, day.date).some(({ item }) => moves(item)) ? 'Dia de viagem' : 'Sem cidade definida' : '';
     const bed = list.find(item => sleeps(item) && item.item_date && item.item_date < date && date < (item.end_date || ''));
-    const step = (to, name, text) => days.length > 1 ? `<button type="button" class="icon-button" data-plan="day" data-id="${to?.date || ''}" aria-label="${text}" title="${text}"${to ? '' : ' disabled'}>${icon(name)}</button>` : '';
-    return `<header class="day-head"><div><h3>${date === now().day ? 'Hoje, ' : ''}${date === now().day ? title(date).toLowerCase() : title(date)}</h3>${where ? `<p>${esc(where)}</p>` : ''}</div><span>${step(days[i - 1], 'chevron-left', 'Dia anterior')}${step(days[i + 1], 'chevron-right', 'Próximo dia')}</span></header>
+    return `<header class="day-head"><div><h3>${date === now().day ? 'Hoje, ' : ''}${date === now().day ? title(date).toLowerCase() : title(date)}</h3>${where ? `<p>${esc(where)}</p>` : ''}</div>${spent ? `<b aria-label="Custos do dia">${Money.brief(spent)}</b>` : ''}</header>
       <ol class="agenda" data-day="${date}">${entries.map(entry => line(journey, entry)).join('')}${missing.map(gap => `<li${editing?.want === wantId(gap) ? ' class="open"' : ''}>${want(gap, true)}</li>`).join('')}${bed && editing?.item?.id !== bed.id ? `<li class="bed">${act('item', bed.id, `<span class="at"></span>${tile(icon('bed-double'))}<span class="row-text"><strong>${esc(bed.title)}</strong><small>Noite ${nights(bed.item_date, date) + 1} de ${nightsOf(bed)}</small></span>`, 'row')}</li>` : ''}</ol>
-      ${bed && editing?.item?.id === bed.id && editing.place !== 'custos' ? slot : ''}${spent ? `<p class="day-total"><span>Custos do dia</span><b>${Money.brief(spent)}</b></p>` : ''}${adder(date, 'Adicionar neste dia')}`;
+      ${bed && editing?.item?.id === bed.id && editing.place !== 'custos' ? slot : ''}`;
   }
   function stripMarkup(journey, list, days, open) {
     const loose = list.filter(isIdea).length, today = now().day;
@@ -196,14 +162,15 @@ const Plan = (() => {
   function ideasMarkup(journey, list, days) {
     const loose = list.filter(isIdea);
     return `<header class="day-head"><div><h3>Ideias</h3><p>${days.length ? 'O que ainda não tem dia' : 'Com as datas da viagem, os dias aparecem aqui'}</p></div>${days.length ? '' : `<button type="button" class="link" data-journey-action="edit" data-id="${esc(journey.id)}">${icon('calendar')}Escolher as datas</button>`}</header>
-      <ol class="agenda loose">${loose.map(item => line(journey, { item }, false)).join('')}</ol>${adder('ideias', 'Adicionar uma ideia')}`;
+      <ol class="agenda loose">${loose.map(item => line(journey, { item }, false)).join('')}</ol>`;
   }
   function markup(journey) {
     const list = items.get(journey.id);
     if (!list) return '<p class="empty">Carregando…</p>';
     const days = strip(journey, list), open = dayOf(journey, list, days), route = open === 'ideias' ? '' : Streets.route(dayList(list, open).filter(entry => !entry.ends && !moves(entry.item)).map(entry => entry.item));
+    const add = adder(open, open === 'ideias' ? 'Adicionar uma ideia' : 'Adicionar neste dia'), hint = text => ` aria-label="${text}" title="${text}"`;
     return `${stripMarkup(journey, list, days, open)}${open === 'ideias' ? ideasMarkup(journey, list, days) : dayMarkup(journey, list, days, open)}
-      ${list.some(item => item.item_date) ? `<div class="plan-foot">${route ? `<a class="link" href="${esc(route)}" target="_blank" rel="noopener">${icon('route')}Caminho do dia no Google Maps</a>` : ''}${act('share', journey.id, `${icon('share-2')}Mandar o roteiro para o grupo`)}</div>` : ''}`;
+      ${add === slot ? add : `<div class="plan-foot">${add}${route ? `<a class="icon-button" href="${esc(route)}" target="_blank" rel="noopener"${hint('Caminho do dia no Google Maps')}>${icon('route')}</a>` : ''}${list.some(item => item.item_date) ? act('share', journey.id, icon('share-2'), 'icon-button', hint('Mandar o roteiro para o grupo')) : ''}</div>`}`;
   }
 
   /* ---- The summary: what is booked and what is missing ---- */
@@ -217,27 +184,52 @@ const Plan = (() => {
   function needsMarkup(journey) {
     const now = status(journey);
     if (!now?.all) return '';
-    const idea = item => act('item', item.id, `${tile(icon(CATEGORIES[item.category][1]))}<span class="row-text"><strong>${esc(item.title)}</strong><small>${esc([shortDay(item.item_date), sleeps(item) ? detailOf(item) : hour(item.item_time)].filter(Boolean).join(', '))}</small></span>${Number(item.estimated_cost) ? `<span class="row-side">${Money.brief(Money.of(item))}${original(item)}</span>` : ''}`, 'row');
+    const idea = item => act('item', item.id, `${tile(icon(CATEGORIES[item.category][1]))}<span class="row-text">${esc(item.title)}</span><span class="row-side">${dayMonth(item.item_date)}</span>`, 'row');
     const order = [...now.missing.map(gap => ({ date: gap.date, last: Boolean(gap.nights), text: want(gap) })), ...now.ideas.map(item => ({ date: item.item_date, last: sleeps(item), text: idea(item) }))].sort((a, b) => a.date.localeCompare(b.date) || a.last - b.last).map(one => one.text);
     return `<section class="part">${heading('ticket-check', 'Reservas', `<span class="note">${now.done} de ${now.all} ${now.all === 1 ? 'feita' : 'feitas'}</span>`)}<div class="ready-bar" role="img" aria-label="${now.done} de ${now.all} prontas"><span style="width:${now.done / now.all * 100}%"></span></div>
       ${order.length ? `<div class="rows needs">${order.slice(0, 3).join('')}</div>${order.length > 3 ? `<details class="needs-more"><summary>Ver mais ${order.length - 3}${icon('chevron-down')}</summary><div class="rows needs">${order.slice(3).join('')}</div></details>` : ''}` : '<p class="empty">Tudo pronto.</p>'}</section>`;
   }
 
-  /* ---- The costs ---- */
-  /* The kinds that are open in the list. */
-  const unfolded = new Set();
+  /* ---- The costs: what was spent, and who owes whom ---- */
+  /* The kinds that are open in the list, and the side that the phone shows. */
+  const unfolded = new Set(); let side = 'gastos';
   function costsMarkup(journey) {
     const list = items.get(journey.id);
     if (!list) return '<p class="empty">Carregando…</p>';
-    const everyone = Social.participants(journey), sum = Money.split(list, everyone, item => sharers(journey, item, everyone)), several = everyone.length > 1, paid = list.filter(item => Number(item.estimated_cost) || item.category === 'custo').sort((a, b) => Money.of(b) - Money.of(a));
-    const person = one => `<div class="row">${Social.face(one.name, one.user)}<span class="row-text"><strong>${esc(one.name)}</strong>${one.own ? `<small>${Money.show(one.shared)} da divisão e ${Money.show(one.own)} individual</small>` : ''}</span><span class="row-side">${Money.show(one.total)}</span></div>`;
-    const cost = item => editing?.place === 'custos' && editing.item?.id === item.id ? slot : act('cost', item.id, `<span class="row-text">${esc(item.title)}<small>${[item.item_date && shortDay(item.item_date), !several ? '' : !item.is_shared ? `só ${item.created_by === Account.me() ? 'você' : esc(author(journey, item) || 'uma pessoa')}` : sharers(journey, item, everyone).length < everyone.length ? `dividido por ${sharers(journey, item, everyone).length}` : ''].filter(Boolean).join(', ')}</small></span><span class="row-side">${Money.show(Money.of(item))}${original(item)}</span>`, 'row');
+    const everyone = Social.participants(journey), done = settled.get(journey.id) || [], sum = Split.sums(list, everyone, item => sharers(journey, item, everyone), done), several = everyone.length > 1, me = sum.people.find(mine);
+    const paid = list.filter(item => Number(item.estimated_cost) || item.category === 'custo').sort((a, b) => Money.of(b) - Money.of(a)), told = list.some(item => item.paid_by) || done.length, inShown = cents => Money.show(Money.turn(cents, 'BRL')), name = person => esc(called(person, everyone));
+    const cost = item => { const who = several ? sharers(journey, item, everyone) : [], few = who.length && who.length < everyone.length ? who.length > 2 ? `para ${who.length}` : `${who.length === 1 ? 'só ' : 'para '}${andList(who.map(one => called(one, everyone)))}` : '';
+      return editing?.place === 'custos' && editing.item?.id === item.id ? slot : act('cost', item.id, `<span class="row-text">${esc(item.title)}<small class="one-line">${esc([item.item_date && dayMonth(item.item_date), several && (payerOf(item, everyone) || 'a pagar'), few].filter(Boolean).join(', '))}</small></span><span class="row-side">${Money.brief(Money.of(item))}</span>`, 'row'); };
     // One line for each kind, the biggest first; its items are inside.
     const kinds = Object.keys(CATEGORIES).map(kind => ({ kind, own: paid.filter(item => (CATEGORIES[item.category] ? item.category : 'custo') === kind) })).filter(({ own }) => own.length).map(one => ({ ...one, sum: one.own.reduce((sum, item) => sum + Money.of(item), 0) })).sort((a, b) => b.sum - a.sum);
-    const group = ({ kind, own, sum }) => `<details class="cost-kind" data-kind="${kind}"${kinds.length === 1 || unfolded.has(kind) ? ' open' : ''}><summary class="row">${tile(icon(CATEGORIES[kind][1]))}<span class="row-text"><strong>${{ restaurante: 'Comida', transporte: 'Trajeto', custo: 'Outros' }[kind] || CATEGORIES[kind][0]}</strong><small>${plural(own.length, 'item', 'itens')}</small></span><span class="row-side">${Money.show(sum)}</span>${icon('chevron-down')}</summary>${own.map(cost).join('')}</details>`;
-    return `<header class="cost-total"><b>${Money.show(sum.total)}</b>${sum.total ? '' : '<span>Nenhum custo ainda</span>'}<div class="currency" role="group" aria-label="Mostrar em">${Object.entries(CURRENCIES).map(([code, [sign, word]]) => `<button type="button" data-plan="currency" data-id="${code}" aria-pressed="${code === Money.shown}" aria-label="Mostrar em ${word}">${sign}</button>`).join('')}</div>${Money.shown !== 'BRL' || paid.some(item => (item.currency || 'BRL') !== 'BRL') ? `<p>Cotação de ${dayMonth(Money.rates.date)}: euro a ${Money.show(Math.round(Money.rates.BRL * 100), 'BRL')} e dólar a ${Money.show(Math.round(Money.rates.BRL / Money.rates.USD * 100), 'BRL')}.</p>` : ''}</header>
-      ${several && sum.total ? `<section class="part">${heading('users', 'Quanto fica para cada um')}<div class="rows costs-people">${sum.people.map(person).join('')}</div>${sum.gone ? `<p class="empty">${Money.show(sum.gone)} são de quem já saiu.</p>` : ''}</section>` : ''}
-      <section class="part">${paid.length ? `${heading('wallet', 'Por tipo')}<div class="rows costs-list">${kinds.map(group).join('')}</div>` : ''}${adder('custos', 'Adicionar um custo')}</section>`;
+    const group = ({ kind, own, sum }) => `<details class="cost-kind" data-kind="${kind}"${kinds.length === 1 || unfolded.has(kind) ? ' open' : ''}><summary class="row">${tile(icon(CATEGORIES[kind][1]))}<span class="row-text">${{ restaurante: 'Comida', transporte: 'Trajeto', custo: 'Outros' }[kind] || CATEGORIES[kind][0]}</span><span class="row-side">${Money.brief(sum)}</span>${icon('chevron-down')}</summary>${own.map(cost).join('')}</details>`;
+    const left = sum.total - sum.done, spent = `<section class="part spent">
+      <div class="cost-sums">${several && me ? `<p><small>Meus gastos</small><b>${Money.show(me.share)}</b></p>` : ''}<p><small>${several ? 'Total do grupo' : 'Total'}</small><b>${Money.show(sum.total)}</b></p></div>
+      ${several && told && left > 0 ? `<p class="empty">${Money.show(left)} ainda a pagar.</p>` : ''}
+      ${adder('custos', 'Adicionar um gasto')}${paid.length ? `<div class="rows costs-list">${kinds.map(group).join('')}</div>` : ''}${ratesText(paid)}</section>`;
+    const tabs = several ? `<nav class="segmented cost-tabs" aria-label="Partes dos custos">${[['gastos', 'Gastos'], ['saldos', 'Saldos']].map(([key, text]) => `<button type="button" data-plan="side" data-id="${key}"${side === key ? ' class="active" aria-current="true"' : ''}>${text}</button>`).join('')}</nav>` : '';
+    const top = `<header class="cost-top">${tabs}<div class="cost-coin">${Money.picker(Money.shown, 'data-shown aria-label="Mostrar os valores em"')}</div></header>`;
+    if (!several) return top + spent;
+    const balance = one => { const even = Math.abs(one.balance) < Split.SMALL;
+      return `<div class="row">${Social.face(one.name, one.user)}<span class="row-text"><strong>${name(one)}${mine(one) ? ' (eu)' : ''}</strong><small>${told ? `pagou ${inWhole(one.paid)} de ${inWhole(one.share)}` : `parte de ${inWhole(one.share)}`}</small></span><span class="row-side${even ? '' : one.balance > 0 ? ' gets' : ' owes'}">${even ? 'em dia' : `${one.balance > 0 ? '+' : '−'} ${inShown(Math.abs(one.balance))}`}</span></div>`; };
+    const transfer = ({ from, to, cents }) => { const id = `${Split.ref(from)}|${Split.ref(to)}|${cents}`; return editing?.want === id ? slot : `<div class="plan-item"><p class="row"><span class="row-text"><span><strong>${name(from)}</strong> deve para <strong>${name(to)}</strong></span><b class="owes">${inShown(cents)}</b></span></p>${act('settle', id, 'Já pagou')}</div>`; };
+    const known = id => name(sum.people.find(one => Split.is(one, id)) || { name: 'Quem saiu' });
+    const past = item => `<div class="plan-item"><p class="row"><span class="row-text">${known(item.paid_by)} pagou ${Money.brief(Money.cents(item.estimated_cost), item.currency || 'BRL')} para ${known(item.paid_to)}<small>${formatDateShort(item.created_at.slice(0, 10))}</small></span></p>${act('delete', item.id, icon('trash'), 'icon-button', ' aria-label="Apagar este pagamento" title="Apagar este pagamento"')}</div>`;
+    const moves = Split.transfers(sum.people);
+    return `${top}<div class="cost-sides" data-side="${side}">${spent}<section class="part balances">
+      <div class="rows costs-people">${sum.people.filter(one => !one.gone || Math.abs(one.balance) >= Split.SMALL).map(balance).join('')}</div>
+      ${moves.length ? `<div class="rows debts">${moves.map(transfer).join('')}</div>` : `<p class="empty">${told ? 'Ninguém deve nada.' : 'Diga quem pagou cada gasto e as dívidas aparecem aqui.'}</p>`}
+      ${sum.lost ? `<p class="empty">${Money.show(sum.lost)} são de quem já saiu.</p>` : ''}
+      ${editing?.want === 'pay' ? slot : act('settle', 'pay', `${icon('plus')}Registrar um pagamento entre vocês`, 'plan-add')}
+      ${done.length ? `<details class="needs-more"><summary>${plural(done.length, 'pagamento feito', 'pagamentos feitos')}${icon('chevron-down')}</summary><div class="rows">${done.map(past).join('')}</div></details>` : ''}</section></div>`;
+  }
+  const inWhole = cents => Money.brief(Math.round(cents / 100) * 100);
+  /* The rates of the currencies that are in the list. A currency of small value is told by the thousand. */
+  function ratesText(paid) {
+    const codes = [...new Set(paid.map(item => item.currency || 'BRL'))].filter(code => code !== Money.shown && Money.rates[code]);
+    if (!codes.length) return '';
+    const one = code => { const by = Money.turn(100, code) < 10 ? 1000 : 1; return `${Money.brief(by * 100, code)} = ${Money.show(Money.turn(by * 100, code))}`; };
+    return `<p class="rate">Cotação de ${dayMonth(Money.rates.date)}: ${codes.map(one).join(', ')}. O que já foi pago fica na cotação do dia.</p>`;
   }
 
   /* The panes are drawn apart from the rest, so new items never move the page. What is being written is never thrown away. */
@@ -274,12 +266,11 @@ const Plan = (() => {
   }
   /* An answer that left before a newer one is not used. */
   let turn = 0;
-  const query = () => db().from('itinerary_items').select(ITEM), keep = (id, list) => { items.set(id, list); Cache.write(`plan:${id}`, list); };
+  const query = () => db().from('itinerary_items').select(ITEM), sort = (id, list) => { items.set(id, list.filter(item => !isSettled(item))); settled.set(id, list.filter(isSettled)); }, keep = (id, list) => { sort(id, list); Cache.write(`plan:${id}`, list); };
   async function load(id) {
-    const kept = Cache.read('currency'), rates = Cache.read('rates');
-    if (kept in CURRENCIES) Money.shown = kept;
-    if (rates?.BRL && rates.USD) Money.rates = rates;
-    if (!items.has(id)) { const kept = Cache.read(`plan:${id}`); if (kept) { items.set(id, kept); draw(id); } }
+    const kept = Cache.read('currency');
+    Money.use(Cache.read('rates')); if (Money.rates[kept]) Money.shown = kept;
+    if (!items.has(id)) { const kept = Cache.read(`plan:${id}`); if (kept) { sort(id, kept); draw(id); } }
     turn += 1;
     try {
       const fresh = await allRows(() => query().eq('trip_id', id).order('created_at').order('id'));
@@ -301,7 +292,7 @@ const Plan = (() => {
   function todayMarkup() {
     const { day, time } = now(), journey = Journeys.records().find(one => one.status === 'planejada' && one.startDate && one.startDate <= day && (one.endDate || one.startDate) >= day);
     if (!journey) return '';
-    const entries = dayList(items.get(journey.id) || Cache.read(`plan:${journey.id}`) || [], day), at = entry => hour(entry.ends ? entry.item.end_time : entry.item.item_time), next = entries.findIndex(entry => !at(entry) || at(entry) >= time), left = next < 0 ? [] : entries.slice(next);
+    const entries = dayList(items.get(journey.id) || (Cache.read(`plan:${journey.id}`) || []).filter(item => !isSettled(item)), day), at = entry => hour(entry.ends ? entry.item.end_time : entry.item.item_time), next = entries.findIndex(entry => !at(entry) || at(entry) >= time), left = next < 0 ? [] : entries.slice(next);
     if (!left.length) return '';
     const { item, ends } = left[0], city = calendar(journey).find(one => one.date === day)?.stay?.city;
     return `<div class="notice"><span>Hoje${city ? ` em ${esc(city)}` : ''}: ${[at(left[0]), ends ? `${sleeps(item) ? 'saída de' : 'fim de'} ${esc(item.title)}` : esc(item.title)].filter(Boolean).join(' ')}${left.length > 1 ? ` e mais ${left.length - 1}` : ''}</span>${act('today', journey.id, 'Ver', '')}</div>`;
@@ -334,27 +325,38 @@ const Plan = (() => {
     const from = item || start, days = calendar(journey), listed = days.length > 0 && days.length <= 62, everyone = Social.participants(journey), stays = M.stays(journey), blocksNow = blocks(days);
     const cityOf = date => days.find(day => day.date === date)?.stay?.city || '', blockOf = date => blocksNow.find(block => block.days.some(day => day.date === date));
     const field = (label, name, attributes = '', value = '') => `<label class="field"><span class="label">${label}</span><input class="form-input" name="${name}" value="${esc(value)}" ${attributes}></label>`;
-    const choices = (name, list, chosen, kind = '') => `<div class="choices ${kind}">${list.map(([value, text, picture]) => `<label><input type="radio" name="${name}" value="${value}"${value === chosen ? ' checked' : ''}><span>${picture ? icon(picture) : ''}${text}</span></label>`).join('')}</div>`;
+    const choices = (name, list, chosen, kind = '', type = 'radio') => `<div class="choices ${kind}">${list.map(([value, text, picture]) => `<label><input type="${type}" name="${name}" value="${value}"${[].concat(chosen).includes(value) ? ' checked' : ''}><span>${picture ? icon(picture) : ''}${text}</span></label>`).join('')}</div>`;
     // The days of the trip are chosen by name; any other one opens the calendar of the phone.
     const dayField = (name, value) => { const other = Boolean(value) && !days.some(day => day.date === value);
       return `<div class="field"><label class="label" for="plan-${name}"></label>${listed ? `<select class="control" id="plan-${name}" data-day-of="${name}"><option value="">Sem dia ainda</option>${days.map(day => `<option value="${day.date}"${day.date === value ? ' selected' : ''}>${shortDay(day.date)}${stays.length > 1 && day.stay ? `, ${esc(day.stay.city)}` : ''}</option>`).join('')}<option value="other"${other ? ' selected' : ''}>Outra data…</option></select>` : ''}<input class="form-input" ${listed ? 'aria-label="Outra data"' : `id="plan-${name}"`} name="${name}" type="date" value="${esc(value)}"${listed && !other ? ' hidden' : ''}></div>`; };
-    const writer = item && item.created_by !== Account.me() ? author(journey, item) : '', category = from.category || (place === 'custos' ? 'custo' : 'passeio');
-    const about = item ? [item.address, Number(item.estimated_cost) ? Money.brief(Money.cents(item.estimated_cost), item.currency || 'BRL') : '', item.notes, item.url ? 'com link' : ''].filter(Boolean).join(', ') : '';
-    let cityTouched = Boolean(item?.city && item.city !== cityOf(item.item_date)), endTouched = Boolean(from.end_date), kindTouched = Boolean(item || from.category || place === 'custos'), timeTouched = Boolean(item?.item_time);
+    const quick = place === 'custos', several = everyone.length > 1, names = people(everyone), self = everyone.find(mine);
+    const payer = !item ? quick && self ? Split.ref(self) : '' : everyone.some(person => Split.is(person, item.paid_by)) ? Split.ref(everyone.find(person => Split.is(person, item.paid_by))) : item.paid_by;
+    if (payer && payer !== Split.EACH && !names.some(([id]) => id === payer)) names.push([payer, 'Quem saiu']);
+    const category = from.category || (quick ? 'custo' : 'passeio');
+    const about = item ? [quick ? '' : Number(item.estimated_cost) ? Money.brief(Money.cents(item.estimated_cost), item.currency || 'BRL') : '', quick ? '' : payerOf(item, everyone), item.address, item.notes, item.url ? 'com link' : ''].filter(Boolean).join(', ') : '';
+    let cityTouched = Boolean(item?.city && item.city !== cityOf(item.item_date)), endTouched = Boolean(from.end_date), kindTouched = Boolean(item || from.category), bookTouched = Boolean(item?.booked), shareTouched = Boolean(Object.keys(item?.shares || {}).length || item?.is_shared === false), timeTouched = Boolean(item?.item_time);
     const node = document.createElement('form');
     node.className = 'plan-edit'; node.noValidate = true; node.setAttribute('aria-label', item ? 'Editar item' : 'Adicionar');
-    node.innerHTML = `<input class="form-input plan-title" name="title" maxlength="120" autocomplete="off" enterkeyhint="done" aria-label="O que é" value="${esc(from.title)}">
-      ${choices('category', Object.entries(CATEGORIES).map(([value, [, picture]]) => [value, KINDS[value], picture]), category, 'kinds')}
-      <div class="pair when" id="plan-start">${dayField('item_date', from.item_date || '')}${field('Hora', 'item_time', 'type="time"', hour(from.item_time))}</div>
+    const kinds = choices('category', Object.entries(CATEGORIES).map(([value, [, picture]]) => [value, KINDS[value], picture]), category, 'kinds');
+    const day = dayField('item_date', from.item_date || ''), clock = field('Hora', 'item_time', 'type="time"', hour(from.item_time));
+    const when = `${quick ? `<div id="plan-start">${clock}</div>` : `<div class="pair when" id="plan-start">${day}${clock}</div>`}
       <div class="pair when" id="plan-end">${dayField('end_date', from.end_date || '')}${field('Hora', 'end_time', 'type="time"', hour(from.end_time))}</div>
-      <label class="check-line" id="plan-booked"><input type="checkbox" name="booked" value="1"${item?.booked ? ' checked' : ''}><span class="knob" aria-hidden="true"></span><span class="row-text">Já está reservado</span></label>
-      ${item?.url || item?.address ? `<p class="plan-links">${item.address ? `<a class="link" href="${esc(Streets.link(item))}" target="_blank" rel="noopener">${icon('map-pin')}Ver no Google Maps</a>` : ''}${item.url ? `<a class="link" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">${icon('external-link')}Abrir o link</a>` : ''}</p>` : ''}
-      <details class="more-fields"${category === 'custo' ? ' open' : ''}><summary><span>Lugar, valor e anotações${about ? `<small>${esc(about)}</small>` : ''}</span>${icon('chevron-down')}</summary>
-        <div class="pair">${field('Endereço ou lugar', 'address', 'maxlength="200" autocomplete="off"', from.address)}${field('Cidade', 'city', 'maxlength="120" autocomplete="off" list="plan-cities"', from.city ?? (cityOf(from.item_date) || (stays.length === 1 ? stays[0].city : '')))}<datalist id="plan-cities">${[...new Set(stays.map(stop => stop.city))].map(city => `<option value="${esc(city)}">`).join('')}</datalist></div>
-        <div class="pair"><div class="field"><label class="label" for="plan-cost">Valor total</label><div class="money"><select class="control" name="currency" aria-label="Moeda">${Object.entries(CURRENCIES).map(([code, [sign]]) => `<option value="${code}"${code === (item?.currency || Cache.read('spend') || 'BRL') ? ' selected' : ''}>${sign}</option>`).join('')}</select><input class="form-input" id="plan-cost" name="cost" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${item && Number(item.estimated_cost) ? Number(item.estimated_cost).toFixed(2).replace('.', ',') : ''}"></div></div>
-          <fieldset class="field"><legend class="label">Quem paga</legend>${choices('is_shared', [['1', 'Todos'], ['', writer ? `Só ${esc(writer)}` : 'Só eu']], (item?.is_shared ?? true) ? '1' : '')}</fieldset></div><p class="empty" id="money-note" role="status"></p><p class="empty" id="share-note" role="status"></p>
+      <label class="check-line" id="plan-booked"><input type="checkbox" name="booked" value="1"${item?.booked ? ' checked' : ''}><span class="knob" aria-hidden="true"></span><span class="row-text">Já está reservado</span></label>`;
+    const options = (list, chosen) => list.map(([value, text]) => `<option value="${value}"${value === chosen ? ' selected' : ''}>${esc(text)}</option>`).join(''), how = item?.share_how || '';
+    const payers = several ? `<label class="field"><span class="label">Pago por</span><select class="control" name="paid_by">${options([...names, [Split.EACH, 'Cada um pagou o seu'], ['', 'Ninguém ainda']], payer)}</select></label>` : '';
+    const spent = `<div class="field"><label class="label" for="plan-cost">Valor</label><div class="money">${Money.picker(item?.currency || Cache.read('spend') || 'BRL', 'name="currency" aria-label="Moeda"')}<input class="form-input" id="plan-cost" name="cost" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${item && Number(item.estimated_cost) ? Money.plain(Money.cents(item.estimated_cost)) : ''}"></div><p class="empty" id="money-note" role="status"></p></div>
+      ${quick ? `<div class="pair${several ? '' : ' alone'}">${payers}${day}</div>` : payers}
+      ${several ? `<fieldset class="field split"><legend class="label">Dividir</legend><select class="control" name="share_how" aria-label="Como dividir">${options([['', 'Por igual'], ['partes', 'Por partes'], ['valores', 'Por valor']], how)}</select>
+        ${everyone.map((person, i) => `<div class="split-row"><label><input type="checkbox" name="share" value="${names[i][0]}"><span>${esc(names[i][1])}</span></label><input class="form-input" data-weight="${i}" inputmode="decimal" autocomplete="off" aria-label="Quanto de ${esc(names[i][1])}"><output></output></div>`).join('')}<p class="empty" id="share-note" role="status"></p></fieldset>` : ''}`;
+    const where = `<div class="pair">${field('Endereço ou lugar', 'address', 'maxlength="200" autocomplete="off"', from.address)}${field('Cidade', 'city', 'maxlength="120" autocomplete="off" list="plan-cities"', from.city ?? (cityOf(from.item_date) || (stays.length === 1 ? stays[0].city : '')))}<datalist id="plan-cities">${[...new Set(stays.map(stop => stop.city))].map(city => `<option value="${esc(city)}">`).join('')}</datalist></div>
         ${field('Link', 'url', 'inputmode="url" maxlength="500" autocomplete="off" autocapitalize="none" placeholder="https://"', item?.url)}
-        <label class="field"><span class="label">Anotações</span><textarea class="control" name="notes" rows="2" maxlength="1000">${esc(item?.notes)}</textarea></label></details>
+        <label class="field"><span class="label">Anotações</span><textarea class="control" name="notes" rows="2" maxlength="1000">${esc(item?.notes)}</textarea></label>`;
+    // In Custos the value comes first; in the plan, the day.
+    node.innerHTML = `<input class="form-input plan-title" name="title" maxlength="120" autocomplete="off" enterkeyhint="done" aria-label="O que é" value="${esc(from.title)}">
+      ${quick ? spent : `${kinds}${when}`}
+      ${item?.url || item?.address ? `<p class="plan-links">${item.address ? `<a class="link" href="${esc(Streets.link(item))}" target="_blank" rel="noopener">${icon('map-pin')}Ver no Google Maps</a>` : ''}${item.url ? `<a class="link" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">${icon('external-link')}Abrir o link</a>` : ''}</p>` : ''}
+      <details class="more-fields"${!quick && category === 'custo' ? ' open' : ''}><summary><span>${quick ? 'Tipo, hora, lugar e anotações' : 'Valor, lugar e anotações'}${about ? `<small>${esc(about)}</small>` : ''}</span>${icon('chevron-down')}</summary>
+        ${quick ? `${kinds}${when}` : spent}${where}</details>
       <p class="error" role="alert"></p><footer>${item ? act('delete', item.id, `${icon('trash')}Apagar`, 'link danger') : ''}<button type="button" class="link quiet" data-plan="close">Cancelar</button><button class="button">${item ? 'Salvar' : 'Adicionar'}</button></footer>`;
     const find = selector => node.querySelector(selector), fields = node.elements;
     async function save() {
@@ -363,18 +365,29 @@ const Plan = (() => {
       const endTime = spans ? values.end_time : '';
       if (url && !/^[a-z][a-z0-9+.-]*:/i.test(url)) url = `https://${url}`;
       if (!name) return values.category === 'hospedagem' ? 'Escreva o nome da hospedagem.' : 'Escreva o que é.';
+      // "Jantar 20h" as a cost, without a day, is only a cost.
+      if (quick && !values.item_date && !timeTouched) values.item_time = '';
       if ((values.item_time || endDate || endTime) && !values.item_date) return 'Escolha também o dia.';
       if (endDate && endDate < values.item_date) return values.category === 'hospedagem' ? 'A saída vem depois da entrada.' : 'A chegada vem depois da saída.';
       if (cost === null) return 'Confira o valor. Exemplo: 1.250,50';
       if (url && !/^https?:\/\/\S+$/i.test(url)) return 'O link precisa começar com https://';
-      const next = { title: name, category: values.category, item_date: values.item_date || null, item_time: values.item_time || null, end_date: endDate || null, end_time: endTime || null, city: values.city.trim(), address: values.address.trim(), estimated_cost: cost, currency: values.currency, booked: spans && Boolean(values.booked), is_shared: Boolean(values.is_shared), url, notes: values.notes.trim() };
+      const spot = { city: values.city.trim(), item_date: values.item_date }, all = sharers(journey, spot, everyone).map(Split.ref), who = several ? new FormData(node).getAll('share') : [], payer = cost && values.paid_by || '', by = values.share_how || '';
+      if (cost && several && !who.length) return 'Escolha entre quem divide.';
+      const parts = weights(); if (cost && several && by && parts.some(one => one === null)) return by === 'partes' ? 'Confira as partes. Exemplo: 1 ou 2' : 'Confira os valores de cada um.';
+      if (cost && by === 'valores' && parts.reduce((sum, one) => sum + Money.cents(one), 0) !== Money.cents(cost)) return 'Os valores de cada um precisam somar o total.';
+      if (cost && by === 'partes' && !parts.some(Boolean)) return 'Alguém precisa ter pelo menos uma parte.';
+      // By the same for everybody of that part of the trip, nothing is kept: who arrives later is counted too.
+      const auto = !cost || !several || !by && (!shareTouched || who.length === all.length && all.every(id => who.includes(id))), shares = auto ? {} : Object.fromEntries(everyone.map((person, i) => [Split.ref(person), parts[i]]).filter(([id, weight]) => who.includes(id) && (!by || weight)));
+      const rate = !payer || values.currency === 'BRL' ? null : item?.paid_by && item.currency === values.currency && Number(item.paid_rate) || Money.rate(values.currency);
+      const next = { title: name, category: values.category, item_date: values.item_date || null, item_time: values.item_time || null, end_date: endDate || null, end_time: endTime || null, city: values.city.trim(), address: values.address.trim(), estimated_cost: cost, currency: values.currency, booked: spans && Boolean(values.booked), is_shared: true, paid_by: payer, paid_rate: rate, shares, share_how: auto ? '' : by, url, notes: values.notes.trim() };
       // The old point on the map is not of the new address.
       if (item && item.lat !== null && (next.address !== item.address || next.city !== item.city)) Object.assign(next, { lat: null, lng: null });
-      if (cost) Cache.write('spend', values.currency);
+      if (cost && !item) Cache.write('spend', values.currency);
       if (place === 'custos') unfolded.add(next.category);
       if (item) {
+        const tidy = shares => JSON.stringify(Object.entries(shares || {}).sort());
         // Only what changed goes, so two people can work on the same item.
-        const same = (field, value) => field.endsWith('_time') ? hour(item[field]) === hour(value) : field === 'estimated_cost' ? Number(item[field]) === value : (item[field] ?? null) === value, edits = Object.fromEntries(Object.entries(next).filter(([field, value]) => !same(field, value)));
+        const same = (field, value) => field.endsWith('_time') ? hour(item[field]) === hour(value) : field === 'estimated_cost' ? Number(item[field]) === value : field === 'paid_rate' ? Number(item[field] || 0) === Number(value || 0) : field === 'shares' ? tidy(item[field]) === tidy(value) : (item[field] ?? null) === value, edits = Object.fromEntries(Object.entries(next).filter(([field, value]) => !same(field, value)));
         if (Object.keys(edits).length) await Social.changed(db().from('itinerary_items').update(edits).eq('id', item.id).select('id'));
       } else await Account.run(db().from('itinerary_items').insert({ trip_id: journey.id, ...next }));
       if (place !== 'custos' && (!item || next.item_date !== item.item_date)) chosen.set(journey.id, next.item_date || (next.category === 'custo' ? place : 'ideias'));
@@ -393,35 +406,56 @@ const Plan = (() => {
     /* The words, the second date and the city follow what is chosen, until the person writes another one. */
     function follow() {
       const kind = fields.category.value, [first, second, example, none] = WORDS[kind], date = fields.item_date.value;
-      find('[for="plan-item_date"]').textContent = first; fields.title.placeholder = example; find('#plan-end').hidden = find('#plan-booked').hidden = !second;
+      find('[for="plan-item_date"]').textContent = quick ? 'Quando' : first; fields.title.placeholder = example; find('#plan-end').hidden = find('#plan-booked').hidden = !second;
       // What starts and ends in the open day only asks the hour.
-      find('#plan-start').classList.toggle('only-hour', !item && !second && days.some(day => day.date === date) && date === place);
+      find('#plan-start').classList.toggle('only-hour', !quick && !item && !second && days.some(day => day.date === date) && date === place);
       if (second) { find('[for="plan-end_date"]').textContent = second; const empty = find('#plan-end_date option[value=""]'); if (empty) empty.textContent = none; }
       if (!endTouched) { const leave = kind === 'hospedagem' && blockOf(date)?.leave; setDay('end_date', leave && leave > date ? leave : ''); }
       if (!cityTouched && cityOf(date)) fields.city.value = cityOf(date);
-      if (kind === 'custo') find('.more-fields').open = true;
+      if (kind === 'custo' && !quick) find('.more-fields').open = true;
     }
-    /* Says who shares, when not everyone is in that city. */
-    const note = () => { const who = sharers(journey, { city: fields.city.value.trim(), item_date: fields.item_date.value }, everyone); find('#share-note').textContent = fields.is_shared.value && who.length < everyone.length ? `Divide entre quem está nessa parte: ${andList(who.map(person => person.user === Account.me() ? 'você' : person.name))}.` : '';
+    const boxes = [...node.querySelectorAll('[name="share"]')], fills = [...node.querySelectorAll('[data-weight]')], typed = new Set();
+    /* How much each one counts: 1 for all, or what is written. Null when it is not a number. */
+    const weights = () => boxes.map((box, i) => !box.checked ? 0 : !fields.share_how.value ? 1 : Money.read(fills[i].value));
+    /* Until somebody is chosen, who shares is who is in that city on that day. The amount of each one follows the value. */
+    const note = () => {
       const value = Money.read(fields.cost.value), code = fields.currency.value;
-      find('#money-note').textContent = value && code !== 'BRL' ? `Dá ${Money.brief(Money.of({ estimated_cost: value, currency: code }, 'BRL'), 'BRL')} pela cotação de ${dayMonth(Money.rates.date)}.` : ''; };
+      find('#money-note').textContent = value && code !== 'BRL' ? `Dá ${Money.brief(Money.of({ estimated_cost: value, currency: code }, 'BRL'), 'BRL')} pela cotação de ${dayMonth(Money.rates.date)}.` : '';
+      if (!several) return;
+      const here = shareTouched ? null : sharers(journey, item?.is_shared === false ? item : { city: fields.city.value.trim(), item_date: fields.item_date.value }, everyone), by = fields.share_how.value, cents = Money.cents(value);
+      if (here) boxes.forEach((box, i) => { box.checked = here.includes(everyone[i]); });
+      find('.split').dataset.how = by;
+      // By value, who was not written yet shares what is left.
+      if (by === 'valores') { const open = boxes.map((box, i) => i).filter(i => boxes[i].checked && !typed.has(i)), rest = cents - boxes.reduce((sum, box, i) => sum + (box.checked && typed.has(i) ? Money.cents(Money.read(fills[i].value)) : 0), 0); Split.deal(Math.max(rest, 0), open.map(() => 1)).forEach((part, k) => { fills[open[k]].value = Money.plain(part); }); }
+      fills.forEach((fill, i) => { fill.disabled = !boxes[i].checked; if (!boxes[i].checked) { fill.value = ''; typed.delete(i); } else if (by === 'partes' && !fill.value && document.activeElement !== fill) fill.value = '1'; });
+      const parts = weights().map(one => one || 0), dealt = parts.some(Boolean) ? Split.deal(cents, parts) : parts.map(() => 0), missing = cents - parts.reduce((sum, one) => sum + Money.cents(one), 0);
+      node.querySelectorAll('.split-row output').forEach((out, i) => { out.textContent = value && boxes[i].checked && by !== 'valores' ? Money.brief(dealt[i], code) : ''; });
+      find('#share-note').textContent = by === 'valores' && value && missing ? `${missing > 0 ? 'Falta dividir' : 'Passou do total em'} ${Money.brief(Math.abs(missing), code)}.` : ''; };
     node.addEventListener('change', event => {
       const name = event.target.dataset.dayOf;
       if (name) { const other = event.target.value === 'other'; fields[name].hidden = !other; if (!other) fields[name].value = event.target.value; else if (!fields[name].value) fields[name].value = journey.startDate; }
       if ((name || event.target.name) === 'end_date') endTouched = true;
       if (event.target.name === 'category') kindTouched = true;
       if (event.target.name === 'item_time') timeTouched = true;
+      if (event.target.name === 'booked') bookTouched = true;
+      // Who paid has it booked.
+      if (event.target.name === 'share_how') { shareTouched = shareTouched || Boolean(event.target.value); typed.clear(); fills.forEach(fill => { fill.value = ''; }); }
+      if (event.target.name === 'paid_by' && fields.paid_by.value && !bookTouched) fields.booked.checked = true;
       follow(); note();
     });
     node.addEventListener('input', event => {
       if (event.target.name === 'city') cityTouched = true;
+      if (event.target.name === 'share') shareTouched = true;
+      if (event.target.dataset.weight) typed.add(Number(event.target.dataset.weight));
       if (event.target.name === 'title' && !item) {
         const said = understand(event.target.value);
         if (!timeTouched) fields.item_time.value = said.time;
-        if (!kindTouched) { fields.category.value = said.category || 'passeio'; follow(); }
+        if (!kindTouched) { fields.category.value = said.category || (quick ? 'custo' : 'passeio'); follow(); }
       }
       note();
     });
+    // What was chosen before stays chosen.
+    if (shareTouched) { const chosenOnes = sharers(journey, item, everyone); boxes.forEach((box, i) => { box.checked = chosenOnes.includes(everyone[i]); const weight = Object.entries(item.shares || {}).find(([id]) => Split.is(everyone[i], id))?.[1]; if (how && weight) { fills[i].value = how === 'valores' ? Money.plain(Money.cents(weight)) : String(weight).replace('.', ','); typed.add(i); } }); }
     follow(); note();
     shut();
     editing = { id: journey.id, item, place, want: gap, node };
@@ -431,6 +465,32 @@ const Plan = (() => {
     if (!item) fields.title.focus({ preventScroll: true });
     const box = node.getBoundingClientRect(), page = document.querySelector('.content').getBoundingClientRect();
     if (box.top < page.top + 8 || box.bottom > page.bottom) node.scrollIntoView({ block: box.height > page.height ? 'start' : 'nearest' });
+  }
+
+  /* ---- One person pays the other back ---- */
+  function settleForm(journey, id) {
+    const [from, to, cents] = id === 'pay' ? ['', '', 0] : id.split('|'), everyone = Social.participants(journey), names = people(everyone), node = document.createElement('form');
+    [from, to].forEach(ref => { if (ref && !names.some(([id]) => id === ref)) names.push([ref, 'Quem saiu']); });
+    const pick = (label, name, chosen) => `<label class="field"><span class="label">${label}</span><select class="control" name="${name}">${chosen ? '' : '<option value="">Escolha</option>'}${names.map(([value, text]) => `<option value="${value}"${value === chosen ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select></label>`;
+    node.className = 'plan-edit settle'; node.noValidate = true; node.setAttribute('aria-label', 'Registrar um pagamento');
+    node.innerHTML = `<div class="pair">${pick('Quem pagou', 'from', from)}${pick('Para quem', 'to', to)}</div><div class="money">${Money.picker('BRL', 'name="currency" aria-label="Moeda"')}<input class="form-input" name="cost" inputmode="decimal" autocomplete="off" aria-label="Valor" placeholder="0,00" value="${cents ? Money.plain(Number(cents)) : ''}"></div>
+      <p class="error" role="alert"></p><footer><button type="button" class="link quiet" data-plan="close">Cancelar</button><button class="button">Já foi pago</button></footer>`;
+    const fields = node.elements; let code = 'BRL';
+    fields.currency.addEventListener('change', () => { const value = Money.read(fields.cost.value); if (value) fields.cost.value = Money.plain(Money.turn(Money.cents(value), code, fields.currency.value)); code = fields.currency.value; });
+    node.addEventListener('submit', async event => {
+      event.preventDefault();
+      const send = node.querySelector('footer .button'), message = node.querySelector('.error'), value = Money.read(fields.cost.value), currency = fields.currency.value;
+      if (send.disabled) return;
+      message.textContent = !fields.from.value || !fields.to.value ? 'Escolha quem pagou e para quem.' : fields.from.value === fields.to.value ? 'Escolha duas pessoas diferentes.' : value ? '' : 'Confira o valor. Exemplo: 1.250,50'; if (message.textContent) return;
+      send.disabled = true;
+      try {
+        await Account.run(db().from('itinerary_items').insert({ trip_id: journey.id, title: 'Pagamento', category: 'acerto', estimated_cost: value, currency, paid_by: fields.from.value, paid_to: fields.to.value, paid_rate: currency === 'BRL' ? null : Money.rate(currency) }));
+        await load(journey.id); shut(); Journeys.renderTrip();
+      } catch (error) { message.textContent = Account.explain(error); }
+      send.disabled = false;
+    });
+    shut(); editing = { id: journey.id, item: null, place: 'custos', want: id, node }; editing.before = written();
+    draw(journey.id, true); node.scrollIntoView({ block: 'nearest' });
   }
 
   /* ---- The cities changed places ---- */
@@ -456,17 +516,20 @@ const Plan = (() => {
     const journey = Journeys.find(Journeys.current()), list = items.get(journey?.id) || [], item = list.find(one => one.id === id);
     if (!journey) return;
     if (action === 'share') { await Social.share(asText(journey)); return; }
-    if (action === 'delete') { if (!confirm('Apagar este item?')) return; await Social.changed(db().from('itinerary_items').delete().eq('id', id).select('id')); await load(journey.id); shut(); Journeys.renderTrip(); return; }
+    if (action === 'delete') { if (!confirm(settled.get(journey.id)?.some(one => one.id === id) ? 'Apagar este pagamento? A dívida volta.' : 'Apagar este item?')) return; await Social.changed(db().from('itinerary_items').delete().eq('id', id).select('id')); await load(journey.id); shut(); Journeys.renderTrip(); return; }
     if (action === 'close') { const stale = editing?.stale; shut(); Journeys.renderTrip(); if (stale) await load(journey.id); return; }
+    // Going to the other side changes nothing of what is being written.
+    if (action === 'side') { side = id; document.querySelector('.cost-sides').dataset.side = id; document.querySelectorAll('.cost-tabs button').forEach(tab => { tab.classList.toggle('active', tab.dataset.id === id); tab.toggleAttribute('aria-current', tab.dataset.id === id); }); return; }
     if (!clean()) return;
-    if (action === 'currency') { Money.shown = id; Cache.write('currency', id); draw(journey.id, true); return; }
     if (action === 'day' && id) { shut(); chosen.set(journey.id, id); draw(journey.id, true); }
-    if (action === 'new') form(journey, { place: id, start: { item_date: ['ideias', 'custos'].includes(id) ? '' : id } });
+    if (action === 'new') form(journey, { place: id, start: { item_date: id === 'custos' ? calendar(journey).some(day => day.date === now().day) ? now().day : '' : id === 'ideias' ? '' : id } });
+    if (action === 'settle') settleForm(journey, id);
     if (action === 'gap') { const gap = gaps(journey, list).find(one => wantId(one) === id); if (gap) form(journey, { place: gap.date, gap: id, start: { category: gap.category, title: gap.title, item_date: gap.date, end_date: gap.end || '', city: gap.city } }); }
     if (action === 'item' && item) { const open = dayOf(journey, list); form(journey, { item, place: item.item_date ? open === item.item_date || item.end_date > open && item.item_date < open && sleeps(item) ? open : item.item_date : 'ideias' }); }
     if (action === 'cost' && item) unfolded.add(CATEGORIES[item.category] ? item.category : 'custo');
     if (action === 'cost' && item) form(journey, { item, place: 'custos' });
   }
+  if (typeof document !== 'undefined') document.addEventListener('change', event => { if (!event.target.matches('[data-shown]')) return; if (!clean()) { event.target.value = Money.shown; event.target.closest('.coin').querySelector('b').textContent = Money.sign(Money.shown); return; } shut(); Money.shown = event.target.value; Cache.write('currency', Money.shown); draw(Journeys.current(), true); });
   let running = false;
   if (typeof document !== 'undefined') document.addEventListener('click', async event => {
     const button = event.target.closest('[data-plan]');
@@ -477,4 +540,4 @@ const Plan = (() => {
   });
   return { following, carry, fixed: id => (items.get(id) || []).some(item => item.item_date && moves(item)), ITEM, calendar, blocks, gaps, dayList, status, understand, draw, settle, busy, shut, load, gather, todayMarkup, asText };
 })();
-if (typeof module !== 'undefined') module.exports = { Money, Plan, Streets };
+if (typeof module !== 'undefined') module.exports = { Plan, Streets };
