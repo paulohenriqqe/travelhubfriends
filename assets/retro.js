@@ -76,7 +76,7 @@ const Retro = (() => {
   function capitals() { const night = Capitals.markup(listed()); return night && part('Cidades acesas', '', night, 'Só as cidades do Brasil em que você já esteve. As capitais são as maiores, com o nome.'); }
   function overview() {
     const list = lived();
-    return `${timeline()}${lineUp(list, 'Seu line-up')}${tagGrid(list)}${growth()}${capitals()}`;
+    return `${timeline()}<div class="retro-pair">${lineUp(list, 'Seu line-up')}${tagGrid(list)}</div>${growth()}${capitals()}`;
   }
 
   /* ---- One year ---- */
@@ -116,7 +116,7 @@ const Retro = (() => {
     const cities = new Set(list.flatMap(placesOf).map(place => `${place.id}|${key(place.city)}`)).size, more = list.length - before.length, people = Social.peopleCards(list, 5);
     const facts = [plural(list.length, 'momento', 'momentos'), plural(cities, 'cidade', 'cidades'), `${Reach.percent(days, length(year))} do ano em momentos`];
     return `<header class="retro-hero"><div><b class="retro-number">${year}</b><p class="retro-say">${andList(facts)}.</p>${before.length ? `<p class="retro-than">${more ? `${plural(Math.abs(more), 'momento', 'momentos')} a ${more > 0 ? 'mais' : 'menos'} que em ${Number(year) - 1}` : `O mesmo tanto que em ${Number(year) - 1}`}</p>` : ''}${ahead.length ? `<p class="retro-than next">Ainda ${ahead.length === 1 ? 'vem' : 'vêm'} ${plural(ahead.length, 'momento', 'momentos')}</p>` : ''}</div>${ring([...list, ...ahead], year, days)}</header>
-      ${tagTiles(list, before)}${lineUp(list, `O line-up de ${year}`)}${people ? part('Quem mais esteve', '', people) : ''}${firstTimes(year)}${records(list)}`;
+      <div class="retro-pair">${tagTiles(list, before)}${lineUp(list, `O line-up de ${year}`)}${people ? part('Quem mais esteve', '', people) : ''}${firstTimes(year)}${records(list)}</div>`;
   }
 
   function render() {

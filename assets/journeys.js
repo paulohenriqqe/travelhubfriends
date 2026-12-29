@@ -116,9 +116,9 @@ const Journeys = (() => {
     });
     const unique = values => [...new Set(values.filter(Boolean))];
     const options = [
-      ['j-year', 'Todos', unique(records.map(journey => journey.startDate.slice(0, 4))).sort().reverse(), year],
-      ['j-country', 'Todos', unique(records.flatMap(journey => journey.locations.map(stop => stop.country))), country],
-      ['j-tag', 'Todas', unique(records.flatMap(journey => journey.tags)), tagFilter]
+      ['j-year', 'Ano', unique(records.map(journey => journey.startDate.slice(0, 4))).sort().reverse(), year],
+      ['j-country', 'País', unique(records.flatMap(journey => journey.locations.map(stop => stop.country))), country],
+      ['j-tag', 'Tag', unique(records.flatMap(journey => journey.tags)), tagFilter]
     ];
     for (const [id, label, values, selected] of options) {
       if (id !== 'j-year') values.sort((a, b) => a.localeCompare(b, 'pt-BR'));

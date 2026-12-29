@@ -188,9 +188,9 @@ const Plan = (() => {
     const now = status(journey);
     if (!now?.all) return '';
     const idea = item => act('item', item.id, `${kindTile(item.category)}<span class="row-text">${esc(item.title)}</span><span class="row-side">${dayMonth(item.item_date)}</span>`, 'row');
-    const order = [...now.missing.map(gap => ({ date: gap.date, last: Boolean(gap.nights), text: want(gap) })), ...now.ideas.map(item => ({ date: item.item_date, last: sleeps(item), text: idea(item) }))].sort((a, b) => a.date.localeCompare(b.date) || a.last - b.last).map(one => one.text);
+    const first = matchMedia('(min-width: 769px)').matches ? 9 : 3, order = [...now.missing.map(gap => ({ date: gap.date, last: Boolean(gap.nights), text: want(gap) })), ...now.ideas.map(item => ({ date: item.item_date, last: sleeps(item), text: idea(item) }))].sort((a, b) => a.date.localeCompare(b.date) || a.last - b.last).map(one => one.text);
     return `<section class="part">${heading('Reservas', `<span class="note">${now.done} de ${now.all} ${now.all === 1 ? 'feita' : 'feitas'}</span>`)}<div class="ready-bar" role="img" aria-label="${now.done} de ${now.all} prontas"><span style="width:${now.done / now.all * 100}%"></span></div>
-      ${order.length ? `<div class="rows needs">${order.slice(0, 3).join('')}</div>${order.length > 3 ? `<details class="needs-more"><summary>Ver mais ${order.length - 3}${icon('chevron-down')}</summary><div class="rows needs">${order.slice(3).join('')}</div></details>` : ''}` : '<p class="empty">Tudo pronto.</p>'}</section>`;
+      ${order.length ? `<div class="rows needs">${order.slice(0, first).join('')}</div>${order.length > first ? `<details class="needs-more"><summary>Ver mais ${order.length - first}${icon('chevron-down')}</summary><div class="rows needs">${order.slice(first).join('')}</div></details>` : ''}` : '<p class="empty">Tudo pronto.</p>'}</section>`;
   }
 
   /* ---- The costs: what was spent, and who owes whom ---- */

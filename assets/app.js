@@ -139,8 +139,8 @@ function switchView(view) {
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 const rgb = color => color[0] === "#" ? [1, 3, 5].map(at => parseInt(color.slice(at, at + 2), 16)) : color.match(/\d+/g).map(Number);
 const mixColors = (from, to, part) => `rgb(${rgb(from).map((value, at) => Math.round(value + (rgb(to)[at] - value) * part)).join(", ")})`;
-/* Cream is where you have been, vermilion is where you are going. */
-const MAP_COLORS = { land: "#302b29", around: "#242120", border: "#453e3a", shore: "#1a1817", shoreNear: "#211e1c", few: "#7d736d", many: "#f2efea", planned: "#ff5b3a", line: "#141212", selected: "#ff5b3a", hover: "#cdc4bd", hoverPlanned: "#ff8a70", touch: "#3d3734" };
+/* Lime is where you have been, pink is where you are going. */
+const MAP_COLORS = { land: "#282e3c", around: "#1d222d", border: "#3c4456", shore: "#151923", shoreNear: "#1a1f2b", few: "#5c7410", many: "#bcea03", planned: "#ed2a7c", line: "#10131a", selected: "#e6e7e0", hover: "#d9ff5e", hoverPlanned: "#ff6ba6", touch: "#363e50" };
 /* What was not chosen steps back into the ground. */
 const quietColor = color => mixColors(color, MAP_COLORS.land, .65);
 const getIntensityColor = (value, max) => mixColors(MAP_COLORS.few, MAP_COLORS.many, clamp(value / max, 0, 1) ** .6);
@@ -387,7 +387,7 @@ function renderMapLayer(keepView = false) {
   }
   function draw(turn) {
     if (state.geoData && level !== "states") drawShapes("countries", turn);
-    if (state.geoData && cityMode) L.geoJSON(state.geoData.countries.features.filter(feature => shapeKey(feature) === "BR"), { ...byTurn(turn), style: { color: "#6b625d", weight: 1.6, fillOpacity: 0, opacity: 1 } }).addTo(ground);
+    if (state.geoData && cityMode) L.geoJSON(state.geoData.countries.features.filter(feature => shapeKey(feature) === "BR"), { ...byTurn(turn), style: { color: "#5b6375", weight: 1.6, fillOpacity: 0, opacity: 1 } }).addTo(ground);
     if (state.geoData && level !== "countries") drawShapes("states", turn);
     if (cityMode) drawCities(turn);
   }
