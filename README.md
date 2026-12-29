@@ -1,4 +1,4 @@
-# TravelHub Friends
+# Miliarium
 
 O TravelHub para usar em grupo: os mesmos momentos, mapa e calendário, com login, convites, roteiro e contas divididas. Abre no navegador e instala na tela inicial do celular. Custo: R$ 0.
 
