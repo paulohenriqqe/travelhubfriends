@@ -187,7 +187,7 @@ const Journeys = (() => {
   function tab(name) {
     const j=find(tripId);if(!j || !(name in PARTS))return;
     const moved=partOf(j)!==name;parts.set(j.id,name);showPart(j);
-    if(moved){document.querySelector('.content').scrollTop=0;Pages.part();}
+    if(moved){$('trip-plan').style.minHeight='';document.querySelector('.content').scrollTop=0;Pages.part();}
     if(name==='roteiro')Plan.settle(j.id);
   }
   function showPart(j) {
@@ -212,7 +212,7 @@ const Journeys = (() => {
     const lead=closing?(late?'Já aconteceu?':'Já terminou?'):planned && count?`<b>${count[0]}</b> ${count[1]}`:mark.tag?mark.tag[0].toUpperCase()+mark.tag.slice(1):facts.length<2 && count?`<b>${count[0]}</b> ${count[1]}`:'';
     $('view-trip').innerHTML=`<div class="trip ${j.status}">
       <button type="button" class="round trip-back" data-go="back" aria-label="Voltar">${icon('arrow-left')}</button><button type="button" class="round trip-edit" data-journey-action="edit" data-id="${esc(j.id)}" aria-label="Editar momento">${icon('pencil')}</button>
-      <header class="trip-head"><span class="moment-icon">${icon(tripIcon(j))}</span><h2>${esc(j.name)}</h2>${where?`<p>${esc(where)}</p>`:''}${j.secret?`<p class="secret-tag">${icon('lock')}Em sigilo</p>`:''}</header>
+      <header class="trip-head"><span class="moment-icon">${icon(tripIcon(j))}</span><h2>${esc(j.name)}</h2>${where || j.secret?`<p>${where?`<span>${esc(where)}</span>`:''}${j.secret?`<span class="secret-tag">${icon('lock')}Em sigilo</span>`:''}</p>`:''}</header>
       <nav class="segmented trip-tabs" aria-label="Partes do momento">${Object.entries(PARTS).map(([key,[text,picture]])=>`<button type="button" data-tab="${key}">${icon(picture)}${text}</button>`).join('')}</nav>
       ${facts.length>1?`<div class="trip-facts">${facts.join('')}</div>`:''}
       <aside class="trip-box">${lead?`<p class="trip-lead${closing?' ask':''}">${lead}</p>`:''}<div class="trip-dates">${!j.startDate || (j.endDate && j.endDate!==j.startDate)?`${date('Ida',j.startDate)}${date('Volta',j.endDate)}`:date('Dia',j.startDate)}</div>
