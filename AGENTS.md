@@ -47,7 +47,7 @@ The screens come from TravelHub (`app_travelhub`) and follow the same rules. Wha
 - The way there, between the cities and home is one road in Resumo (`Ways.road` inside `routeMarkup`), with the vehicle between two places. The dates are in the top of the moment.
 - A flight, a transport or a stay is "A reservar" until somebody turns on "Já está reservado" (`booked`): Reservas counts only what is booked.
 - Each cost keeps its currency, any one with a rate and a name (`Money.names`, `Money.picker` in `assets/money.js`); `Money.of` converts it to the one on the screen (`Money.shown`) with the rates of the day from Frankfurter (free, no key), kept on the device.
-- Custos works like Tricount and has two sides: **Gastos** (my part, the total, the list by kind) and **Saldos** (what each one has, who owes whom, the payments made). Each number is in one side only. The phone shows one side at a time, the computer both.
+- Custos works like Tricount and has two sides: **Gastos** (the total, my part, one bar with the kinds, the list) and **Acerto** (one person at a time, chosen in a list: owes or receives, paid beside the own part, with whom to settle). Each number is in one side only. The phone shows one side at a time, the computer both. Who paid is a mark with the colour and the letters of the person, dashed while nobody paid. What is a choice is a list (`select`); the names to divide only appear when it is not among all.
 - An expense says who paid (`paid_by`: '' nobody yet, `cada` each one paid the own part, or a person: the id in `people`, or of the account without a name) and who shares it (`shares`: `{id: weight}`; empty is everybody of that part of the trip, by the same). `share_how` says if the weights were written as `partes` or `valores`. `assets/split.js` does the sums in cents, without losing one, and finds the fewest payments.
 - A debt is kept in reais by the rate of the day of the payment (`paid_rate`): a new rate never changes an old debt. A payment between two people is an item of the category `acerto`, with `paid_to`: it is not a cost, nor in the plan, and joining the two names deletes it.
 - The plan is only written, with no map in it: hour, picture, words and cost, each in its column. Places open in Google Maps from the open item and from the foot of the day.
@@ -55,20 +55,21 @@ The screens come from TravelHub (`app_travelhub`) and follow the same rules. Wha
 - The screens of a moment are short: one line for each thing, one place for each number, and what is rare (cancel, secret, delete) inside Mais opções.
 
 ## Look
-- One stylesheet: `assets/app.css`. No inline styles, no second sheet, no new colour or text size without changing the rules here.
-- Titles and big numbers in DM Serif Display, everything else in DM Sans. Text is `--text` or `--small`: 16 and 13 on the computer, 15 and 12 on the phone (menu 11). Titles 30/22 (page), 22/19 (panel), 32/24 (trip name). Inputs are always 16px.
-- White page. The picture comes first and its words sit under it with nothing around them; `.panel` (thin line, 20px corners) is only for numbers and forms. Shadows are only for what floats: labels, round buttons, the search capsule, the box of dates and the drawer (`--pin`, `--float`).
-- Blue means where you have been and what you can open. Orange means where you are going, plus the one main button of the screen. Red means cancel, remove or an error.
-- The chosen tab always carries the orange curve on its corner: top bar, phone bar, `.chips` and every `.segmented`.
+- One stylesheet: `assets/app.css`. No inline styles beyond a size or a colour that comes from the data, no second sheet, no new colour or text size without changing the rules here.
+- The look is of road signs and metro maps. One typeface for everything, Fira Sans, drawn for signs: titles in bold, never a serif, never capitals only. Text is `--text` or `--small`: 16 and 13.5 on the computer, 15 and 12 on the phone (menu 11). The title of every page is 32 on the computer. Inputs are always 16px.
+- On the computer the menu is on the left (`--side`), navy, and the chosen page is a white sign on it; under 1100px it keeps only the pictures; on the phone it is at the bottom. **Every page starts at the same margin and has the same width** (`--pad`, `--wide`): never give a page its own `max-width` or centre it.
+- Colour always says something. Blue is where you have been, orange is where you are going, the main action and the chosen tab, red is an error or a removal. The other colours are of a kind of cost (`is-voo`, `is-hospedagem`…), the same in the plan, the bookings and Custos, of a vehicle (`--by-plane`…) or, in Custos, of a person (`TONES`). A picture without a meaning of its own has no square behind it.
+- No picture before a title, no pale box behind a list, no shadow under what does not float. Lists are lines, like a timetable. Corners: `--corner` for what one touches, `--round` for pictures and panels.
+- Tabs are words with a thick line under the chosen one (`.segmented`), everywhere but over the map.
 - Every map has the sea: `--sea`, a lighter band along the coast (`--shore`, `--shore-near`), land in `--ground`, neighbours in `--around`. The same colours are in `MAP_COLORS`. What lies over a map is thin and lets it show through (`--glass`), never a solid white block. Names over a map are small labels (`.pin-name`), blue or orange under the pointer together with the place itself (`MapLook.light`), navy when it is the chosen one; `Cover.placeNames` finds where they fit and hides the ones that do not.
-- Maps are only in the Home and in Mapa. In the Home the next moments have the map of their own cities (`data-cover`, `assets/cover.js`), light blue when lived and peach when ahead, always with the name of the UF or country on it. Everywhere else a moment is its icon and its name, large, without a map (`.moment-icon`, `.ticket`), until there are photos.
+- Maps are only in the Home and in Mapa. In the Home the next moments have the map of their own cities (`data-cover`, `assets/cover.js`), light blue when lived and peach when ahead, always with the name of the UF or country on it. Everywhere else a moment is its icon and its name, without a map (`.moment-icon`, `.ticket`), until there are photos.
 
 ## Shared pieces (use them, do not draw new ones)
-- `heading`: title of a panel, always with an icon. `tile`: the small square before a name, with an icon or a state/country code.
-- `momentCard`: a moment as a card. `{ map: true }` is the picture of the Home (`.card`); without it, a low card with the icon on the left and the name, city and dates beside it (`.ticket`), used in Momentos.
+- `heading`: title of a part, with a short note at the end. `tile`: the picture before a name, or a state/country code; `kindTile` for a kind of cost.
+- `momentCard`: a moment. `{ map: true }` is the picture of the Home (`.card`); without it, a line with the icon, the name, where and when (`.ticket`), used in Momentos, with the year on the left (`.shelf`).
 - `listRow` / `.row`: every plain list, and the moments of one chosen place, where the same map would repeat. The whole row opens the item; no edit button per row. `tripIcon` picks the picture of a trip from its name, tags and artists.
 - `rankRow` / `.rank`: every ranking, with one horizontal bar. Counts always say their unit (`5 momentos`).
-- `.road`: every route, in the trip and in the editor.
+- `.road`: every route, in the trip and in the editor. In the trip it is a line of the metro: each stretch has the colour of its vehicle, which stands beside the line with its name (`.by`), never on it.
 - `.tag`: short status in orange. `.notice`: something missing, with its fix as a button.
 - `Sheet` in `assets/pickers.js`: every choice from a list.
 - Icons come from `assets/icons.js`. After using a new Lucide name, run `node tools/build-icons.cjs pasta-do-lucide/icons`.

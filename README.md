@@ -14,7 +14,7 @@ O TravelHub para usar em grupo: os mesmos momentos, mapa e calendário, com logi
 - **Cores das pessoas:** verde é quem tem conta e recebe o convite; cinza é só um nome.
 - Dá para **preparar momentos para um amigo** (os que ele viveu sem você): na página dele, *Pedir os momentos* manda a lista do que ele precisa contar e *Preparar um momento* cadastra. Entram na conta dele quando ele abre o convite e aceita; daí em diante só ele vê e muda. Se o amigo autorizar (uma caixa no cadastro, ou na sua página no app dele), entram direto, sem ele tocar em nada; ele desliga quando quiser.
 - **Perfil, conexões e avisos:** o botão redondo abre o seu perfil, com quanto do Brasil e do mundo você já fez e as pessoas dos seus momentos; o sino mostra o que os outros fizeram. Os avisos aparecem dentro do app, não chegam como notificação no celular.
-- **Quem pagou:** em *Custos*, cada gasto diz quem pagou, em qualquer moeda, e como divide: por igual, por partes ou por valor. *Saldos* mostra quem deve para quem, já abatido, e guarda os pagamentos entre vocês. Se cada um pagou o seu, ninguém deve nada.
+- **Quem pagou:** em *Custos*, cada gasto diz quem pagou, em qualquer moeda, e como divide: por igual, por partes ou por valor. *Acerto* mostra quem deve para quem, já abatido, e guarda os pagamentos entre vocês. Se cada um pagou o seu, ninguém deve nada.
 - **Só em parte da viagem:** ao editar o momento, toque numa cidade e em *Quem vai*. Os custos daquela cidade são divididos só entre quem está nela. Quem tem conta continua vendo o momento inteiro.
 - **Retrospectiva:** todos os anos lado a lado (dias, artistas, tags e UFs novas) e, dentro de cada ano, só o que teve naquele ano.
 - **Tags e artistas:** em *Perfil > Tags* dá para mudar o nome, apagar ou trocar por outra em todos os seus momentos de uma vez.
@@ -102,7 +102,7 @@ Usar o login do Google não pede faturamento. Se o Google pedir cartão em algum
 
 ## Créditos
 
-Cidades: [Countries States Cities Database](https://github.com/dr5hn/countries-states-cities-database) (ODbL v1.0), municípios do IBGE e coordenadas de [kelvins/Municipios-Brasileiros](https://github.com/kelvins/Municipios-Brasileiros) (MIT). Mapa: [Leaflet](https://leafletjs.com). Cotação: bancos centrais, pela [Frankfurter](https://frankfurter.dev). Ícones: [Lucide](https://lucide.dev) (ISC).
+Cidades: [Countries States Cities Database](https://github.com/dr5hn/countries-states-cities-database) (ODbL v1.0), municípios do IBGE e coordenadas de [kelvins/Municipios-Brasileiros](https://github.com/kelvins/Municipios-Brasileiros) (MIT). Mapa: [Leaflet](https://leafletjs.com). Cotação: bancos centrais, pela [Frankfurter](https://frankfurter.dev). Letra: [Fira Sans](https://fonts.google.com/specimen/Fira+Sans) (OFL). Ícones: [Lucide](https://lucide.dev) (ISC).
 
 ## Direitos
 
