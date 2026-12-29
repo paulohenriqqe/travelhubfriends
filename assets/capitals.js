@@ -67,24 +67,24 @@ const Capitals = (() => {
         const on = power(index);
         if (star.next || !on) return;
         const glow = pen.createRadialGradient(star.x, star.y, 0, star.x, star.y, star.reach * (.6 + on * .4));
-        [[0, star.uf ? .5 : .34], [.25, star.uf ? .24 : .14], [1, 0]].forEach(([at, alpha]) => glow.addColorStop(at, `rgba(188, 234, 3, ${alpha * on})`));
+        [[0, star.uf ? .5 : .34], [.25, star.uf ? .24 : .14], [1, 0]].forEach(([at, alpha]) => glow.addColorStop(at, `rgba(0, 168, 255, ${alpha * on})`));
         pen.save(); pen.clip(land); pen.fillStyle = glow; pen.fillRect(star.x - star.reach, star.y - star.reach, star.reach * 2, star.reach * 2); pen.restore();
       });
       pen.globalCompositeOperation = 'source-over';
       stars.forEach((star, index) => {
         const on = power(index);
         const wide = width < 460 ? .72 : 1;
-        if (star.next) { pen.globalAlpha = on; pen.strokeStyle = '#ed2a7c'; pen.lineWidth = 1.6; pen.beginPath(); pen.arc(star.x, star.y, (star.uf ? 6 : 3.4) * wide, 0, 7); pen.stroke(); pen.globalAlpha = 1; return; }
+        if (star.next) { pen.globalAlpha = on; pen.strokeStyle = '#ff7a1a'; pen.lineWidth = 1.6; pen.beginPath(); pen.arc(star.x, star.y, (star.uf ? 6 : 3.4) * wide, 0, 7); pen.stroke(); pen.globalAlpha = 1; return; }
         if (!on) return;
         const size = (star.uf ? 7.5 : 3.4) * wide * on, halo = pen.createRadialGradient(star.x, star.y, 0, star.x, star.y, size * 1.7);
-        halo.addColorStop(0, '#fbffe6'); halo.addColorStop(.42, star.uf ? '#e4ff8a' : '#d2f64a'); halo.addColorStop(1, 'rgba(188, 234, 3, 0)');
+        halo.addColorStop(0, '#ecfaff'); halo.addColorStop(.42, star.uf ? '#8fe0ff' : '#4cc6ff'); halo.addColorStop(1, 'rgba(0, 168, 255, 0)');
         pen.fillStyle = halo; pen.beginPath(); pen.arc(star.x, star.y, size * 1.7, 0, 7); pen.fill();
       });
       pen.font = font; pen.textBaseline = 'middle'; pen.lineJoin = 'round';
       labels.forEach(({ star, x: at, y: row }) => {
         pen.globalAlpha = power(stars.indexOf(star));
         if (Math.abs(row - star.y) > 3 && COAST.includes(star.uf)) { pen.strokeStyle = 'rgba(230, 231, 224, .55)'; pen.lineWidth = 1; pen.beginPath(); pen.moveTo(star.x + 5, star.y + Math.sign(row - star.y) * 2); pen.lineTo(at - 3, row); pen.stroke(); }
-        pen.strokeStyle = 'rgba(12, 14, 18, .75)'; pen.lineWidth = 3; pen.strokeText(star.name, at, row); pen.fillStyle = star.next ? '#ff8fbb' : '#fff'; pen.fillText(star.name, at, row);
+        pen.strokeStyle = 'rgba(12, 14, 18, .75)'; pen.lineWidth = 3; pen.strokeText(star.name, at, row); pen.fillStyle = star.next ? '#ffaa6b' : '#fff'; pen.fillText(star.name, at, row);
       });
       pen.globalAlpha = 1;
     };

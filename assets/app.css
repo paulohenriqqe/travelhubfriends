@@ -1,31 +1,31 @@
 /* Miliarium. One stylesheet, one set of rules (see AGENTS.md).
-   A map, by night and by day: green = where you have been, what is chosen and the main action; orange = what is still ahead;
+   A map, by night and by day: neon blue = where you have been, what is chosen and the main action; orange = what is still ahead;
    every other colour is of a kind of cost or of a person. A colour is always a name of the two lists below, never written in a rule.
    Spaces come from one scale: 2, 4, 8, 12, 16, 24 and 32. */
 :root {
   color-scheme: dark;
   --page: #0c0e12; --bar: #11141b; --card: #161923; --sky: #1b1f2a; --land: #262b38; --line: #252a36; --field: #666e80; --ink: #e6e7e0; --muted: #9aa1b0; --mist: #7b8394;
   /* --action fills a button; --mark is the same colour drawn thin: a line, a picture. --on is the ink over any of them, --on-ink the one over --ink. */
-  --going-ink: #ff8a35; --been: #bfea1d; --action: #bfea1d; --action-dark: #a3cc0a; --mark: #bfea1d; --going: #ff7a1a; --on: #0c0e12; --on-ink: #0c0e12; --peach: #3b2211; --rust: #ffaa6b; --red: #ff7a93; --live: #5cd6a0;
-  --been-soft: #46560f; --going-soft: #84400f; --range: #2b3140; --alert: #3d1a24; --trail: #3c4456; --faint: #4b5468;
+  --going-ink: #ff8a35; --been: #00a8ff; --action: #00a8ff; --action-dark: #008bd4; --mark: #00a8ff; --going: #ff7a1a; --on: #0c0e12; --on-ink: #0c0e12; --peach: #3b2211; --rust: #ffaa6b; --red: #ff7a93; --live: #5cd6a0;
+  --been-soft: #0c466c; --going-soft: #84400f; --range: #1c3346; --alert: #3d1a24; --trail: #3c4456; --faint: #4b5468;
   --sea: #10131a; --shore: #151923; --shore-near: #1a1f2b; --ground: #282e3c; --around: #1d222d; --border: #3c4456;
-  --few: #55690f; --lit: #d9ff5e; --lit-going: #ffa35e; --touch: #363e50; --edge: #10131a;
+  --few: #0a4d78; --lit: #7ad3ff; --lit-going: #ffa35e; --touch: #363e50; --edge: #10131a;
   /* The kinds of cost, the vehicles and the people, all readable under a dark picture. */
-  --voo: #7cc4ff; --violet: #b49cff; --teal: #4fd0c4; --ochre: #f2d24b; --leaf: #8fd694; --rose: #ff9ecb; --slate: #9aa1b0;
+  --voo: #c5d6e6; --violet: #b49cff; --teal: #4fd0c4; --ochre: #f2d24b; --leaf: #8fd694; --rose: #ff9ecb; --slate: #9aa1b0;
   --font: 'Inter', system-ui, sans-serif; --title: 600; --strong: 500;
   --text: 14.5px; --small: 12.5px; --pad: 40px; --wide: 1240px; --side: 216px; --gap: 24px; --round: 14px; --corner: 10px;
   --float: 0 0 0 1px rgba(230, 231, 224, .08), 0 8px 24px rgba(0, 0, 0, .5); --glass: rgba(18, 21, 29, .86); --glass-line: 0 0 0 1px rgba(230, 231, 224, .1), 0 1px 3px rgba(0, 0, 0, .4); --pin: 0 0 0 1px rgba(12, 14, 18, .5), 0 2px 5px rgba(0, 0, 0, .5);
   --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%23e6e7e0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");
 }
-/* The same map by day: paper, the green a shade deeper so it is still seen, the orange a little darker. */
+/* The same map by day: paper, the blue a shade deeper so it is still seen, the orange a little darker. */
 :root[data-theme="day"] {
   color-scheme: light;
   --page: #f4f5ef; --bar: #e9ebe2; --card: #ffffff; --sky: #e9ebe2; --land: #dcdfd4; --line: #d8dbd0; --field: #7f8577; --ink: #14171f; --muted: #555c69; --mist: #858b7c;
-  --going-ink: #bd4800; --been: #6fa300; --action: #b7e31a; --action-dark: #9fcb00; --mark: #587f00; --going: #f26000; --on: #0c0e12; --on-ink: #ffffff; --peach: #ffe1cc; --rust: #9c3b00; --red: #bf2348; --live: #1f9d62;
-  --been-soft: #cfe58d; --going-soft: #ffcfab; --range: #e2ecc4; --alert: #fbdfe5; --trail: #bfc4b4; --faint: #a9ae9f;
+  --going-ink: #bd4800; --been: #1a86ff; --action: #00a8ff; --action-dark: #008bd4; --mark: #005fd0; --going: #f26000; --on: #0c0e12; --on-ink: #ffffff; --peach: #ffe1cc; --rust: #9c3b00; --red: #bf2348; --live: #1f9d62;
+  --been-soft: #b9dcff; --going-soft: #ffcfab; --range: #d2e8fd; --alert: #fbdfe5; --trail: #bfc4b4; --faint: #a9ae9f;
   --sea: #d5e3e7; --shore: #e0ebed; --shore-near: #eaf2f2; --ground: #fcfcf8; --around: #eeefe7; --border: #cbcfc1;
-  --few: #cfe58d; --lit: #83bd00; --lit-going: #ff8a3d; --touch: #e4e7da; --edge: #ffffff;
-  --voo: #4ba3ea; --violet: #9a80f5; --teal: #2fb3a6; --ochre: #e0b400; --leaf: #5bb963; --rose: #ec6fab; --slate: #8a91a0;
+  --few: #b9dcff; --lit: #58a9ff; --lit-going: #ff8a3d; --touch: #e4e7da; --edge: #ffffff;
+  --voo: #a3b8cc; --violet: #9a80f5; --teal: #2fb3a6; --ochre: #e0b400; --leaf: #5bb963; --rose: #ec6fab; --slate: #8a91a0;
   --float: 0 0 0 1px rgba(20, 23, 31, .08), 0 8px 24px rgba(20, 23, 31, .14); --glass: rgba(255, 255, 255, .9); --glass-line: 0 0 0 1px rgba(20, 23, 31, .08), 0 1px 3px rgba(20, 23, 31, .14); --pin: 0 0 0 1px rgba(20, 23, 31, .1), 0 2px 5px rgba(20, 23, 31, .22);
   --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%2314171f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");
 }
@@ -1390,9 +1390,9 @@ input:focus-visible + .knob { outline: 2px solid var(--ink); outline-offset: 3px
 /* ---- The visited cities as lights at night ---- */
 .night { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); align-items: center; gap: 12px; margin-top: 16px; padding: 24px 24px 24px 32px; border-radius: var(--round); --rust: #ffaa6b; background: #10131a; color: #c3c8d1; }
 .night-count { font-size: 17px; }
-.night-count b { display: block; color: #d9ff5e; font: var(--title) 100px/.9 var(--font); }
+.night-count b { display: block; color: #7ad3ff; font: var(--title) 100px/.9 var(--font); }
 .night-capitals { padding-top: 24px; font-size: 17px; }
-.night-capitals b { color: #d9ff5e; font: var(--title) 26.5px var(--font); }
+.night-capitals b { color: #7ad3ff; font: var(--title) 26.5px var(--font); }
 .night-next { padding-top: 8px; color: var(--rust); font-size: 15px; }
 .night-map { display: block; width: 100%; height: 480px; }
 @media (max-width: 1000px) { .night { grid-template-columns: minmax(0, 1fr); padding: 26px 24px; } .night-map { height: min(480px, 92vw); } .night-next span { white-space: nowrap; } }

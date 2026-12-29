@@ -139,7 +139,7 @@ function switchView(view) {
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 const rgb = color => color[0] === "#" ? [1, 3, 5].map(at => parseInt(color.slice(at, at + 2), 16)) : color.match(/\d+/g).map(Number);
 const mixColors = (from, to, part) => `rgb(${rgb(from).map((value, at) => Math.round(value + (rgb(to)[at] - value) * part)).join(", ")})`;
-/* Green is where you have been, orange is where you are going. The colours are the ones of app.css, read again when the day turns into night. */
+/* Blue is where you have been, orange is where you are going. The colours are the ones of app.css, read again when the day turns into night. */
 const MAP_COLORS = {};
 function readMapColors() {
   const css = getComputedStyle(document.documentElement), names = { land: "ground", around: "around", border: "border", shore: "shore", shoreNear: "shore-near", few: "few", many: "been", planned: "going", line: "edge", selected: "ink", hover: "lit", hoverPlanned: "lit-going", touch: "touch", outline: "faint" };
@@ -323,7 +323,7 @@ function middleOf(feature) {
   const lngs = middle.ring.map(point => point[0]), lats = middle.ring.map(point => point[1]);
   return { lat: middle.lat, lng: middle.lng, corners: [{ lat: Math.min(...lats), lng: Math.min(...lngs) }, { lat: Math.max(...lats), lng: Math.max(...lngs) }] };
 }
-/* The shades of green, with how many moments each one means. */
+/* The shades of blue, with how many moments each one means. */
 function mapScaleMarkup(max) {
   const middle = Math.round((1 + max) / 2), steps = [0, .1, .25, .5, .75, 1].map(step => `${getIntensityColor(1 + (max - 1) * step, max)} ${step * 100}%`);
   const ticks = max > 1 ? [...new Set([max, middle, 1])] : [];

@@ -1,7 +1,7 @@
 /* The video of the moments: a globe with satellite pictures, a lit line for each stretch, the vehicle that was used and the
    distance adding up. "plan" says what happens and when; "film" draws one instant of it. */
 const TripVideo = (() => {
-  const W = 1080, H = 1920, LIT = '#bcea03', BIG = "'Inter', system-ui, sans-serif", SANS = "'Inter', sans-serif";
+  const W = 1080, H = 1920, LIT = '#00a8ff', BIG = "'Inter', system-ui, sans-serif", SANS = "'Inter', sans-serif";
   /* The two ends of a stretch, always in the same order: going and coming back are the same road. */
   const ends = ({ from, to }) => from.lat < to.lat || from.lat === to.lat && from.lng <= to.lng ? [from, to] : [to, from];
   /* ---- The plan ---- */
@@ -144,14 +144,14 @@ const TripVideo = (() => {
         pen.stroke();
       };
       pen.lineJoin = pen.lineCap = 'round';
-      const shine = (points, to, much) => { pen.globalAlpha = much; [['rgba(150, 200, 0, .3)', 24], ['rgba(188, 234, 3, .55)', 12], ['#f3ffc4', 5]].forEach(([colour, wide2]) => { pen.strokeStyle = colour; pen.lineWidth = wide2; trail(points, to); }); pen.globalAlpha = 1; };
-      new Map(done.filter(step => step.line).map(step => [step.road, step.line])).forEach(points => { pen.strokeStyle = 'rgba(188, 234, 3, .22)'; pen.lineWidth = 11; trail(points); pen.strokeStyle = 'rgba(205, 245, 80, .92)'; pen.lineWidth = 4; trail(points); });
+      const shine = (points, to, much) => { pen.globalAlpha = much; [['rgba(0, 120, 210, .3)', 24], ['rgba(0, 168, 255, .55)', 12], ['#d8f3ff', 5]].forEach(([colour, wide2]) => { pen.strokeStyle = colour; pen.lineWidth = wide2; trail(points, to); }); pen.globalAlpha = 1; };
+      new Map(done.filter(step => step.line).map(step => [step.road, step.line])).forEach(points => { pen.strokeStyle = 'rgba(0, 168, 255, .22)'; pen.lineWidth = 11; trail(points); pen.strokeStyle = 'rgba(110, 210, 255, .92)'; pen.lineWidth = 4; trail(points); });
       // The light of the stretch that has just ended goes out little by little.
       done.forEach(step => { const past = (time - step.start - step.time) / .9; if (step.line && past < 1) shine(step.line, 1, 1 - past); });
       const pace = now?.line ? soft(clip((time - now.start) / (now.time * .92))) : 0;
       if (now?.line) shine(now.line, pace, 1);
       // The cities already seen, and the two ends of the stretch with their names.
-      const dot = (place, size, ring = 0) => { const p = eye.project(Globe.point(place)); if (!p.seen) return p; if (ring) { pen.strokeStyle = `rgba(255, 255, 255, ${1 - ring})`; pen.lineWidth = 5; pen.beginPath(); pen.arc(p.x, p.y, 16 + ring * 62, 0, 7); pen.stroke(); } pen.fillStyle = '#bcea03'; pen.beginPath(); pen.arc(p.x, p.y, size + 5, 0, 7); pen.fill(); pen.fillStyle = '#fff'; pen.beginPath(); pen.arc(p.x, p.y, size, 0, 7); pen.fill(); return p; };
+      const dot = (place, size, ring = 0) => { const p = eye.project(Globe.point(place)); if (!p.seen) return p; if (ring) { pen.strokeStyle = `rgba(255, 255, 255, ${1 - ring})`; pen.lineWidth = 5; pen.beginPath(); pen.arc(p.x, p.y, 16 + ring * 62, 0, 7); pen.stroke(); } pen.fillStyle = '#00a8ff'; pen.beginPath(); pen.arc(p.x, p.y, size + 5, 0, 7); pen.fill(); pen.fillStyle = '#fff'; pen.beginPath(); pen.arc(p.x, p.y, size, 0, 7); pen.fill(); return p; };
       const spots = new Map(); [...done, now].filter(Boolean).forEach(step => [step.from, step.to].filter(Boolean).forEach(place => spots.set(`${place.lat.toFixed(2)},${place.lng.toFixed(2)}`, place))); if (home) spots.set('home', home);
       spots.forEach(place => dot(place, 4));
       const names = now ? now.kind === 'go' ? [now.from, now.to] : [now.to] : [];
@@ -175,8 +175,8 @@ const TripVideo = (() => {
         // The card says the stretch while moving, and the moment on arrival.
         const stay = step.kind === 'stay', head = stay ? step.journey.name : `${step.from.city} até ${step.to.city}`, note = stay ? `${step.to.city}, ${formatDateRange(step.journey.startDate, step.journey.endDate)}` : `${Ways.BY[step.way]}, ${number(step.km)} km`, enter = out(clip((time - step.start) / .3)), size = 48; pen.font = `700 ${size}px ${SANS}`;
         const room = pen.measureText(head).width; pen.font = `500 34px ${SANS}`; const wide = Math.min(W - 120, Math.max(room, pen.measureText(note).width) + 226), left = (W - wide) / 2, top = 1500 + (1 - enter) * 24; pen.globalAlpha = show * (.35 + .65 * enter);
-        pen.fillStyle = stay ? '#e6e7e0' : 'rgba(12, 14, 18, .78)'; pen.beginPath(); pen.roundRect(left, top, wide, 156, 40); pen.fill(); pen.fillStyle = stay ? '#161923' : '#bcea03'; pen.beginPath(); pen.arc(left + 82, top + 78, 50, 0, 7); pen.fill(); sign(pen, stay ? tripIcon(step.journey) : step.way, left + 82, top + 78, 54, stay ? '#e6e7e0' : '#0c0e12');
-        write(pen, head, left + 156, top + 72, { size, colour: stay ? '#0c0e12' : '#fff', max: wide - 200, shade: 0 }); write(pen, note, left + 156, top + 120, { size: 34, weight: 500, colour: stay ? '#4b5468' : '#dff58a', max: wide - 200, shade: 0 }); pen.globalAlpha = 1;
+        pen.fillStyle = stay ? '#e6e7e0' : 'rgba(12, 14, 18, .78)'; pen.beginPath(); pen.roundRect(left, top, wide, 156, 40); pen.fill(); pen.fillStyle = stay ? '#161923' : '#00a8ff'; pen.beginPath(); pen.arc(left + 82, top + 78, 50, 0, 7); pen.fill(); sign(pen, stay ? tripIcon(step.journey) : step.way, left + 82, top + 78, 54, stay ? '#e6e7e0' : '#0c0e12');
+        write(pen, head, left + 156, top + 72, { size, colour: stay ? '#0c0e12' : '#fff', max: wide - 200, shade: 0 }); write(pen, note, left + 156, top + 120, { size: 34, weight: 500, colour: stay ? '#4b5468' : '#a8e2ff', max: wide - 200, shade: 0 }); pen.globalAlpha = 1;
       }
       if (ending > .9) {
         const show = clip((ending - .9) / .6), count = out(clip((ending - 1.1) / 1.3)), turns = script.km / 40075; pen.globalAlpha = show; pen.fillStyle = 'rgba(3, 10, 20, .3)'; pen.fillRect(0, 0, W, H);
