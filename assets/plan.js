@@ -133,10 +133,12 @@ const Plan = (() => {
     if (known(home) && groups.every(({ stay }) => known(stay) && Ways.flat(home, stay) < 30)) return found;
     const kind = (from, to) => { const said = journey.ways?.in?.[to?.id]?.way; return said ? said === 'plane' ? 'voo' : 'transporte' : known(from) && known(to) ? Ways.flat(from, to) > 600 ? 'voo' : 'transporte' : to?.country && M.key(to.country) !== 'brasil' ? 'voo' : 'transporte'; };
     const free = list.filter(moves), taken = date => { const i = free.findIndex(item => item.item_date === date || item.end_date === date); if (i >= 0) free.splice(i, 1); return i >= 0; };
-    const move = (date, title, category, city) => { if (!taken(date) && date >= today) found.push({ date, title, category, city, text: title }); };
-    if (first) move(days[0].date, `Ida para ${first.city}`, kind(home, first), first.city);
-    groups.slice(1).forEach((block, i) => { const from = groups[i].stay; if (from && block.stay && M.key(from.city) !== M.key(block.stay.city)) move(block.days[0].date, `${from.city} para ${block.stay.city}`, kind(from, block.stay), block.stay.city); });
-    if (first && journey.ways?.end !== 'stay') move(days.at(-1).date, 'Volta para casa', kind(home, groups.at(-1).stay || first), groups.at(-1).stay?.city || '');
+    const move = (date, title, category, city, via = []) => { if (!taken(date) && date >= today) found.push({ date, title, category, city, text: title + (via.length ? `, por ${via.join(' e ')}` : '') }); };
+    // With the way there and back said, each ticket by its name.
+    const said = Ways.tickets(journey), book = (date, list) => list.forEach(({ from, to, way, via }) => move(date, `${from.city} para ${to.city}`, way === 'plane' ? 'voo' : 'transporte', to.city, via));
+    if (first && said) book(days[0].date, said.there); else if (first) move(days[0].date, `Ida para ${first.city}`, kind(home, first), first.city);
+    groups.slice(1).forEach((block, i) => { const from = groups[i].stay; if (from && block.stay && M.key(from.city) !== M.key(block.stay.city) && journey.ways?.in?.[block.stay.id]?.way !== 'car') move(block.days[0].date, `${from.city} para ${block.stay.city}`, kind(from, block.stay), block.stay.city); });
+    if (first && said) book(days.at(-1).date, said.back); else if (first && journey.ways?.end !== 'stay') move(days.at(-1).date, 'Volta para casa', kind(home, groups.at(-1).stay || first), groups.at(-1).stay?.city || '');
     const covered = date => list.some(item => item.item_date && item.item_date <= date && (sleeps(item) ? date < (item.end_date || shift(item.item_date, 1)) : moves(item) && item.end_date && date < item.end_date));
     const end = days.at(-1).date;
     groups.forEach(({ stay, days: own }) => {

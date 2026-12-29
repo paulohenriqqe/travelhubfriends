@@ -66,6 +66,17 @@ const Ways = (() => {
     go(end, ways.back?.way || (mirror ? first.via?.[0]?.way || first.way : guess(here, end, journey, 0)), { stop: '', turn: 'back' });
     return legs;
   }
+  /* What there is to book on the way there and back, once it is said: one ticket for the legs in a row with the same vehicle, and none for the car. */
+  function tickets(journey) {
+    const stops = stopsOf(journey), stays = stops.filter(stop => !stop.connection);
+    if (!stays.length || !mine(journey).in?.[stops[0].id]) return null;
+    const legs = chain(journey), at = id => legs.findIndex(leg => leg.stop === id), join = list => list.reduce((all, leg) => {
+      const last = all.at(-1);
+      if (last?.way === leg.way) { last.via.push(leg.from.city); last.to = leg.to; } else all.push({ from: leg.from, to: leg.to, way: leg.way, via: [] });
+      return all;
+    }, []).filter(ticket => ticket.way !== 'car');
+    return { there: join(legs.slice(0, at(stays[0].id) + 1)), back: join(legs.slice(at(stays.at(-1).id) + 1)) };
+  }
   const icons = legs => legs.map(leg => leg.way).filter((way, i, list) => way !== list[i - 1]).map(icon).join('');
   /* On the page of the moment. */
   function markup(journey) {
@@ -141,6 +152,6 @@ const Ways = (() => {
     backSaid = Boolean(journey.ways?.back || journey.ways?.end); read(); render(); dialog.showModal();
   }
   if (typeof document !== 'undefined') document.addEventListener('click', event => { const target = event.target.closest('[data-ways]'); if (target) edit(target.dataset.ways); });
-  return { KINDS, BY, NEAR, km, flat, known, stopsOf, chain, said, baseOf, icons, home, homeAt, live, findHome, markup, edit };
+  return { tickets, KINDS, BY, NEAR, km, flat, known, stopsOf, chain, said, baseOf, icons, home, homeAt, live, findHome, markup, edit };
 })();
 if (typeof module !== 'undefined') module.exports = { Ways };
