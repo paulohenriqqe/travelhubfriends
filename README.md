@@ -100,3 +100,7 @@ Usar o login do Google não pede faturamento. Se o Google pedir cartão em algum
 ## Créditos
 
 Cidades: [Countries States Cities Database](https://github.com/dr5hn/countries-states-cities-database) (ODbL v1.0), municípios do IBGE e coordenadas de [kelvins/Municipios-Brasileiros](https://github.com/kelvins/Municipios-Brasileiros) (MIT). Mapa: [Leaflet](https://leafletjs.com). Cotação: Banco Central Europeu, pela [Frankfurter](https://frankfurter.dev). Ícones: [Lucide](https://lucide.dev) (ISC).
+
+## Direitos
+
+Todos os direitos reservados. O código está visível aqui porque o GitHub Pages grátis exige, mas não é aberto: copiar, modificar ou reusar precisa de autorização por escrito. Veja [LICENSE](LICENSE).

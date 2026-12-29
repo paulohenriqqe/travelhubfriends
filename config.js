@@ -16,4 +16,4 @@ const SHARED = '../app_travelhub/assets/';
 // Cotação do dia (Banco Central Europeu, pela Frankfurter): grátis e sem chave.
 const RATES_URL = 'https://api.frankfurter.dev/v1/latest?base=EUR&symbols=BRL,USD';
 
-const APP_VERSION = '2026-12-28-amigos-31';
+const APP_VERSION = '2026-12-29-amigos-32';
