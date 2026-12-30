@@ -4,6 +4,7 @@ The screens come from TravelHub (`app_travelhub`) and follow the same rules. Wha
 
 ## Files
 - `config.js` has the public keys, the map addresses and `APP_VERSION`. Code lives in `assets/`, one file per subject. No build: what is in `main` is the site. The service worker keeps each version whole and only asks for `config.js` when the app opens: **a publication without a new `APP_VERSION` reaches nobody**; a new file of `assets/` goes in the list of `sw.js`.
+- `.github/workflows/visita.yml` runs `tools/visita.cjs` twice a day so the free database is not paused: it calls `peek_invite` with a code that does not exist, without login. If that function changes its name or its permission, the visit changes too.
 - Cities and map outlines are read from `app_travelhub` (`SHARED`): both sites are on the same address.
 - That also means one `localStorage` for both. Keys here start with `thf:`. The ones of TravelHub are only read, never written. Cache names start with `thf-`.
 - One helper for each job, never a second copy: `cityKey` compares names, `countryIso`/`countryName` know the countries, `daysText`, `plural`, `andList`, `formatDateRange` and `longDay` write the words, `newestFirst` and `byName` sort, `sharedFile` reads the files of TravelHub, `buildPlaces` says where each moment is, for the map and the Home.

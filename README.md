@@ -98,7 +98,9 @@ Usar o login do Google não pede faturamento. Se o Google pedir cartão em algum
 
 ## Limites do plano grátis
 
-- O projeto **pausa depois de uma semana sem uso**. Para voltar, abra o painel e toque em *Restore*. Os dados continuam lá.
+- O projeto **pausa depois de uma semana quase sem uso**. Para isso não acontecer, o GitHub visita o banco duas vezes por dia (`.github/workflows/visita.yml`, em *Actions > Visita ao banco*). A visita não lê nem grava nada de ninguém.
+- O GitHub desliga essa visita se o repositório ficar 60 dias sem mudança, e avisa por e-mail: abra *Actions > Visita ao banco* e toque em *Enable workflow*.
+- Se o banco pausar mesmo assim, abra o painel do Supabase e toque em *Resume project*. Os dados continuam lá.
 - Até 2 projetos ativos, 500 MB de banco e 50 mil usuários por mês.
 - **Esqueci a senha** manda um e-mail pelo Brevo (a chave fica só no Supabase, em Authentication). O e-mail pode cair no spam.
 - **Sem cópia automática dos dados.** De vez em quando, use *Pessoas e conta > Baixar uma cópia dos momentos*.
