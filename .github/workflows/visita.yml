@@ -1,0 +1,21 @@
+# O Supabase grátis pausa o projeto que fica uma semana quase sem uso.
+# Duas vezes por dia, esta rotina faz algumas perguntas ao banco, sem login: procura um convite que não existe.
+# Ela não lê momento nenhum e não grava nada. As chaves são as públicas do config.js.
+name: Visita ao banco
+on:
+  schedule:
+    - cron: '23 11 * * *' # 8h23 em São Paulo
+    - cron: '47 22 * * *' # 19h47 em São Paulo
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: visita
+jobs:
+  visita:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Perguntar ao banco
+        run: |
+          git clone -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" app
+          node app/tools/visita.cjs
